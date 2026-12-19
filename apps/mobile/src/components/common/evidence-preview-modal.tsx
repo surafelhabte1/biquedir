@@ -1,4 +1,4 @@
-import { Download } from "lucide-react-native";
+import { Download, Share2 } from "lucide-react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import {
   ActivityIndicator,
@@ -144,6 +144,60 @@ function EvidencePreviewContent({
 }) {
   const { colors } = useTheme();
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
+  async function shareEvidence() {
+    setSharing(true);
+    try {
+      const separatorIndex = preview.uri.indexOf(",");
+      const base64 = preview.uri.slice(separatorIndex + 1);
+      if (separatorIndex === -1 || !base64) {
+        throw new Error(
+          translateKey(
+            en.edir.contributions.evidenceFileDataIsUnavailable,
+          ),
+        );
+      }
+      if (!FileSystem.cacheDirectory) {
+        throw new Error(
+          translateKey(en.edir.contributions.deviceStorageIsUnavailable),
+        );
+      }
+      const filename = getDownloadFilename(
+        preview.filename,
+        preview.mediaType,
+      );
+      const localUri = `${FileSystem.cacheDirectory}${Date.now()}-${filename}`;
+      await FileSystem.writeAsStringAsync(localUri, base64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const Sharing = await import("expo-sharing");
+      if (!(await Sharing.isAvailableAsync())) {
+        throw new Error(
+          translateKey(en.edir.contributions.systemSharingIsUnavailable),
+        );
+      }
+      await Sharing.shareAsync(localUri, {
+        mimeType: preview.mediaType,
+        UTI:
+          preview.mediaType === "application/pdf"
+            ? "com.adobe.pdf"
+            : undefined,
+        dialogTitle: preview.filename,
+      });
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: translateKey(en.edir.contributions.couldNotShareEvidence),
+        text2: getErrorMessage(
+          error,
+          translateKey(en.edir.governance.pleaseTryAgain),
+        ),
+      });
+    } finally {
+      setSharing(false);
+    }
+  }
 
   async function downloadEvidence() {
     if (!preview) return;
@@ -152,7 +206,11 @@ function EvidencePreviewContent({
       const separatorIndex = preview.uri.indexOf(",");
       const base64 = preview.uri.slice(separatorIndex + 1);
       if (separatorIndex === -1 || !base64) {
-        throw new Error("The evidence file data is unavailable.");
+        throw new Error(
+          translateKey(
+            en.edir.contributions.evidenceFileDataIsUnavailable,
+          ),
+        );
       }
 
       const filename = getDownloadFilename(preview.filename, preview.mediaType);
@@ -186,7 +244,9 @@ function EvidencePreviewContent({
       }
 
       if (!FileSystem.cacheDirectory) {
-        throw new Error("Device storage is unavailable.");
+        throw new Error(
+          translateKey(en.edir.contributions.deviceStorageIsUnavailable),
+        );
       }
       const localUri = `${FileSystem.cacheDirectory}${Date.now()}-${filename}`;
       await FileSystem.writeAsStringAsync(localUri, base64, {
@@ -228,6 +288,27 @@ function EvidencePreviewContent({
               {translateKey(en.common.close, "common.close")}
             </Text>
           </TouchableOpacity>
+          {preview.mediaType === "application/pdf" &&
+          Platform.OS !== "web" ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={translateKey(
+                en.edir.contributions.openOrShareEvidence,
+              )}
+              onPress={() => void shareEvidence()}
+              disabled={sharing}
+              style={styles.toolbarButton}
+            >
+              {sharing ? (
+                <ActivityIndicator size="small" color={colors.onSurface} />
+              ) : (
+                <Share2 size={18} color={colors.onSurface} />
+              )}
+              <Text disableTranslation style={{ color: colors.onSurface }}>
+                {translateKey(en.edir.contributions.openOrShareEvidence)}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <Text
             disableTranslation
             numberOfLines={1}

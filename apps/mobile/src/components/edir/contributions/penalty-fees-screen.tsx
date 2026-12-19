@@ -1,20 +1,30 @@
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
+import { Index as Loading } from "@/src/components/common/loading";
+import {
+  Index as ContextMenu,
+  type MenuItemtype,
+} from "@/src/components/common/menu";
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
-import i18n from "@/i18n";
-import { PlusCircle } from "lucide-react-native";
+import { MoreVertical, PlusCircle } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
-import { useContributions, type ContributionScope } from "./contribution-data";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import { AddPenaltyFeeForm } from "./add-penalty-fee-form";
 import {
-  openAddPenaltyFee,
-  openPenaltyFeeCategory,
-} from "./contribution-routes";
+  useContributions,
+  useInvalidateContributions,
+  type ContributionScope,
+} from "./contribution-data";
+import { usePenaltyFeeDraftStore } from "./penalty-fee-draft.store";
+import { openPenaltyFeeCategory } from "./contribution-routes";
+import { openPenaltyMemberSelectionSheet } from "./penalty-member-selection-screen";
 import { PenaltyCategoryCard } from "./penalty-category-card";
 import {
   categoryTotals,
   customTypeFor,
+  localDate,
   obligationTypeName,
   penaltyFeeTypeOptions,
   type PenaltyFeeCategory,
@@ -47,8 +57,80 @@ export function PenaltyFeesScreen({
   const contributions = useContributions(scope, canRead);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  const invalidate = useInvalidateContributions(scope);
+  const setDraft = usePenaltyFeeDraftStore((state) => state.setDraft);
+  const setMembershipIds = usePenaltyFeeDraftStore(
+    (state) => state.setMembershipIds,
+  );
+  const clearDraft = usePenaltyFeeDraftStore((state) => state.clearDraft);
   const { penaltyCategories, pending, customObligationAmounts, members } =
     contributions.index;
+
+  function presentMemberSelection() {
+    const draft = usePenaltyFeeDraftStore.getState().draft;
+    if (!draft) return;
+    openPenaltyMemberSelectionSheet({
+      members,
+      selectedMembershipIds: draft.membershipIds,
+      onConfirm: (membershipIds) => {
+        setMembershipIds(membershipIds);
+        presentAddForm();
+      },
+      onCancel: presentAddForm,
+      onClose: clearDraft,
+    });
+  }
+
+  function presentAddForm() {
+    const draft = usePenaltyFeeDraftStore.getState().draft;
+    if (!draft) return;
+    openBottomSheet({
+      title: translateKey(en.edir.contributions.addPenaltyFee),
+      snapPoints: ["85%"],
+      scrollableContent: true,
+      children: (
+        <AddPenaltyFeeForm
+          scope={scope}
+          members={members}
+          obligationAmounts={contributions.index.obligationAmounts}
+          customObligationAmounts={customObligationAmounts}
+          initialValues={{
+            type: draft.type,
+            amount: draft.amount,
+            reason: draft.reason,
+            dueDate: draft.dueDate,
+          }}
+          bottomSheetMode
+          onSelectMembers={presentMemberSelection}
+          onDone={async () => {
+            await invalidate();
+            closeBottomSheet();
+          }}
+        />
+      ),
+      onClose: clearDraft,
+      containerStyle: {
+        header: { paddingHorizontal: 10 },
+        body: { paddingHorizontal: 10 },
+      },
+    });
+  }
+
+  function openAddForm() {
+    if (!canRecord || members.length === 0) return;
+    setDraft({
+      type: "PENALTY",
+      amount: "",
+      reason: "",
+      dueDate: localDate(),
+      membershipIds: members.map((member) => member.membershipId),
+    });
+    presentAddForm();
+  }
 
   const items = useMemo<CategoryItem[]>(
     () =>
@@ -90,6 +172,17 @@ export function PenaltyFeesScreen({
     [customObligationAmounts],
   );
 
+  const actionItems: MenuItemtype[] = canRecord
+    ? [
+        {
+          title: translateKey(en.edir.addPenaltyFee),
+          value: "add-penalty-fee",
+          leadingIcon: <PlusCircle size={18} color={colors.onSurfaceVariant} />,
+          onPress: openAddForm,
+        },
+      ]
+    : [];
+
   function matchesType(item: CategoryItem, value: string) {
     if (value.startsWith("CUSTOM:")) {
       const custom = customObligationAmounts.find(
@@ -120,21 +213,20 @@ export function PenaltyFeesScreen({
     );
   }
 
+  if (contributions.isLoading) {
+    return (
+      <View style={styles.screen}>
+        <Loading
+          showLoadingSpin
+          loadingText={translateKey(en.edir.contributions.loadingContributions)}
+          spinnerSize="large"
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {canRecord ? (
-        <View style={styles.toolbar}>
-          <Button
-            mode="contained-tonal"
-            onPress={openAddPenaltyFee}
-            disabled={contributions.isLoading || members.length === 0}
-            icon={({ size, color }) => <PlusCircle size={size} color={color} />}
-            textColor={colors.onSecondaryContainer}
-          >
-            {i18n.t(translateKey(en.edir.addPenaltyFee))}
-          </Button>
-        </View>
-      ) : null}
       <SearchableFilterListScreen<CategoryItem>
         items={items}
         totalCount={items.length}
@@ -151,7 +243,7 @@ export function PenaltyFeesScreen({
         itemLabel={translateKey(en.edir.penaltyFees)}
         searchPlaceholder={translateKey(en.edir.penaltyFeeTypeReasonOrMember)}
         searchAccessibilityLabel={translateKey(en.edir.searchPenaltyFees)}
-        searchPromptTitle="Search Penalty Fees"
+        searchPromptTitle={translateKey(en.edir.searchPenaltyFees)}
         searchPromptDescription={translateKey(
           en.edir.contributions
             .searchByTypeReasonOrMemberOrOpenFiltersToChooseAType,
@@ -162,6 +254,19 @@ export function PenaltyFeesScreen({
         filterOptions={typeOptions}
         allFilterValue="ALL"
         allFilterLabel={translateKey(en.edir.allPenaltyFeeTypes)}
+        collapsible
+        headerActions={
+          actionItems.length ? (
+            <ContextMenu
+              items={actionItems}
+              headerTitle={translateKey(en.edir.penaltyFees)}
+              disabled={contributions.isLoading || members.length === 0}
+              icon={<MoreVertical size={20} color={colors.onSurfaceVariant} />}
+              style={{ width: 40, height: 40, alignItems: "center" }}
+              showCloseIcon={true}
+            />
+          ) : null
+        }
         pageSizeLabel={translateKey(en.edir.penaltyFeesPerPage)}
         clearSearchAccessibilityLabel={translateKey(
           en.edir.clearPenaltyFeeSearch,
@@ -173,9 +278,13 @@ export function PenaltyFeesScreen({
         )}
         noResultsMessage={translateKey(en.edir.noPenaltyFeesMatchTheseFilters)}
         loading={contributions.isLoading}
+        refreshing={contributions.isRefetching}
+        onRefresh={() => void contributions.refetch()}
         error={
           contributions.error
-            ? "We couldn't load the Penalty Fee register."
+            ? translateKey(
+                en.edir.contributions.weCouldntLoadThePenaltyFeeRegister,
+              )
             : undefined
         }
         onRetry={() => void contributions.refetch()}
@@ -196,9 +305,5 @@ export function PenaltyFeesScreen({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-  },
-  toolbar: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
   },
 });

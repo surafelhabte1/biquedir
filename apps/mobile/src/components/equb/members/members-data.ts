@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PersonIdentity } from "../../../../../../packages/contracts/src/platform/person";
 import { workspacePath } from "../workspace-data";
 import type {
+  EqubParticipantDetail,
   EqubActivationReadiness,
   EqubContributionHistoryItem,
   EqubParticipantPage,
@@ -89,7 +90,7 @@ export function useReadiness(scope: MembersScope, enabled = true) {
 export function useParticipant(scope: MembersScope, participationId: string) {
   return useQuery({
     queryKey: [...membersQueryKey(scope), "detail", participationId],
-    queryFn: () => apiRequest<EqubParticipation>(participantPath(scope, participationId)),
+    queryFn: () => apiRequest<EqubParticipantDetail>(participantPath(scope, participationId)),
     enabled: Boolean(participationId),
     retry: false,
   });

@@ -2,9 +2,11 @@
   BadRequestException,
   ConflictException,
   Logger,
+  ForbiddenException,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { hashPassword } from "better-auth/crypto";
+import { householdHeadOf } from "../../edir/household-access.js";
 import { randomUUID } from "node:crypto";
 import twilio from "twilio";
 import { PlatformValidation } from "@biquedir/validation";
@@ -140,6 +142,26 @@ async function setCredentialPassword(
   });
 }
 
+/** A head who has died and has a successor no longer signs in (platform.is_former_household_head). */
+async function isFormerHouseholdHead(client: { $queryRaw: typeof prisma.$queryRaw }, authUserId: string) {
+  const rows = await client.$queryRaw<{ blocked: boolean }[]>`SELECT platform.is_former_household_head(${authUserId}::uuid) AS blocked`;
+  return rows[0]?.blocked === true;
+}
+/** Whether this phone signs in to a former head's account (its own number, or an earlier number kept as an alias). */
+async function phoneOfFormerHouseholdHead(username: string) {
+  const rows = await prisma.$queryRaw<{ blocked: boolean }[]>`
+    SELECT platform.is_former_household_head(u.id) AS blocked
+      FROM auth."user" u
+     WHERE u.username = ${username}
+        OR u.id IN (SELECT a.auth_user_id FROM auth.login_identifier_alias a WHERE a.alias_username = ${username})
+  `;
+  return rows.some((row) => row.blocked === true);
+}
+const formerHouseholdHead = () => new ForbiddenException({
+  code: "FORMER_HOUSEHOLD_HEAD",
+  message: "This household now has a new head. Sign in with the successor's account.",
+});
+
 async function candidates(
   tx: Prisma.TransactionClient,
   phone: string,
@@ -192,18 +214,21 @@ async function candidates(
         const memberships = await tx.edirMembership.findMany({
           where: {
             tenantId: access.tenantId,
-            userId: account.userId,
+            // The household's current head: its original head, or the successor.
+            ...householdHeadOf(account.userId),
             currentStatus: "ACTIVE",
             edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
           },
-          select: { edirWorkspaceId: true, memberRole: true },
+          select: { edirWorkspaceId: true, memberRole: true, currentHeadUserId: true },
         });
         for (const membership of memberships) {
+          // An office belongs to the person who was given it, not to a successor.
+          const holdsOffice = membership.memberRole !== "MEMBER" && !membership.currentHeadUserId;
           result.push({
             tenantId: access.tenantId,
             product,
             workspaceId: membership.edirWorkspaceId,
-            ...(membership.memberRole !== "MEMBER" ? { roleCode: membership.memberRole } : {}),
+            ...(holdsOffice ? { roleCode: membership.memberRole } : {}),
             userId: account.userId,
             name,
           });
@@ -265,7 +290,9 @@ export class CredentialSetupService {
       PlatformValidation.CredentialOtpRequestSchema.safeParse(input);
     if (!parsed.success)
       throw new BadRequestException("Enter a valid registered phone number.");
-    const { e164 } = phoneValues(parsed.data.phone);
+    const { e164, username } = phoneValues(parsed.data.phone);
+    // Refuse before any SMS is sent: a former household head cannot set up a sign-in.
+    if (await phoneOfFormerHouseholdHead(username)) throw formerHouseholdHead();
     const useTwilio = isTwilioConfigured();
     assertOtpProviderConfigured(useTwilio);
     if (useTwilio) {
@@ -324,6 +351,7 @@ export class CredentialSetupService {
       where: { username },
       select: { id: true },
     });
+    if (existing && await isFormerHouseholdHead(prisma, existing.id)) throw formerHouseholdHead();
     if (!existing) {
       const eligible = await prisma.$transaction((tx) => candidates(tx, e164));
       if (!eligible.length)
@@ -337,7 +365,12 @@ export class CredentialSetupService {
       where: { id: verification.id },
       data: { value: `VERIFIED:${token}` },
     });
-    if (existing)
+    // A household whose successor phone was just set: the successor verifies the
+    // number and then sets a new password for the household account.
+    const successorPending = existing
+      ? await prisma.authVerification.findFirst({ where: { identifier: `successor-verification:${existing.id}`, value: "REQUIRED" }, select: { id: true } })
+      : null;
+    if (existing && !successorPending)
       throw new ConflictException({
         code: "ACCOUNT_ALREADY_EXISTS",
         message: "An account already exists for this phone number.",
@@ -378,10 +411,23 @@ export class CredentialSetupService {
           select: { id: true },
         });
         if (existingAuthUser) {
+          if (await isFormerHouseholdHead(tx, existingAuthUser.id)) throw formerHouseholdHead();
           await setCredentialPassword(tx, existingAuthUser.id, credentials);
           await tx.authSession.deleteMany({
             where: { userId: existingAuthUser.id },
           });
+          const pending = await tx.authVerification.deleteMany({
+            where: { identifier: `successor-verification:${existingAuthUser.id}` },
+          });
+          if (pending.count) {
+            const account = await tx.platformUserAccount.findFirst({ where: { authUserId: existingAuthUser.id }, select: { userId: true } });
+            await tx.auditAuditEvent.create({ data: {
+              actorUserId: account?.userId ?? null, effectiveActorUserId: account?.userId ?? null, domain: "EDIR",
+              resourceType: "PLATFORM_USER_ACCOUNT", resourceId: account?.userId ?? existingAuthUser.id,
+              action: "EDIR_HOUSEHOLD_SUCCESSOR_PHONE_VERIFIED", correlationId: randomUUID(),
+              contextJson: { "Verified phone": e164, source: "credential-setup" },
+            } });
+          }
           await tx.authVerification.delete({ where: { id: verification.id } });
           return;
         }

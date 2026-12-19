@@ -12,6 +12,7 @@ import { addisCalendarDate, addisDayStart, addisInstantDayStart } from "../../bo
 import {
   edirOperation,
   ownedWorkspace,
+  requireEdirChairperson,
   audit,
 } from "../workspace/edir-operation.js";
 import {
@@ -20,9 +21,18 @@ import {
   assertRegistrationRules,
 } from "../rules/registration-rules.js";
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
-import { personForFamilyName } from "../family/family.service.js";
+import { personForFamilyMember } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
+import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
+import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
+import { ProfilePhotoService } from "../../platform/profile-photos/profile-photo.service.js";
+import { householdAccountId } from "../household-access.js";
+import {
+  memberAvatarUris,
+  saveMemberAvatar,
+} from "../../platform/files/member-avatar.js";
+import type { UploadedFilePart } from "../../platform/files/files.service.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -37,8 +47,12 @@ const fields = {
       givenName: true,
       fatherName: true,
       grandfatherName: true,
+      profilePhotoUpdatedAt: true,
     },
   },
+  // After a succession the household is headed by the successor; lists show their photo.
+  currentHeadUserId: true,
+  currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true, profilePhotoUpdatedAt: true } },
 } as const;
 const editableFields = {
   ...fields,
@@ -52,11 +66,56 @@ const editableFields = {
       identityValue: true,
     },
   },
+  householdHeadSuccessionHistory: {
+    orderBy: { recordedAt: "asc" },
+    select: { previousPhone: true, successorPhone: true },
+  },
 } as const;
+/**
+ * Why this member can't be deleted, or null when nothing is recorded for them.
+ * Any family member ever added (even one now deceased or removed), any payment and any other
+ * recorded history blocks deletion permanently. The office role is checked separately, because
+ * it can be changed back to Member.
+ */
+async function memberDeleteBlocker(tx: Prisma.TransactionClient, tenantId: string, membership: string): Promise<string | null> {
+  const owned = { tenantId, edirMembershipId: membership };
+  const [familyMembers, familyRequests] = await Promise.all([
+    tx.edirRelationship.count({ where: owned }),
+    tx.edirFamilyRelationshipRequest.count({ where: { ...owned, status: { in: ["PENDING", "APPROVED"] } } }),
+  ]);
+  if (familyMembers || familyRequests)
+    return "Only members without family members can be deleted. Deactivate this member instead.";
+
+  const obligations = await tx.edirContributionObligation.findMany({ where: owned, select: { obligationIdentityId: true } });
+  const identityIds = obligations.map((row) => row.obligationIdentityId);
+  const [allocations, paymentRequests, advances] = await Promise.all([
+    identityIds.length ? tx.financePaymentAllocation.count({ where: { obligationIdentityId: { in: identityIds } } }) : 0,
+    tx.edirContributionPaymentRequest.count({ where: owned }),
+    tx.edirContributionAdvancePayment.count({ where: { tenantId, membershipId: membership } }),
+  ]);
+  if (allocations || paymentRequests || advances)
+    return "Payments are recorded for this member, so they can't be deleted. Deactivate this member instead.";
+
+  const otherRecords = await Promise.all([
+    tx.edirExemption.count({ where: owned }),
+    tx.edirAttendance.count({ where: owned }),
+    tx.edirBenefitCase.count({ where: owned }),
+    tx.edirEventAssistanceAssignment.count({ where: { tenantId, OR: [{ edirMembershipId: membership }, { coordinatorMembershipId: membership }] } }),
+    tx.edirDeathEvent.count({ where: { tenantId, subjectMembershipId: membership } }),
+    tx.edirHouseholdHeadSuccession.count({ where: owned }),
+    tx.edirHistoricalRegisterEntry.count({ where: owned }),
+    tx.edirOfficeHolderAssignment.count({ where: owned }),
+  ]);
+  if (otherRecords.some(Boolean))
+    return "This member has meeting, support or other recorded history, so they can't be deleted. Deactivate this member instead.";
+  return null;
+}
+
 function dto(
   row:
     | Prisma.EdirMembershipGetPayload<{ select: typeof fields }>
     | Prisma.EdirMembershipGetPayload<{ select: typeof editableFields }>,
+  avatarUri?: string | null,
 ): EdirContracts.Membership {
   return {
     membershipId: row.edirMembershipId,
@@ -67,12 +126,28 @@ function dto(
     role: row.memberRole as EdirContracts.Membership["role"],
     headLifeStatus: row.headLifeStatus as EdirContracts.Membership["headLifeStatus"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
-    person: row.userRef,
+    person: { ...row.userRef, profilePhotoUpdatedAt: row.userRef.profilePhotoUpdatedAt?.toISOString() ?? null, avatarUri },
+    ...("currentHeadUserRef" in row && row.currentHeadUserId && row.currentHeadUserId !== row.userId && row.currentHeadUserRef
+      ? { currentHead: {
+          userId: row.currentHeadUserId,
+          givenName: row.currentHeadUserRef.givenName,
+          fatherName: row.currentHeadUserRef.fatherName,
+          grandfatherName: row.currentHeadUserRef.grandfatherName,
+          profilePhotoUpdatedAt: row.currentHeadUserRef.profilePhotoUpdatedAt?.toISOString() ?? null,
+        } }
+      : {}),
+    ...("householdHeadSuccessionHistory" in row && row.householdHeadSuccessionHistory.length
+      ? { householdPhones: {
+          successorPhone: row.householdHeadSuccessionHistory.at(-1)?.successorPhone ?? null,
+          originalPhone: row.householdHeadSuccessionHistory[0]?.previousPhone ?? null,
+        } }
+      : {}),
   };
 }
 export class EdirMembershipService {
   importHouseholds(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_CREATE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.MembershipImport.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the household workbook and try again.");
       await assertEdirFeature(tx, tenantId, workspace, "selfServiceImport");
@@ -163,7 +238,12 @@ export class EdirMembershipService {
           if (!validStandard && !support) throw new BadRequestException(`Workbook row ${familyRow}: family member ${familyIndex + 1} has an unknown relationship type "${relationshipType}".`);
           const effectiveFrom = relative.effectiveFrom ? new Date(`${relative.effectiveFrom}T00:00:00.000Z`) : addisDayStart(now);
           if (effectiveFrom > now) throw new BadRequestException(`Workbook row ${familyRow}: family effective date cannot be in the future.`);
-          const person = await personForFamilyName(tx, tenantId, workspace, actor, relative.name, now, context);
+          // A number already on another person links to them when the names match; otherwise the row is rejected.
+          const person = await personForFamilyMember(tx, tenantId, workspace, actor, relative.name, now, context, relative.phone, null, { linkSameName: true })
+            .catch((error: unknown) => {
+              if (error instanceof ConflictException) throw new ConflictException(`Workbook row ${familyRow}: family member "${relative.name}": ${(error.getResponse() as { message?: string }).message ?? error.message}`);
+              throw error;
+            });
           if (person.userId === headUserId) throw new BadRequestException(`Workbook row ${familyRow}: the head of the household cannot be listed as their own family member.`);
           if (person.accountStatus !== "ACTIVE") throw new ConflictException(`Workbook row ${familyRow}: family member "${relative.name}" is inactive.`);
           const overlap = await tx.edirRelationship.findFirst({ where: {
@@ -277,7 +357,15 @@ export class EdirMembershipService {
               })
             : Promise.resolve(undefined),
         ]);
-        const memberships = rows.slice(0, parsed.data.limit).map(dto);
+        const pageRows = rows.slice(0, parsed.data.limit);
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenantId,
+          pageRows.map((row) => row.userId),
+        );
+        const memberships = pageRows.map((row) =>
+          dto(row, avatarUris.get(row.userId) ?? null),
+        );
         const hasMore = parsed.data.page
           ? (parsed.data.page - 1) * parsed.data.limit + memberships.length <
             (totalCount ?? 0)
@@ -310,7 +398,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         await ownedWorkspace(tx, tenantId, workspace);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -323,7 +412,15 @@ export class EdirMembershipService {
           select: editableFields,
         });
         if (!row) throw new NotFoundException();
-        return { ...dto(row), roleEditable: row.userId !== actor };
+        const deletable = (await memberDeleteBlocker(tx, tenantId, membership)) === null;
+        const avatarUris = await memberAvatarUris(tx, tenantId, [
+          row.userId,
+        ]);
+        return {
+          ...dto(row, avatarUris.get(row.userId) ?? null),
+          roleEditable: row.userId !== actor,
+          deletable,
+        };
       },
     );
   }
@@ -338,7 +435,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_READ",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         await ownedWorkspace(tx, tenantId, workspace);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -351,11 +449,84 @@ export class EdirMembershipService {
           select: editableFields,
         });
         if (!row) throw new NotFoundException();
-        return { ...dto(row), roleEditable: row.userId !== actor };
+        const avatarUris = await memberAvatarUris(tx, tenantId, [
+          row.userId,
+        ]);
+        return {
+          ...dto(row, avatarUris.get(row.userId) ?? null),
+          roleEditable: row.userId !== actor,
+        };
       },
     );
   }
-
+  uploadAvatar(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    file: UploadedFilePart | undefined,
+  ) {
+    return this.uploadAvatarForMembership(
+      headers,
+      tenant,
+      workspace,
+      membership,
+      file,
+      false,
+    );
+  }
+  uploadHouseholdHeadAvatar(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    file: UploadedFilePart | undefined,
+  ) {
+    return this.uploadAvatarForMembership(
+      headers,
+      tenant,
+      workspace,
+      membership,
+      file,
+      true,
+    );
+  }
+  private uploadAvatarForMembership(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    file: UploadedFilePart | undefined,
+    householdHead: boolean,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
+        await ownedWorkspace(tx, tenantId, workspace);
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const row = await tx.edirMembership.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
+          select: { userId: true, currentHeadUserId: true },
+        });
+        if (!row) throw new NotFoundException();
+        const userId = householdHead
+          ? (row.currentHeadUserId ?? row.userId)
+          : row.userId;
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${userId}::uuid FOR UPDATE`;
+        return saveMemberAvatar(tx, tenantId, actor, userId, file);
+      },
+    );
+  }
   update(
     headers: Headers,
     tenant: string,
@@ -368,7 +539,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.MembershipUpdate.safeParse(body);
         if (!parsed.success) {
           throw new BadRequestException(
@@ -398,7 +570,25 @@ export class EdirMembershipService {
         if (existing.userId === actor && parsed.data.status !== undefined && parsed.data.status !== existing.currentStatus) {
           throw new ForbiddenException("Your own EDIR membership status cannot be changed.");
         }
+        // The photo belongs to whoever heads the household now (a successor after a death).
+        const photoUserId = householdAccountId(existing);
+        // Like a photo request, an officer's own photo is changed by another officer.
+        if (photoUserId === actor && parsed.data.profilePhotoFileId !== undefined) {
+          throw new ForbiddenException("Another officer must change your own photo.");
+        }
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
+        // A household with a successor: the successor has their own account and number
+        // (saved through the successor phone step); the original head's record keeps
+        // its original numbers, so phone fields are not applied to it here.
+        const successorHousehold = Boolean(existing.currentHeadUserId && existing.currentHeadUserId !== existing.userId);
+        if (successorHousehold) {
+          delete parsed.data.phone;
+          delete parsed.data.alternatePhone;
+        }
+        // A new main phone becomes the sign-in number and must be verified by OTP.
+        const phoneChange = typeof parsed.data.phone === "string" && parsed.data.phone.trim()
+          ? await changeSignInPhone(tx, tenantId, existing.userId, parsed.data.phone.trim())
+          : { verificationRequired: false };
 
         const data: Prisma.PlatformUserAccountUpdateInput = {};
         // One written name on the way in, three parts on the account.
@@ -416,8 +606,15 @@ export class EdirMembershipService {
             Object.assign(data, { [field]: parsed.data[field] });
           }
         }
+        const photoChange = parsed.data.profilePhotoFileId;
+        if (photoChange === null) {
+          await tx.platformUserAccount.update({ where: { userId: photoUserId }, data: { profilePhotoKey: null, profilePhotoMediaType: null, profilePhotoUpdatedAt: null } });
+        }
+        if (typeof photoChange === "string") {
+          await ProfilePhotoService.adoptRegistrationPhoto(tx, tenantId, photoUserId, photoChange, now, true);
+        }
         try {
-          const result = await tx.platformUserAccount.updateMany({
+          const result = Object.keys(data).length === 0 ? { count: 1 } : await tx.platformUserAccount.updateMany({
             where: { userId: existing.userId },
             data,
           });
@@ -520,6 +717,7 @@ export class EdirMembershipService {
               Email: existing.userRef.email,
               "Identifier type": existing.userRef.identityType,
               "Identifier value": existing.userRef.identityValue,
+              "Profile photo": (existing.currentHeadUserRef ?? existing.userRef).profilePhotoUpdatedAt ? "Yes" : "None",
             },
             After: {
               "Given name": updated.userRef.givenName,
@@ -531,10 +729,11 @@ export class EdirMembershipService {
               Email: updated.userRef.email,
               "Identifier type": updated.userRef.identityType,
               "Identifier value": updated.userRef.identityValue,
+              "Profile photo": photoChange ? "New photo" : (updated.currentHeadUserRef ?? updated.userRef).profilePhotoUpdatedAt ? "Yes" : "None",
             },
           },
         );
-        return dto(updated);
+        return { ...dto(updated), ...(phoneChange.verificationRequired ? { phoneVerificationRequired: true } : {}) };
       },
     );
   }
@@ -551,7 +750,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyStatus.safeParse(body);
         if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -559,18 +759,54 @@ export class EdirMembershipService {
         await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
         const current = await tx.edirMembership.findFirst({
           where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
-          select: { edirMembershipId: true, headLifeStatus: true },
+          select: {
+            edirMembershipId: true,
+            userId: true,
+            currentHeadUserId: true,
+            headLifeStatus: true,
+          },
         });
         if (!current) throw new NotFoundException();
-        if (current.headLifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
-          throw new ConflictException("A deceased household head cannot be marked alive again.");
         if (current.headLifeStatus === parsed.data.status)
           throw new ConflictException(`Head of the household is already ${parsed.data.status.toLowerCase()}.`);
+        const currentHeadUserId = current.currentHeadUserId ?? current.userId;
         const updated = await tx.edirMembership.update({
           where: { edirMembershipId: membership },
           data: { headLifeStatus: parsed.data.status },
           select: { edirMembershipId: true, headLifeStatus: true },
         });
+        if (currentHeadUserId !== current.userId) {
+          const relationships = await tx.edirRelationship.findMany({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirMembershipId: membership,
+              relatedUserId: currentHeadUserId,
+              status: { in: ["ACTIVE", "SUSPENDED"] },
+              effectiveTo: null,
+            },
+            select: { edirRelationshipId: true, lifeStatus: true },
+          });
+          for (const relationship of relationships) {
+            if (relationship.lifeStatus === parsed.data.status) continue;
+            await tx.edirRelationship.update({
+              where: { edirRelationshipId: relationship.edirRelationshipId },
+              data: { lifeStatus: parsed.data.status },
+            });
+            await audit(
+              tx,
+              tenantId,
+              actor,
+              "EDIR_FAMILY_RELATIONSHIP",
+              relationship.edirRelationshipId,
+              "EDIR_FAMILY_LIFE_STATUS_SYNCED_FROM_HEAD",
+              {
+                before: { "Life status": relationship.lifeStatus },
+                after: { "Life status": parsed.data.status },
+              },
+            );
+          }
+        }
         await audit(
           tx,
           tenantId,
@@ -599,7 +835,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
@@ -675,6 +912,103 @@ export class EdirMembershipService {
     );
   }
 
+  /**
+   * Permanently remove a member who was registered but never really used: no family
+   * members and nothing paid or recorded for them. Their unpaid contribution charges
+   * and penalty fees go with them. Anything with history must be deactivated instead.
+   */
+  remove(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        await assertNotSupportAccess(tx, tenantId, actor, "delete members");
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+        const ws = await ownedWorkspace(tx, tenantId, workspace);
+        if (ws.status !== "ACTIVE")
+          throw new ConflictException("Workspace is not operational.");
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const existing = await tx.edirMembership.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+          select: fields,
+        });
+        if (!existing) throw new NotFoundException();
+        if (existing.memberRole !== "MEMBER")
+          throw new ConflictException("Change this member's role to Member before deleting them.");
+
+        const owned = { tenantId, edirMembershipId: membership };
+        const blocker = await memberDeleteBlocker(tx, tenantId, membership);
+        if (blocker) throw new ConflictException(blocker);
+
+        const obligations = await tx.edirContributionObligation.findMany({
+          where: owned,
+          select: { edirObligationId: true, obligationIdentityId: true },
+        });
+        const identityIds = obligations.map((row) => row.obligationIdentityId);
+
+        // Nothing was paid, so the unpaid charges and penalty fees can go with the member.
+        const penalties = await tx.edirPenalty.deleteMany({ where: owned });
+        const charges = await tx.edirContributionObligation.deleteMany({ where: owned });
+        if (identityIds.length)
+          await tx.financeObligationIdentity.deleteMany({ where: { tenantId, obligationIdentityId: { in: identityIds } } });
+        await tx.edirFamilyRelationshipRequest.deleteMany({ where: owned });
+        await tx.edirMembershipHistory.deleteMany({ where: owned });
+        await tx.edirMembership.delete({ where: { edirMembershipId: membership } });
+
+        // The person keeps their account, but no longer reaches this EDIR as a member.
+        const memberRole = await tx.platformRole.findFirst({
+          where: { tenantId, roleCode: "EDIR_MEMBER" },
+          select: { roleId: true },
+        });
+        if (memberRole) {
+          await tx.platformRoleAssignment.updateMany({
+            where: {
+              tenantId,
+              userId: existing.userId,
+              roleId: memberRole.roleId,
+              resourceType: "EDIR_WORKSPACE",
+              resourceId: workspace,
+              OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+            },
+            data: { effectiveTo: now },
+          });
+        }
+
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_MEMBERSHIP",
+          membership,
+          "EDIR_MEMBERSHIP_DELETED",
+          {
+            before: {
+              memberName: [existing.userRef.givenName, existing.userRef.fatherName, existing.userRef.grandfatherName].filter(Boolean).join(" "),
+              memberNumber: existing.memberNumber,
+              role: existing.memberRole,
+              status: existing.currentStatus,
+              joiningDate: existing.joinDate.toISOString().slice(0, 10),
+            },
+            after: null,
+            removedUnpaidCharges: charges.count,
+            removedPenaltyFees: penalties.count,
+          },
+        );
+        return { membershipId: membership, deleted: true };
+      },
+    );
+  }
+
   activate(
     headers: Headers,
     tenant: string,
@@ -686,7 +1020,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
@@ -706,8 +1041,7 @@ export class EdirMembershipService {
         if (existing.currentStatus !== "INACTIVE")
           throw new ConflictException("This membership is already active.");
 
-        await assertEdirMemberCapacity(tx, tenantId, workspace, 1);
-
+        // An inactive member still holds their place in the plan, so activating uses no more capacity.
         await tx.edirMembershipHistory.updateMany({
           where: {
             tenantId,
@@ -854,6 +1188,9 @@ export class EdirMembershipService {
         }
         if ((parsed.data.role ?? "MEMBER") === "MEMBER") {
           await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, personUserId);
+        }
+        if (parsed.data.profilePhotoFileId) {
+          await ProfilePhotoService.adoptRegistrationPhoto(tx, tenantId, personUserId, parsed.data.profilePhotoFileId, now);
         }
         await audit(
           tx,

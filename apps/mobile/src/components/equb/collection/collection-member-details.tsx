@@ -487,7 +487,6 @@ function PenaltyWaiverSheet({
           setError("");
         }}
         maxLength={500}
-        numberOfLines={4}
         error={Boolean(error)}
         errorMessage={error}
       />
@@ -594,7 +593,6 @@ function ReviewRequestSheet({
           setError("");
         }}
         maxLength={500}
-        numberOfLines={3}
         error={Boolean(error)}
         errorMessage={error}
       />

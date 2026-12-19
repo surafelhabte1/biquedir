@@ -1,5 +1,8 @@
 "use client";
-import type { EqubCycle } from "../../../../../packages/contracts/src/equb/index";
+import type {
+  EqubBankAccount,
+  EqubCycle,
+} from "../../../../../packages/contracts/src/equb/index";
 import { CollectionsRounds } from "./collections-rounds";
 
 /**
@@ -19,6 +22,7 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions, memberUser
       canRecord={actions.includes("EQUB_SAVING_RECORD")}
       memberUserId={memberUserId}
       cycleId={cycle.equbCycleId}
+      bankAccounts={bankAccounts}
     />
   );
 }

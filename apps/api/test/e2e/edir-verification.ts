@@ -195,6 +195,7 @@ async function main() {
       a.cookie,
       201,
     );
+    const chairpersonRole = await fixture.chairperson(ua, ta, aa);
     const available = await call(
       `${path()}/available-actions?workspaceId=${ws.workspaceId}`,
     );
@@ -790,6 +791,7 @@ async function main() {
       otherPerson: otherPerson.userId,
       personPath,
       grants,
+      chairpersonRoleAssignment: chairpersonRole.assignment,
     });
     await verifyBylaws({
       call,

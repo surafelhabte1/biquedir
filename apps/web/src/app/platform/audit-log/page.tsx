@@ -14,6 +14,6 @@ export default async function PlatformAuditLogPage() {
   const response = await fetch(`${getApiOrigin()}/api/platform/admin-audit`, { headers: { cookie }, cache: "no-store" }).catch(() => null);
   const events = response?.ok ? await response.json() as AuditLogEntry[] : [];
   return <ContextLanding title="Platform Administration" pageTitle="Audit log">
-    <AuditLogTable events={events} error={!response?.ok} />
+    <AuditLogTable events={events} error={!response?.ok} exportFileName="platform-audit-log" exportTitle="Platform administration audit log" />
   </ContextLanding>;
 }

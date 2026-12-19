@@ -6,6 +6,8 @@ import { authorizedProductWorkspaces, isSubscriptionLapsed } from "../selected-c
 /** Tenant roles that grant administrative (non-member) access within a tenant. */
 // The secretary is the technical officer; there is no separate administrator role.
 const ADMIN_ROLE_CODES = new Set(["CHAIRPERSON", "SECRETARY", "COLLECTOR"]);
+/** Time-limited platform support access, approved by an officer, opens the admin pages too. */
+const isAdminRoleCode = (code: string) => ADMIN_ROLE_CODES.has(code) || /^(EDIR|EQUB)_SUPPORT_(VIEW|EDIT)$/.test(code);
 
 /** Internal input is a verified session's AuthUser ID, never a browser identity. */
 export async function resolveWorkspaceContexts(authUserId: string, now = new Date()): Promise<WorkspaceResolution> {
@@ -69,6 +71,7 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
           product: "EDIR" as const,
           workspaceId: workspace.workspaceId,
           workspaceName: workspace.name,
+          organizationCode: workspace.organizationCode,
           role: workspace.role,
           audience: workspace.audience,
         })),
@@ -78,17 +81,18 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
           product: "EQUB" as const,
           workspaceId: workspace.workspaceId,
           workspaceName: workspace.name,
+          organizationCode: workspace.organizationCode,
           role: workspace.role,
           audience: workspace.audience,
         })),
       ];
       if (!products.length) {
         const inactiveEdirMembership = await tx.edirMembership.findFirst({
-          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
+          where: { tenantId: access.tenantId, OR: [{ userId: user.userId }, { currentHeadUserId: user.userId }], currentStatus: "INACTIVE" },
           select: { edirMembershipId: true },
         });
         const memberships = await tx.edirMembership.findMany({
-          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "SUSPENDED" } },
+          where: { tenantId: access.tenantId, OR: [{ userId: user.userId }, { currentHeadUserId: user.userId }], currentStatus: "ACTIVE", edirWorkspaceRef: { status: "SUSPENDED" } },
           select: { edirWorkspaceRef: { select: { status: true, profileJson: true } } },
         });
         // Explain the lockout instead of a bare "no access" when the user's EDIR lapsed.
@@ -127,7 +131,7 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
     }
     else {
       const codes = rolesByTenant.get(access.tenantId) ?? [];
-      const adminCode = codes.find(code => ADMIN_ROLE_CODES.has(code));
+      const adminCode = codes.find(code => ADMIN_ROLE_CODES.has(code)) ?? codes.find(isAdminRoleCode);
       tenants.push({
         tenantId: access.tenantId,
         name: access.tenantRef.name,

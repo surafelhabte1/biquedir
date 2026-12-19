@@ -5,6 +5,9 @@ import {
 } from "@/src/components/edir/contributions/contribution-route-shell";
 import { AddPenaltyFeeForm } from "@/src/components/edir/contributions/add-penalty-fee-form";
 import { useInvalidateContributions } from "@/src/components/edir/contributions/contribution-data";
+import { openPenaltyMemberSelectionSheet } from "@/src/components/edir/contributions/penalty-member-selection-screen";
+import { usePenaltyFeeDraftStore } from "@/src/components/edir/contributions/penalty-fee-draft.store";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { router } from "expo-router";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
@@ -15,6 +18,12 @@ function AddPenaltyFeeContent({
   context: ContributionRouteContext;
 }) {
   const invalidate = useInvalidateContributions(context.scope);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  const setMembershipIds = usePenaltyFeeDraftStore(
+    (state) => state.setMembershipIds,
+  );
   const { members, obligationAmounts, customObligationAmounts } =
     context.contributions.index;
 
@@ -41,12 +50,27 @@ function AddPenaltyFeeContent({
     );
   }
 
+  function openMemberSelection() {
+    const draft = usePenaltyFeeDraftStore.getState().draft;
+    if (!draft) return;
+    openPenaltyMemberSelectionSheet({
+      members,
+      selectedMembershipIds: draft.membershipIds,
+      onConfirm: (membershipIds) => {
+        setMembershipIds(membershipIds);
+        closeBottomSheet();
+      },
+      onCancel: closeBottomSheet,
+    });
+  }
+
   return (
     <AddPenaltyFeeForm
       scope={context.scope}
       members={members}
       obligationAmounts={obligationAmounts}
       customObligationAmounts={customObligationAmounts}
+      onSelectMembers={openMemberSelection}
       onDone={async () => {
         await invalidate();
         router.back();

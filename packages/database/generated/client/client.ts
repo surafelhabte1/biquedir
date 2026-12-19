@@ -112,6 +112,11 @@ export type PlatformRoleAssignment = Prisma.PlatformRoleAssignmentModel
  */
 export type PlatformDevice = Prisma.PlatformDeviceModel
 /**
+ * Model PlatformProfilePhotoRequest
+ * A member asks for a new profile photo; an officer of one of their EDIRs approves or rejects it.
+ */
+export type PlatformProfilePhotoRequest = Prisma.PlatformProfilePhotoRequestModel
+/**
  * Model PlatformSupportCase
  * 
  */
@@ -523,6 +528,11 @@ export type CommsAcknowledgement = Prisma.CommsAcknowledgementModel
  * 
  */
 export type PlatformAdminNotification = Prisma.PlatformAdminNotificationModel
+/**
+ * Model PlatformMobilePushToken
+ * 
+ */
+export type PlatformMobilePushToken = Prisma.PlatformMobilePushTokenModel
 /**
  * Model CommsInAppNotification
  * 

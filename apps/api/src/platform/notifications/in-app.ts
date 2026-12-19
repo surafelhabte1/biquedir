@@ -1,5 +1,5 @@
 import type { Prisma } from "@biquedir/database";
-import { hasTemplateValues, readTemplateContent, renderTemplate } from "./notification-template.catalog.js";
+import { readTemplateContent, renderInAppTemplateText, upgradeLegacyTemplate } from "./notification-template.catalog.js";
 
 /** Event types that create in-app notifications. */
 export type InAppEventType =
@@ -13,12 +13,15 @@ export type InAppEventType =
   | "EDIR_PAYMENT_REQUEST_REJECTED"
   | "EDIR_PAYMENT_RECORDED"
   | "EDIR_PENALTY_FEE_ASSIGNED"
+  | "EDIR_PENALTY_FEE_REMOVED"
   // Family register
   | "EDIR_FAMILY_REQUEST_SUBMITTED"
   | "EDIR_FAMILY_REQUEST_APPROVED"
   | "EDIR_FAMILY_REQUEST_REJECTED"
   // Events and support
   | "EDIR_DEATH_REPORTED_BY_MEMBER"
+  | "EDIR_DEATH_REPORT_CONFIRMED"
+  | "EDIR_DEATH_REPORT_REJECTED"
   | "EDIR_SUPPORT_APPROVED"
   | "EDIR_SUPPORT_REJECTED"
   | "EDIR_SUPPORT_DELIVERED"
@@ -52,7 +55,14 @@ export type InAppEventType =
   | "EQUB_CYCLE_REQUEST_APPROVED"
   | "EQUB_CYCLE_REQUEST_REJECTED"
   | "EQUB_NEXT_CYCLE_MEMBER_ADDED"
-  | "EQUB_NEXT_CYCLE_MEMBER_REMOVED";
+  | "EQUB_NEXT_CYCLE_MEMBER_REMOVED"
+  // Platform support access (EDIR or EQUB officers)
+  | "SUPPORT_ACCESS_REQUESTED"
+  | "SUPPORT_ACCESS_ENDED"
+  // Profile photos
+  | "EDIR_PROFILE_PHOTO_REQUESTED"
+  | "EDIR_PROFILE_PHOTO_APPROVED"
+  | "EDIR_PROFILE_PHOTO_REJECTED";
 
 /**
  * Records one in-app notification per recipient. It needs no phone number or SMS
@@ -78,20 +88,19 @@ export async function createInAppNotifications(
   let payload = input.payload;
   const template = await tx.platformNotificationTemplate.findUnique({ where: { templateCode: input.eventType } });
   if (template?.isActive && Array.isArray(template.channels) && template.channels.includes("IN_APP")) {
-    const content = readTemplateContent(template.translations);
-    const variables = Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [];
+    const { content, variables } = upgradeLegacyTemplate(
+      input.eventType,
+      readTemplateContent(template.translations),
+      Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [],
+    );
     const values: Record<string, unknown> = {
       ...input.payload,
       amount: input.payload.amount ?? input.payload.amountEtb,
       currency: input.payload.currency ?? "ETB",
       rounds: Array.isArray(input.payload.rounds) ? input.payload.rounds.join(", ") : input.payload.rounds,
     };
-    if (content.inAppTitle && content.inAppBody && hasTemplateValues(content.inAppTitle, values) && hasTemplateValues(content.inAppBody, values)) {
-      payload = { ...input.payload, _templateText: {
-        title: renderTemplate(content.inAppTitle, values, variables),
-        body: renderTemplate(content.inAppBody, values, variables),
-      } };
-    }
+    const templateText = renderInAppTemplateText(input.eventType, content, variables, values);
+    if (templateText) payload = { ...input.payload, _templateText: templateText };
   }
   const result = await tx.commsInAppNotification.createMany({
     data: userIds.map((userId) => ({
@@ -119,7 +128,8 @@ const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
 export async function edirOfficerUserIds(tx: Prisma.TransactionClient, tenantId: string, workspaceId: string, exceptUserId?: string | null, now = new Date()) {
   const [memberships, assignments] = await Promise.all([
     tx.edirMembership.findMany({
-      where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE", memberRole: { in: OFFICER_ROLES }, userRef: { is: { accountStatus: "ACTIVE" } } },
+      // A household role belongs to its original head; once a successor heads it, that office is over.
+      where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE", currentHeadUserId: null, memberRole: { in: OFFICER_ROLES }, userRef: { is: { accountStatus: "ACTIVE" } } },
       select: { userId: true },
     }),
     tx.platformRoleAssignment.findMany({
@@ -142,11 +152,11 @@ export async function edirOfficerUserIds(tx: Prisma.TransactionClient, tenantId:
   return [...ids];
 }
 
-/** The account that signs in for a membership (the member who holds it). */
+/** The account that signs in for a membership: the household's current head (a successor, once one is named). */
 export async function membershipUserId(tx: Prisma.TransactionClient, tenantId: string, membershipId: string | null | undefined) {
   if (!membershipId) return null;
-  const row = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: membershipId }, select: { userId: true } });
-  return row?.userId ?? null;
+  const row = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: membershipId }, select: { userId: true, currentHeadUserId: true } });
+  return row ? row.currentHeadUserId ?? row.userId : null;
 }
 
 export const personName = (person: { givenName?: string | null; fatherName?: string | null; grandfatherName?: string | null } | null | undefined) =>

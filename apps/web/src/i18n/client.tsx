@@ -2,14 +2,19 @@
 
 import { createContext, useContext, useMemo } from "react";
 import type { Locale } from "./config";
-import { translator, type Translate } from "./translate";
+import { registerDictionary, translator, type Dictionary, type Translate } from "./translate";
 
 const LocaleContext = createContext<Locale>("en");
 
 /**
  * Provides the active language selected for the application to client components.
+ * `messages` is that language's dictionary, sent from the server only when needed
+ * (none for English), so the browser never downloads every language.
  */
-export function I18nProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+export function I18nProvider({ locale, messages, children }: { locale: Locale; messages?: Dictionary; children: React.ReactNode }) {
+  // Registered before children render, so useT and translateClientMessage see it
+  // during hydration.
+  if (messages) registerDictionary(locale, messages);
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
 }
 

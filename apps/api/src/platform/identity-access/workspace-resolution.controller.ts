@@ -1,20 +1,32 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Header,
+  Logger,
+  Query,
   Req,
   UnauthorizedException,
 } from "@nestjs/common";
-import { auth, resolveWorkspaceContexts } from "@biquedir/auth";
-import { withAuthUserTransaction } from "@biquedir/database";
+import { auth, resolveWorkspaceContexts, TenantContext } from "@biquedir/auth";
+import {
+  withAuthUserTransaction,
+  withTenantTransaction,
+} from "@biquedir/database";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
+import { memberAvatarUris } from "../files/member-avatar.js";
 
 @Controller("api/platform")
 export class WorkspaceResolutionController {
+  private readonly logger = new Logger(WorkspaceResolutionController.name);
+
   @Get("profile")
   @Header("Cache-Control", "no-store")
-  async profile(@Req() request: { headers: IncomingHttpHeaders }) {
+  async profile(
+    @Req() request: { headers: IncomingHttpHeaders },
+    @Query("tenantId") tenantId?: string,
+  ) {
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
     });
@@ -30,7 +42,9 @@ export class WorkspaceResolutionController {
           grandfatherName: true,
           phone: true,
           alternatePhone: true,
-          authUser: { select: { username: true, displayUsername: true } },
+          authUser: {
+            select: { username: true, displayUsername: true, image: true },
+          },
         },
       }));
     if (!account || account.accountStatus !== "ACTIVE")
@@ -42,7 +56,33 @@ export class WorkspaceResolutionController {
         && value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 15)
       ?? null;
     const name = [account.givenName, account.fatherName, account.grandfatherName].filter(Boolean).join(" ") || null;
-    return { name, phone };
+    let avatarUri = account.authUser?.image ?? null;
+    if (avatarUri?.startsWith("/api/")) avatarUri = null;
+    if (tenantId) {
+      let tenantContext: Awaited<
+        ReturnType<typeof TenantContext.resolveAuthenticatedTenantContext>
+      >;
+      try {
+        tenantContext = await TenantContext.resolveAuthenticatedTenantContext(
+          session.user.id,
+          tenantId,
+        );
+      } catch (error) {
+        if (error instanceof TenantContext.TenantContextResolutionError) {
+          throw new ForbiddenException();
+        }
+        throw error;
+      }
+      const avatarUris = await withTenantTransaction(
+        tenantContext.tenantId,
+        (tx) =>
+          memberAvatarUris(tx, tenantContext.tenantId, [
+            tenantContext.userId,
+          ]),
+      );
+      avatarUri = avatarUris.get(tenantContext.userId) ?? null;
+    }
+    return { name, phone, avatarUri };
   }
 
   @Get("workspace-resolution")
@@ -51,7 +91,18 @@ export class WorkspaceResolutionController {
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
     });
-    if (!session?.user?.id) throw new UnauthorizedException();
+    if (!session?.user?.id) {
+      if (process.env.NODE_ENV !== "production") {
+        this.logger.warn(
+          JSON.stringify({
+            event: "workspace-resolution-auth-failed",
+            cookieHeaderPresent: Boolean(request.headers.cookie),
+            authorizationHeaderPresent: Boolean(request.headers.authorization),
+          }),
+        );
+      }
+      throw new UnauthorizedException();
+    }
     return resolveWorkspaceContexts(session.user.id);
   }
 }

@@ -1,11 +1,26 @@
 import {
-  Controller, Get, Header, Param, Post, Req, Res, UploadedFile, UseInterceptors,
+  BadRequestException,
+  Controller,
+  Get,
+  Header,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { fromNodeHeaders } from "better-auth/node";
 import { createReadStream } from "node:fs";
 import type { IncomingHttpHeaders, ServerResponse } from "node:http";
-import { MAX_EVIDENCE_BYTES, PlatformFilesService, type UploadedFilePart } from "./files.service.js";
+import {
+  MAX_EVIDENCE_BYTES,
+  PlatformFilesService,
+  type UploadedFilePart,
+} from "./files.service.js";
+import { locateMemberAvatar } from "./member-avatar.js";
 
 type Request = { headers: IncomingHttpHeaders };
 
@@ -22,7 +37,12 @@ export class PlatformFilesController {
     @Param("purpose") purpose: string,
     @UploadedFile() file: UploadedFilePart | undefined,
   ) {
-    return this.service.upload(fromNodeHeaders(r.headers), tenantId, purpose, file);
+    return this.service.upload(
+      fromNodeHeaders(r.headers),
+      tenantId,
+      purpose,
+      file,
+    );
   }
 
   @Get(":fileId")
@@ -33,7 +53,11 @@ export class PlatformFilesController {
     @Param("fileId") fileId: string,
     @Res() response: ServerResponse,
   ) {
-    const file = await this.service.locate(fromNodeHeaders(r.headers), tenantId, fileId);
+    const file = await this.service.locate(
+      fromNodeHeaders(r.headers),
+      tenantId,
+      fileId,
+    );
     response.setHeader("Content-Type", file.mediaType);
     response.setHeader("Cache-Control", "no-store");
     // Inline so a receipt opens in the browser instead of forcing a save.
@@ -53,11 +77,48 @@ export class PlatformFilesController {
     @Param("installmentId") installmentId: string,
     @Res() response: ServerResponse,
   ) {
-    const file = await this.service.locateSubscriptionInstallmentEvidence(r.headers, tenantId, subscriptionId, installmentId);
+    const file = await this.service.locateSubscriptionInstallmentEvidence(
+      r.headers,
+      tenantId,
+      subscriptionId,
+      installmentId,
+    );
     response.setHeader("Content-Type", file.mediaType);
     response.setHeader("Cache-Control", "no-store");
-    response.setHeader("Content-Disposition", `inline; filename="${file.filename.replace(/[^\w.\-]/g, "_")}"`);
+    response.setHeader(
+      "Content-Disposition",
+      `inline; filename="${file.filename.replace(/[^\w.\-]/g, "_")}"`,
+    );
     createReadStream(file.path).pipe(response);
   }
+}
 
+@Controller("api/platform/avatars")
+export class PlatformMemberAvatarController {
+  @Get(":memberUserId/:sourceTenantId/:fileId")
+  @Header("Cache-Control", "no-store")
+  async download(
+    @Req() request: Request,
+    @Param("memberUserId") memberUserId: string,
+    @Param("sourceTenantId") sourceTenantId: string,
+    @Param("fileId") fileId: string,
+    @Query("tenantId") viewerTenantId: string | undefined,
+    @Res() response: ServerResponse,
+  ) {
+    if (!viewerTenantId) throw new BadRequestException("Tenant is required.");
+    const file = await locateMemberAvatar(
+      fromNodeHeaders(request.headers),
+      viewerTenantId,
+      memberUserId,
+      sourceTenantId,
+      fileId,
+    );
+    response.setHeader("Content-Type", file.mediaType);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader(
+      "Content-Disposition",
+      `inline; filename="${file.filename.replace(/[^\w.\-]/g, "_")}"`,
+    );
+    createReadStream(file.path).pipe(response);
+  }
 }

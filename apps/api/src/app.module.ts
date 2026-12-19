@@ -12,7 +12,10 @@ import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubSavingsController } from "./equb/savings/savings.controller.js";
 import { EqubContributionReminderScheduler } from "./equb/savings/contribution-reminder.scheduler.js";
-import { PlatformFilesController } from "./platform/files/files.controller.js";
+import {
+  PlatformFilesController,
+  PlatformMemberAvatarController,
+} from "./platform/files/files.controller.js";
 import { EqubPayoutSignatureController } from "./equb/payout/signatures.controller.js";
 import { EqubPayoutController } from "./equb/payout/payout.controller.js";
 import { MemberResolveController } from "./platform/members/member-resolve.controller.js";
@@ -29,14 +32,20 @@ import { CredentialSetupController } from "./platform/credential-setup/credentia
 import { MemberPortalController } from "./platform/member-portal/member-portal.controller.js";
 import { EdirContributionScheduler } from "./edir/contributions/contribution-scheduler.service.js";
 import { SmsDispatchScheduler } from "./comms/sms-dispatch.scheduler.js";
+import { PushDispatchScheduler } from "./comms/push-dispatch.scheduler.js";
 import { SubscriptionLapseScheduler } from "./platform/subscription-plans/subscription-lapse.scheduler.js";
 import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
 import { BylawController } from "./platform/bylaws/bylaw.controller.js";
 import { PlatformBackupsController } from "./platform/backups/platform-backups.controller.js";
 import { PlatformBackupScheduler } from "./platform/backups/platform-backup.scheduler.js";
 import { RequestContextMiddleware } from "./bootstrap/request-context.js";
-import { MaintenanceController, PublicMaintenanceController } from "./platform/maintenance/maintenance.controller.js";
+import {
+  MaintenanceController,
+  PublicMaintenanceController,
+} from "./platform/maintenance/maintenance.controller.js";
 import { MaintenanceScheduler } from "./platform/maintenance/maintenance-scheduler.service.js";
+import { PlatformSupportAccessController, WorkspaceSupportAccessController } from "./platform/support-access/support-access.controller.js";
+import { ProfilePhotoController } from "./platform/profile-photos/profile-photo.controller.js";
 
 @Module({
   controllers: [
@@ -51,6 +60,7 @@ import { MaintenanceScheduler } from "./platform/maintenance/maintenance-schedul
     EqubPayoutController,
     MemberResolveController,
     PlatformFilesController,
+    PlatformMemberAvatarController,
     PlatformWorkspaceManagementController,
     PlatformOverviewController,
     NotificationsController,
@@ -66,8 +76,19 @@ import { MaintenanceScheduler } from "./platform/maintenance/maintenance-schedul
     PlatformBackupsController,
     MaintenanceController,
     PublicMaintenanceController,
+    PlatformSupportAccessController,
+    WorkspaceSupportAccessController,
+    ProfilePhotoController,
   ],
-  providers: [EdirContributionScheduler, EqubContributionReminderScheduler, SmsDispatchScheduler, SubscriptionLapseScheduler, MaintenanceScheduler, PlatformBackupScheduler],
+  providers: [
+    EdirContributionScheduler,
+    EqubContributionReminderScheduler,
+    SmsDispatchScheduler,
+    PushDispatchScheduler,
+    SubscriptionLapseScheduler,
+    MaintenanceScheduler,
+    PlatformBackupScheduler,
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
@@ -75,6 +96,8 @@ export class AppModule implements NestModule {
     consumer
       .apply(PersonJsonMiddleware)
       .forRoutes(PersonController, EdirController, TenantSettingsController);
-    consumer.apply(EqubJsonMiddleware).forRoutes(EqubWorkspaceController, EqubSavingsController);
+    consumer
+      .apply(EqubJsonMiddleware)
+      .forRoutes(EqubWorkspaceController, EqubSavingsController);
   }
 }

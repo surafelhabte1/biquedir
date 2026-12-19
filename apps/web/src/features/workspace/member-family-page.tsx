@@ -7,10 +7,11 @@ import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 
-type RequestDraft = { key: string; name: string; relationshipType: string; effectiveFrom: string; error: string };
+type RequestDraft = { key: string; name: string; relationshipType: string; effectiveFrom: string; phone: string; noPhone: boolean; error: string; phoneError: string };
+const PHONE_PATTERN = /^(?:(?:09|07)\d{8}|\+251[79]\d{8})$/;
 const today = () => addisCalendarDate();
 function newRequestDraft(): RequestDraft {
-  return { key: crypto.randomUUID(), name: "", relationshipType: "SPOUSE", effectiveFrom: today(), error: "" };
+  return { key: crypto.randomUUID(), name: "", relationshipType: "SPOUSE", effectiveFrom: today(), phone: "", noPhone: false, error: "", phoneError: "" };
 }
 
 const relationshipTypes = [
@@ -39,6 +40,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       name: membership.currentHeadName || data.personName || data.memberName,
       relationshipType: "HEAD_OF_HOUSEHOLD",
       effectiveFrom: membership.currentHeadEffectiveFrom || membership.registeredAt,
+      phone: membership.householdPhone ?? null,
       status: membership.headLifeStatus,
       workspaceName: membership.workspaceName,
       memberNumber: membership.memberNumber,
@@ -50,6 +52,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       relationshipType: "FORMER_HEAD_OF_HOUSEHOLD",
       effectiveFrom: membership.registeredAt,
       effectiveTo: formerHead.effectiveTo,
+      phone: formerHead.phone ?? null,
       status: "DECEASED",
       lifeStatus: "DECEASED" as const,
       workspaceName: membership.workspaceName,
@@ -68,6 +71,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       name: request.relatedPersonName,
       relationshipType: request.relationshipType,
       effectiveFrom: request.effectiveFrom,
+      phone: null as string | null,
       status: request.status,
       workspaceName: membership.workspaceName,
       memberNumber: membership.memberNumber,
@@ -112,11 +116,15 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const invalid = drafts.some((draft) => draft.name.trim().length < 2 || !draft.effectiveFrom);
+    const phoneProblem = (draft: RequestDraft) => draft.noPhone ? "" : !draft.phone.trim()
+      ? t("Enter the family member's phone number or choose No phone.")
+      : !PHONE_PATTERN.test(draft.phone.trim()) ? t("Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.") : "";
+    const invalid = drafts.some((draft) => draft.name.trim().length < 2 || !draft.effectiveFrom || phoneProblem(draft));
     if (invalid) {
       setDrafts((current) => current.map((draft) => ({
         ...draft,
         error: draft.name.trim().length < 2 ? t("Enter at least 2 characters for the name.") : !draft.effectiveFrom ? t("Choose an effective date.") : "",
+        phoneError: phoneProblem(draft),
       })));
       return;
     }
@@ -130,12 +138,12 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           membershipId,
-          requests: drafts.map(({ name, relationshipType, effectiveFrom }) => ({ relatedPersonName: name.trim(), relationshipType, effectiveFrom })),
+          requests: drafts.map(({ name, relationshipType, effectiveFrom, phone, noPhone }) => ({ relatedPersonName: name.trim(), relationshipType, effectiveFrom, ...(noPhone ? { noPhone: true } : { phone: phone.trim() }) })),
         }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null) as { message?: string } | null;
-        throw new Error(payload?.message || "Your family request could not be submitted.");
+        throw new Error(payload?.message ? t(payload.message) : t("Your family request could not be submitted."));
       }
       const submittedCount = drafts.length;
       setDrafts([newRequestDraft()]);
@@ -149,7 +157,11 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
     }
   }
 
+  // A former head's account sees the household's history; the current head makes requests.
+  const viewOnlyHouseholds = data.memberships.filter((membership) => membership.viewOnly);
+  const canRequest = data.memberships.some((membership) => !membership.viewOnly);
   return <div className="ui-workflow member-family-page">
+    {viewOnlyHouseholds.map((membership) => <Notice key={membership.membershipId}>{t("{name} now heads this household. This account can view the household's records but cannot make requests.", { name: membership.currentHeadName || t("The successor") })}</Notice>)}
     {error && <Notice tone="error">{error}</Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
     {data.memberships.length ? <>
@@ -160,15 +172,16 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
             search={search}
             onSearchChange={(value) => { setSearch(value); setCurrentPage(1); }}
             searchPlaceholder="Search family members"
-            action={<Button type="button" onClick={() => { setError(""); setDialogOpen(true); }}>{t("Add family member")}</Button>}
+            action={canRequest ? <Button type="button" onClick={() => { setError(""); setMembershipId(data.memberships.find((membership) => !membership.viewOnly)?.membershipId ?? membershipId); setDialogOpen(true); }}>{t("Add family member")}</Button> : undefined}
           />
         </div>
       {visibleFamilyRows.length ? <DataTable caption={t("Family members and pending requests")}>
-        <thead><tr><th>EDIR</th><th>{t("Family member")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th><th>{t("Status")}</th></tr></thead>
+        <thead><tr><th>EDIR</th><th>{t("Family member")}</th><th>{t("Relationship")}</th><th>{t("Phone number")}</th><th>{t("Effective from")}</th><th>{t("Status")}</th></tr></thead>
         <tbody>{visibleFamilyRows.map((row) => <tr key={row.relationshipId}>
           <td>{row.workspaceName}<small className="member-family-index">Index {row.memberNumber}</small></td>
           <td>{row.name}</td>
           <td>{relationshipLabel(row.relationshipType, row.customSupportTypes)}</td>
+          <td>{row.phone || "-"}</td>
           <td>{formatDate(row.effectiveFrom, t.locale)}</td>
           <td><StatusBadge status={row.status} /></td>
         </tr>)}</tbody>
@@ -192,16 +205,25 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
           </Field>}
           <div className="member-family-request-rows">
             {drafts.map((draft, index) => <div className="member-family-request-row" key={draft.key}>
-              <Field id={`member-family-name-${draft.key}`} label={t("Family member name")} required error={draft.error}>
+              <Field id={`member-family-name-${draft.key}`} className="member-family-cell-name" label={t("Family member name")} required error={draft.error}>
                 <Input value={draft.name} onChange={(event) => updateDraft(draft.key, { name: event.target.value, error: "" })} minLength={2} maxLength={300} required disabled={busy} />
               </Field>
-              <Field id={`member-family-type-${draft.key}`} label={t("Relationship")} required>
+              <div className="member-family-phone">
+              <Field id={`member-family-phone-${draft.key}`} label={t("Phone number")} required={!draft.noPhone} error={draft.phoneError}>
+                <Input type="tel" inputMode="tel" autoComplete="off" placeholder={t("09, 07 or +251")} value={draft.noPhone ? "" : draft.phone} onChange={(event) => updateDraft(draft.key, { phone: event.target.value, phoneError: "" })} disabled={busy || draft.noPhone} />
+              </Field>
+              <label className="family-no-phone member-family-no-phone">
+                <input type="checkbox" checked={draft.noPhone} onChange={(event) => updateDraft(draft.key, { noPhone: event.target.checked, phoneError: "" })} disabled={busy} />
+                {t("No phone")}
+              </label>
+              </div>
+              <Field id={`member-family-type-${draft.key}`} className="member-family-cell-type" label={t("Relationship")} required>
                 <Select value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
                   {relationshipTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   {customSupportTypes.map((item) => <option key={item.id} value={`CUSTOM_SUPPORT:${item.id}`}>{item.name}</option>)}
                 </Select>
               </Field>
-              <Field id={`member-family-date-${draft.key}`} label={t("Effective from")} required>
+              <Field id={`member-family-date-${draft.key}`} className="member-family-cell-date" label={t("Effective from")} required>
                 <Input type="date" value={draft.effectiveFrom} max={today()} onChange={(event) => updateDraft(draft.key, { effectiveFrom: event.target.value, error: "" })} required disabled={busy} />
               </Field>
               {drafts.length > 1 && <Button type="button" variant="ghost" className="member-family-remove-row" aria-label={t("Remove family request {index}", { index: index + 1 })} disabled={busy} onClick={() => setDrafts((current) => current.filter((item) => item.key !== draft.key))}>{t("Remove")}</Button>}

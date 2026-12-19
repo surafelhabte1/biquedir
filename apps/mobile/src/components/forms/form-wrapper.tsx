@@ -44,6 +44,8 @@ export type FieldConfig<T extends FieldValues> = {
   // validation still needs to live in the zod schema.
   dependsOn?: FieldPath<T>;
   showIf?: (dependentValue: any) => boolean;
+  disabledDependsOn?: FieldPath<T>;
+  disabledIf?: (dependentValue: any) => boolean;
 };
 export type FormWrapperProps<T extends FieldValues> = {
   defaultValues: T;
@@ -64,9 +66,11 @@ export type FormWrapperProps<T extends FieldValues> = {
   onSubmit?: (value: T) => void;
   loading?: boolean;
   disabled?: boolean;
+  onValuesChange?: (values: T) => void;
   headerTitle: string | ReactElement;
   headerShown?: boolean;
   submitButtonPosition?: "header" | "footer";
+  keyboardAvoidingEnabled?: boolean;
 };
 
 export type FormWrapperRef<T extends FieldValues> = {
@@ -96,9 +100,11 @@ export const FormWrapper = forwardRef(function FormWrapper<
     onSubmit,
     loading = false,
     disabled = false,
+    onValuesChange,
     headerTitle,
     headerShown = true,
     submitButtonPosition = "header",
+    keyboardAvoidingEnabled = true,
   }: FormWrapperProps<T>,
   ref: React.ForwardedRef<FormWrapperRef<T>>,
 ) {
@@ -113,6 +119,13 @@ export const FormWrapper = forwardRef(function FormWrapper<
     resolver: zodResolver(schema),
     defaultValues: defaultValues as any,
   });
+
+  useEffect(() => {
+    const subscription = watch((values) => {
+      onValuesChange?.(values);
+    });
+    return () => subscription.unsubscribe();
+  }, [onValuesChange, watch]);
 
   useImperativeHandle(ref, () => ({
     setValue: (name, value) => {
@@ -226,6 +239,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.surface }}
+      enabled={keyboardAvoidingEnabled}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
@@ -298,6 +312,11 @@ export const FormWrapper = forwardRef(function FormWrapper<
           }`}
         >
           {visibleFields.map((item: FieldConfig<T>, index: number) => {
+            const disabledValue = item.disabledDependsOn
+              ? watch(item.disabledDependsOn)
+              : undefined;
+            const dynamicallyDisabled =
+              item.disabledIf?.(disabledValue) ?? false;
             return (
               <View
                 key={index}
@@ -317,6 +336,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                     return (
                       <Field
                         {...item.props}
+                        {...(dynamicallyDisabled ? { disabled: true } : {})}
                         value={field.value}
                         onChangeText={field.onChange}
                         error={!!fieldState.error}

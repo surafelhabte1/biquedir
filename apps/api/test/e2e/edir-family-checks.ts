@@ -27,6 +27,7 @@ export async function verifyFamily(c: {
   otherPerson: string;
   personPath: string;
   grants: Record<string, { role: string; assignment: string }>;
+  chairpersonRoleAssignment: string;
 }) {
   const { call, fixture, tenant, workspace, membership, cookie } = c;
   const prefix = `/api/edir/tenants/${tenant}/workspaces/${workspace}/memberships/${membership}/family`;
@@ -343,7 +344,7 @@ export async function verifyFamily(c: {
     cookie,
     404,
   );
-  for (const method of ["DELETE", "PATCH"])
+  for (const method of ["DELETE"])
     assert.equal(
       (
         await fetch(`${c.base}${prefix}/${current.relationshipId}`, {
@@ -448,6 +449,156 @@ export async function verifyFamily(c: {
     (await call(`${prefix}/${again.relationshipId}`)).history[0].status,
     "ACTIVE",
   );
+  const clearedPhone = await call(
+    `${prefix}/${again.relationshipId}`,
+    "PATCH",
+    {
+      relatedPersonName: "Family person",
+      relationshipType: "SPOUSE",
+      effectiveFrom: "2021-01-01",
+      noPhone: true,
+    },
+    cookie,
+  );
+  assert.equal(clearedPhone.person.phone, null);
+  const restoredPhone = await call(
+    `${prefix}/${again.relationshipId}`,
+    "PATCH",
+    {
+      relatedPersonName: "Family person",
+      relationshipType: "SPOUSE",
+      effectiveFrom: "2021-01-01",
+      phone: "+251900000009",
+    },
+    cookie,
+  );
+  assert.equal(restoredPhone.person.phone, "+251900000009");
+  const membershipPath =
+    `/api/edir/tenants/${tenant}/workspaces/${workspace}/memberships/${membership}`;
+  await call(
+    `${membershipPath}/household-head/status`,
+    "PATCH",
+    { status: "DECEASED" },
+    cookie,
+  );
+  await call(
+    `${membershipPath}/household-head/successor`,
+    "POST",
+    { relationshipId: again.relationshipId },
+    cookie,
+    201,
+  );
+  let familyPage = await call(prefix);
+  let currentSuccessor = familyPage.relationships.find(
+    (relationship: any) => relationship.relationshipId === again.relationshipId,
+  );
+  assert.equal(currentSuccessor.status, "ACTIVE");
+  assert.equal(currentSuccessor.effectiveTo, null);
+  assert.equal(currentSuccessor.lifeStatus, "ALIVE");
+  assert.equal(familyPage.currentHead.userId, again.relatedUserId);
+  await call(
+    `${prefix}/${again.relationshipId}/status`,
+    "PATCH",
+    { status: "DECEASED" },
+    cookie,
+  );
+  familyPage = await call(prefix);
+  currentSuccessor = familyPage.relationships.find(
+    (relationship: any) => relationship.relationshipId === again.relationshipId,
+  );
+  assert.equal(currentSuccessor.lifeStatus, "DECEASED");
+  assert.equal(familyPage.headLifeStatus, "DECEASED");
+  await call(
+    `${membershipPath}/household-head/status`,
+    "PATCH",
+    { status: "ALIVE" },
+    cookie,
+  );
+  familyPage = await call(prefix);
+  currentSuccessor = familyPage.relationships.find(
+    (relationship: any) => relationship.relationshipId === again.relationshipId,
+  );
+  assert.equal(currentSuccessor.lifeStatus, "ALIVE");
+  assert.equal(familyPage.headLifeStatus, "ALIVE");
+  const editedSuccessor = await call(
+    `${prefix}/${again.relationshipId}`,
+    "PATCH",
+    {
+      relatedPersonName: "Family person",
+      relationshipType: "SPOUSE",
+      effectiveFrom: "2021-01-02",
+      phone: "+251900000009",
+    },
+    cookie,
+  );
+  assert.equal(editedSuccessor.status, "ACTIVE");
+  assert.equal(editedSuccessor.effectiveTo, null);
+  assert.equal(editedSuccessor.effectiveFrom, "2021-01-02");
+  await fixture.scope(tenant, async () => {
+    await fixture.admin.query(
+      "UPDATE platform.role_assignment SET effective_to=now() WHERE role_assignment_id=$1",
+      [c.chairpersonRoleAssignment],
+    );
+  });
+  const membershipsPath =
+    `/api/edir/tenants/${tenant}/workspaces/${workspace}/memberships`;
+  try {
+    await call(
+      prefix,
+      "POST",
+      { ...input, relationshipType: "CHILD", effectiveFrom: today },
+      cookie,
+      403,
+    );
+    await call(
+      `${membershipsPath}/${membership}`,
+      "PATCH",
+      {},
+      cookie,
+      403,
+    );
+    await call(
+      `${prefix}/${again.relationshipId}`,
+      "PATCH",
+      {
+        relatedPersonName: "Family person",
+        relationshipType: "SPOUSE",
+        effectiveFrom: "2021-01-01",
+        noPhone: true,
+      },
+      cookie,
+      403,
+    );
+    await call(`${membershipsPath}/import`, "POST", {}, cookie, 403);
+    await call(
+      `${membershipsPath}/${membership}/avatar`,
+      "POST",
+      {},
+      cookie,
+      403,
+    );
+    await call(
+      `${membershipsPath}/${membership}/household-head/avatar`,
+      "POST",
+      {},
+      cookie,
+      403,
+    );
+    await call(
+      `${membershipsPath}/${membership}/household-head/successor`,
+      "POST",
+      {},
+      cookie,
+      403,
+    );
+  } finally {
+    await fixture.scope(tenant, async () => {
+      await fixture.admin.query(
+        "UPDATE platform.role_assignment SET effective_to=NULL WHERE role_assignment_id=$1",
+        [c.chairpersonRoleAssignment],
+      );
+    });
+  }
   await withTenantTransaction(tenant, async (tx) => {
     const events = await tx.auditAuditEvent.findMany({
       where: { resourceType: "EDIR_FAMILY_RELATIONSHIP" },

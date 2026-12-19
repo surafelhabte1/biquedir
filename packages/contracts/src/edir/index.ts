@@ -36,6 +36,12 @@ export type MembershipRole =
   | "MEMBER";
 export interface Membership {
   membershipId: string;
+  /** Present for a household whose head was replaced by a successor. */
+  householdPhones?: { successorPhone: string | null; originalPhone: string | null } | null;
+  /** The successor now heading the household, when the original head was replaced. */
+  currentHead?: { userId: string; givenName: string; fatherName: string | null; grandfatherName: string | null; profilePhotoUpdatedAt: string | null } | null;
+  /** Set after an edit changed the sign-in phone: the member must verify it by OTP. */
+  phoneVerificationRequired?: boolean;
   workspaceId: string;
   userId: string;
   memberNumber: string;
@@ -44,16 +50,21 @@ export interface Membership {
   headLifeStatus: "ALIVE" | "DECEASED";
   canEdit?: boolean;
   roleEditable?: boolean;
+  /** Officer view: no family member was ever added and nothing is recorded, so the member can be deleted (role permitting). */
+  deletable?: boolean;
   role: MembershipRole;
   person: {
     givenName: string;
     fatherName: string | null;
     grandfatherName: string | null;
+    avatarUri?: string | null;
     phone?: string | null;
     alternatePhone?: string | null;
     email?: string | null;
     identityType?: string | null;
     identityValue?: string | null;
+    /** When the approved profile photo last changed; null when there is none. */
+    profilePhotoUpdatedAt?: string | null;
   };
 }
 export interface MembershipPage {
@@ -170,6 +181,7 @@ export interface AvailableActions {
   readContributions: boolean;
   configureContributionSchedule: boolean;
   recordContributions: boolean;
+  manageOneOffObligations: boolean;
   readMeetings: boolean;
   manageMeetings: boolean;
   readGovernance: boolean;
@@ -181,6 +193,7 @@ export interface AvailableActions {
   configure: boolean;
   readMembers: boolean;
   register: boolean;
+  importHouseholds: boolean;
   updateMembers: boolean;
   findPerson: boolean;
   createPerson: boolean;
@@ -233,6 +246,8 @@ export interface FamilyRelationshipRequest {
   membershipId: string;
   requesterUserId: string;
   relatedPersonName: string;
+  /** The family member's phone as requested; null when they have no phone. */
+  relatedPersonPhone: string | null;
   relationshipType: FamilyType;
   effectiveFrom: string;
   status: "PENDING" | "APPROVED" | "REJECTED";

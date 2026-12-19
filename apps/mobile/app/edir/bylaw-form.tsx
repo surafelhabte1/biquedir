@@ -18,14 +18,16 @@ import en from "@/i18n/locales/en.json";
 
 export default function EdirBylawFormRoute() {
   const { colors } = useTheme();
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const { mode, articleId } = useLocalSearchParams<{
     mode?: BylawFormMode;
     articleId?: string;
   }>();
   const { data, isLoading } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });

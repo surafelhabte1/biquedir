@@ -65,6 +65,7 @@ export const ModelName = {
   PlatformRolePermission: 'PlatformRolePermission',
   PlatformRoleAssignment: 'PlatformRoleAssignment',
   PlatformDevice: 'PlatformDevice',
+  PlatformProfilePhotoRequest: 'PlatformProfilePhotoRequest',
   PlatformSupportCase: 'PlatformSupportCase',
   PlatformSupportAccessGrant: 'PlatformSupportAccessGrant',
   FinanceObligationIdentity: 'FinanceObligationIdentity',
@@ -146,6 +147,7 @@ export const ModelName = {
   CommsDeliveryAttempt: 'CommsDeliveryAttempt',
   CommsAcknowledgement: 'CommsAcknowledgement',
   PlatformAdminNotification: 'PlatformAdminNotification',
+  PlatformMobilePushToken: 'PlatformMobilePushToken',
   CommsInAppNotification: 'CommsInAppNotification',
   CommsNotificationPreference: 'CommsNotificationPreference',
   RecordsImportBatch: 'RecordsImportBatch',
@@ -318,6 +320,9 @@ export const PlatformUserAccountScalarFieldEnum = {
   email: 'email',
   identityType: 'identityType',
   identityValue: 'identityValue',
+  profilePhotoKey: 'profilePhotoKey',
+  profilePhotoMediaType: 'profilePhotoMediaType',
+  profilePhotoUpdatedAt: 'profilePhotoUpdatedAt',
   passwordHash: 'passwordHash',
   accountStatus: 'accountStatus',
   lastLoginAt: 'lastLoginAt',
@@ -409,6 +414,23 @@ export const PlatformDeviceScalarFieldEnum = {
 export type PlatformDeviceScalarFieldEnum = (typeof PlatformDeviceScalarFieldEnum)[keyof typeof PlatformDeviceScalarFieldEnum]
 
 
+export const PlatformProfilePhotoRequestScalarFieldEnum = {
+  requestId: 'requestId',
+  userId: 'userId',
+  objectKey: 'objectKey',
+  mediaType: 'mediaType',
+  byteSize: 'byteSize',
+  status: 'status',
+  submittedAt: 'submittedAt',
+  reviewedAt: 'reviewedAt',
+  reviewedByUserId: 'reviewedByUserId',
+  reviewedTenantId: 'reviewedTenantId',
+  reviewNote: 'reviewNote'
+} as const
+
+export type PlatformProfilePhotoRequestScalarFieldEnum = (typeof PlatformProfilePhotoRequestScalarFieldEnum)[keyof typeof PlatformProfilePhotoRequestScalarFieldEnum]
+
+
 export const PlatformSupportCaseScalarFieldEnum = {
   supportCaseId: 'supportCaseId',
   tenantId: 'tenantId',
@@ -417,7 +439,14 @@ export const PlatformSupportCaseScalarFieldEnum = {
   requestedByUserId: 'requestedByUserId',
   approvedByUserId: 'approvedByUserId',
   openedAt: 'openedAt',
-  closedAt: 'closedAt'
+  closedAt: 'closedAt',
+  productCode: 'productCode',
+  workspaceId: 'workspaceId',
+  accessLevel: 'accessLevel',
+  durationDays: 'durationDays',
+  reviewedByUserId: 'reviewedByUserId',
+  reviewedAt: 'reviewedAt',
+  reviewNote: 'reviewNote'
 } as const
 
 export type PlatformSupportCaseScalarFieldEnum = (typeof PlatformSupportCaseScalarFieldEnum)[keyof typeof PlatformSupportCaseScalarFieldEnum]
@@ -726,6 +755,7 @@ export const EdirFamilyRelationshipRequestScalarFieldEnum = {
   edirMembershipId: 'edirMembershipId',
   requesterUserId: 'requesterUserId',
   relatedPersonName: 'relatedPersonName',
+  relatedPersonPhone: 'relatedPersonPhone',
   relationshipType: 'relationshipType',
   effectiveFrom: 'effectiveFrom',
   status: 'status',
@@ -1136,7 +1166,8 @@ export const EqubCycleScalarFieldEnum = {
   startsOn: 'startsOn',
   endsOn: 'endsOn',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  cycleNo: 'cycleNo'
 } as const
 
 export type EqubCycleScalarFieldEnum = (typeof EqubCycleScalarFieldEnum)[keyof typeof EqubCycleScalarFieldEnum]
@@ -1372,6 +1403,9 @@ export const EqubSavingPaymentRequestScalarFieldEnum = {
   currency: 'currency',
   paymentMethod: 'paymentMethod',
   paidAt: 'paidAt',
+  bankAccountId: 'bankAccountId',
+  bankAccountName: 'bankAccountName',
+  bankAccountNumber: 'bankAccountNumber',
   externalReference: 'externalReference',
   evidenceUrl: 'evidenceUrl',
   evidenceFileId: 'evidenceFileId',
@@ -1588,6 +1622,9 @@ export const FinancePaymentScalarFieldEnum = {
   currency: 'currency',
   paymentMethod: 'paymentMethod',
   paidAt: 'paidAt',
+  bankAccountId: 'bankAccountId',
+  bankAccountName: 'bankAccountName',
+  bankAccountNumber: 'bankAccountNumber',
   externalReference: 'externalReference',
   status: 'status',
   recordedByUserId: 'recordedByUserId',
@@ -1768,10 +1805,26 @@ export const PlatformAdminNotificationScalarFieldEnum = {
   payload: 'payload',
   dedupeKey: 'dedupeKey',
   createdAt: 'createdAt',
-  readAt: 'readAt'
+  readAt: 'readAt',
+  pushStatus: 'pushStatus',
+  pushAttemptedAt: 'pushAttemptedAt',
+  pushError: 'pushError'
 } as const
 
 export type PlatformAdminNotificationScalarFieldEnum = (typeof PlatformAdminNotificationScalarFieldEnum)[keyof typeof PlatformAdminNotificationScalarFieldEnum]
+
+
+export const PlatformMobilePushTokenScalarFieldEnum = {
+  pushTokenId: 'pushTokenId',
+  userId: 'userId',
+  expoPushToken: 'expoPushToken',
+  platform: 'platform',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformMobilePushTokenScalarFieldEnum = (typeof PlatformMobilePushTokenScalarFieldEnum)[keyof typeof PlatformMobilePushTokenScalarFieldEnum]
 
 
 export const CommsInAppNotificationScalarFieldEnum = {
@@ -1784,7 +1837,10 @@ export const CommsInAppNotificationScalarFieldEnum = {
   eventType: 'eventType',
   payload: 'payload',
   createdAt: 'createdAt',
-  readAt: 'readAt'
+  readAt: 'readAt',
+  pushStatus: 'pushStatus',
+  pushAttemptedAt: 'pushAttemptedAt',
+  pushError: 'pushError'
 } as const
 
 export type CommsInAppNotificationScalarFieldEnum = (typeof CommsInAppNotificationScalarFieldEnum)[keyof typeof CommsInAppNotificationScalarFieldEnum]

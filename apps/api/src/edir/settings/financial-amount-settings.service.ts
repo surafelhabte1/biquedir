@@ -44,6 +44,26 @@ export class EdirFinancialAmountSettingsService {
     });
   }
 
+  /**
+   * Which amounts on the Amount settings page are still empty, for the reminder shown
+   * to officers who may set them (EDIR_CONTRIBUTION_CONFIGURE; anyone else gets 403).
+   * Custom obligation and support types are optional and never counted.
+   */
+  setupStatus(headers: Headers, tenant: string, workspace: string) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_CONFIGURE", workspace, async (tx, _actor, tenantId) => {
+      const row = await ownedWorkspace(tx, tenantId, workspace);
+      const settings = currentEdirFinancialAmountSettings(row.profileJson);
+      const schedule = await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace }, select: { scheduleId: true } });
+      const empty = (value: string | undefined) => !value || !(Number(value) > 0);
+      const missing: string[] = [];
+      if (!schedule) missing.push("CONTRIBUTION_SCHEDULE");
+      for (const [key, value] of Object.entries(settings.obligationAmounts)) if (empty(value)) missing.push(`obligationAmounts.${key}`);
+      for (const [key, value] of Object.entries(settings.penaltyAmounts)) if (empty(value)) missing.push(`penaltyAmounts.${key}`);
+      for (const [key, value] of Object.entries(settings.supportAmounts)) if (empty(value as string)) missing.push(`supportAmounts.${key}`);
+      return { complete: missing.length === 0, missing };
+    });
+  }
+
   save(headers: Headers, tenant: string, workspace: string, input: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
       const parsed = EdirValidation.EdirFixedAmountSettingsSectionUpdate.safeParse(input);

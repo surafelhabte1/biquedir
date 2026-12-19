@@ -1,11 +1,25 @@
 import { LucideIcon, UserRound } from "lucide-react-native";
-import { StyleProp, ViewStyle } from "react-native";
+import type { ImageSourcePropType, StyleProp, ViewStyle } from "react-native";
 import { Avatar, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import { authClient } from "@/lib/auth/auth-client";
+
+let sessionCookieRequest: Promise<string | null | undefined> | undefined;
+
+export function getSessionCookie() {
+  sessionCookieRequest ??= Promise.resolve()
+    .then(() => authClient.getCookie())
+    .finally(() => {
+      sessionCookieRequest = undefined;
+    });
+  return sessionCookieRequest;
+}
 
 export const initials = (name: string) =>
   name
-    .split(" ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
     .map((word) => word[0])
     .join("")
     .slice(0, 2)
@@ -13,7 +27,7 @@ export const initials = (name: string) =>
 
 type Props = {
   title?: string;
-  image?: any;
+  image?: ImageSourcePropType;
   icon?: LucideIcon;
   iconColor?: string;
 
@@ -38,15 +52,29 @@ export const Index = ({
 
   if (type === "IMAGE") {
     if (!image) {
+      if (title?.trim()) {
+        return (
+          <Avatar.Text
+            size={avatarSize}
+            label={initials(title)}
+            color={colors.onPrimary}
+            style={[
+              {
+                borderRadius: 16,
+                marginRight: 10,
+                backgroundColor: colors.primary,
+              },
+              containerStyle,
+            ]}
+          />
+        );
+      }
       return (
         <Avatar.Icon
           size={avatarSize}
           color={colors.onSecondaryContainer}
           icon={() => (
-            <UserRound
-              size={scale(20)}
-              color={colors.onSecondaryContainer}
-            />
+            <UserRound size={scale(20)} color={colors.onSecondaryContainer} />
           )}
           style={[
             {

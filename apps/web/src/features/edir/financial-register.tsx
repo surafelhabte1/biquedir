@@ -5,7 +5,7 @@ import { Button, DataTable, DirectoryToolbar, EmptyState, EvidenceUpload, Field,
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { validationMessage } from "../../components/ui/forms";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { edirAction } from "./actions";
 import { PaymentEvidencePreview } from "./payment-evidence-preview";
 import { isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";

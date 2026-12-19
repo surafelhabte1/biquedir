@@ -135,6 +135,56 @@ export async function ownedWorkspace(
   if (!value) throw new NotFoundException();
   return value;
 }
+export async function isEdirChairperson(
+  tx: TenantTransaction,
+  context: TenantContext.AuthenticatedTenantContext,
+  workspaceId: string,
+  now: Date,
+) {
+  const assignments = await tx.platformRoleAssignment.findMany({
+    where: {
+      tenantId: context.tenantId,
+      userId: context.userId,
+      tenantAccessId: context.tenantAccessId,
+      effectiveFrom: { lte: now },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      roleRef: { status: "ACTIVE", roleCode: "CHAIRPERSON" },
+    },
+    select: {
+      domainScope: true,
+      resourceType: true,
+      resourceId: true,
+      roleRef: { select: { domainScope: true } },
+    },
+  });
+  return assignments.some((assignment) => {
+    const scopeMatches = (scope: string | null) =>
+      scope === null || scope === "EDIR";
+    const resourceMatches =
+      assignment.resourceType === null
+        ? assignment.resourceId === null
+        : assignment.resourceType === "EDIR_WORKSPACE" &&
+          (assignment.resourceId === null ||
+            assignment.resourceId === workspaceId);
+    return (
+      scopeMatches(assignment.domainScope) &&
+      scopeMatches(assignment.roleRef.domainScope) &&
+      resourceMatches
+    );
+  });
+}
+export async function requireEdirChairperson(
+  tx: TenantTransaction,
+  context: TenantContext.AuthenticatedTenantContext,
+  workspaceId: string,
+  now: Date,
+) {
+  if (!(await isEdirChairperson(tx, context, workspaceId, now))) {
+    throw new ForbiddenException(
+      "Only the EDIR Chairperson can perform this operation.",
+    );
+  }
+}
 export async function edirActorRoleLabel(
   tx: TenantTransaction,
   tenantId: string,
@@ -142,7 +192,7 @@ export async function edirActorRoleLabel(
   workspaceId: string,
 ) {
   const role = await tx.edirMembership.findFirst({
-    where: { tenantId, edirWorkspaceId: workspaceId, userId: actor },
+    where: { tenantId, edirWorkspaceId: workspaceId, userId: actor, currentHeadUserId: null },
     select: { memberRole: true },
   });
   return role?.memberRole === "SECRETARY" ? "Secretary"

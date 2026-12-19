@@ -5,6 +5,17 @@ const text = (max: number) => z.string().trim().min(1).max(max).refine(value => 
 const workspaceName = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const count = z.number().int().min(1).max(100000);
 const amount = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0);
+const bankAccountId = z.string().trim().min(1).max(100);
+const bankAccountText = (max: number) => z.string().trim().max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
+const BankAccountSchema = z.strictObject({
+  id: bankAccountId,
+  bankName: bankAccountText(200),
+  accountNumber: bankAccountText(200),
+  isActive: z.boolean(),
+});
+const BankAccountInputSchema = BankAccountSchema.extend({
+  id: bankAccountId.optional(),
+});
 /** Interval, in days, for each named saving frequency. CUSTOM supplies its own interval. */
 export const FrequencyIntervalDays: Record<string, number> = {
   DAILY: 1, WEEKLY: 7, BIWEEKLY: 14, TRIWEEKLY: 21, MONTHLY: 30, BIMONTHLY: 60, QUARTERLY: 90,
@@ -29,6 +40,7 @@ export const ProfileSchema = z.strictObject({
   guarantorRequired: z.boolean().optional(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional(),
   bankAccountInfo: text(500).optional(),
+  bankAccounts: z.array(BankAccountSchema).optional(),
   drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional(),
   financialAmountSettings: z.record(z.string(), z.any()).optional(),
 });
@@ -74,6 +86,7 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   guarantorRequired: z.boolean().optional().nullable(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional().nullable(),
   bankAccountInfo: text(500).optional().nullable(),
+  bankAccounts: z.array(BankAccountInputSchema).optional().nullable(),
   drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional().nullable(),
 });
 export const RulesSchema = z.strictObject({
@@ -127,7 +140,10 @@ export const RulesSchema = z.strictObject({
 });
 export const CreateWorkspaceSchema = z.strictObject({
   name: workspaceName,
-  profile: ProfileSchema.extend({ administrator: WorkspaceAdministratorSchema }),
+  profile: ProfileSchema.extend({
+    administrator: WorkspaceAdministratorSchema,
+    bankAccounts: z.array(BankAccountInputSchema).optional(),
+  }),
 });
 export const CreateTemplateSchema = z.strictObject({ name: text(200), rules: RulesSchema });
 export const CreateCycleSchema = z.strictObject({
@@ -343,6 +359,7 @@ export const RecordSavingPaymentSchema = z.strictObject({
   payerUserId: z.uuid().optional(),
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
+  bankAccountId: bankAccountId.optional(),
   externalReference: z.string().trim().max(200).optional(),
   evidenceFileId: z.uuid().optional(),
   note: z.string().trim().max(1000).optional(),
@@ -365,6 +382,7 @@ export const SubmitSavingPaymentSchema = z.strictObject({
   cycleId: z.uuid(),
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
+  bankAccountId: bankAccountId.optional(),
   externalReference: z.string().trim().max(200).optional(),
   evidenceFileId: z.uuid().optional(),
   memberNote: z.string().trim().max(1000).optional(),

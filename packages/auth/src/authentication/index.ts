@@ -1,5 +1,6 @@
-import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { expo } from "@better-auth/expo";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { username } from "better-auth/plugins";
 import { prisma } from "@biquedir/database";
@@ -12,11 +13,22 @@ const normalizePhoneUsername = (value: string) => {
 
 const apiOrigin = process.env.API_ORIGIN;
 const webOrigin = process.env.WEB_ORIGIN;
-function validateOrigin(name: string, value: string | undefined): asserts value is string {
+const isDevelopment = (process.env.NODE_ENV ?? "development") === "development";
+function validateOrigin(
+  name: string,
+  value: string | undefined,
+): asserts value is string {
   if (!value) throw new Error(`${name} must be configured.`);
   const parsed = new URL(value);
-  if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== value || parsed.username || parsed.password) {
-    throw new Error(`${name} must be an HTTP(S) origin without credentials or a path.`);
+  if (
+    !["http:", "https:"].includes(parsed.protocol) ||
+    parsed.origin !== value ||
+    parsed.username ||
+    parsed.password
+  ) {
+    throw new Error(
+      `${name} must be an HTTP(S) origin without credentials or a path.`,
+    );
   }
 }
 validateOrigin("API_ORIGIN", apiOrigin);
@@ -43,10 +55,22 @@ validateOrigin("WEB_ORIGIN", webOrigin);
  * UUIDs are used for Better Auth persistence so authentication
  * infrastructure follows BIQUEDIR's PostgreSQL identifier convention.
  */
+/** A head who has died and has a successor: the household now signs in with the successor's account. */
+const formerHouseholdHead = () =>
+  new APIError("FORBIDDEN", {
+    code: "FORMER_HOUSEHOLD_HEAD",
+    message:
+      "This household now has a new head. Sign in with the successor's account.",
+  });
+
 export const auth = betterAuth({
   baseURL: apiOrigin,
   secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: [webOrigin],
+  trustedOrigins: [
+    webOrigin,
+    "biquedir://",
+    ...(isDevelopment ? ["exp://**"] : []),
+  ],
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
@@ -82,6 +106,15 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email") {
+        const email = (ctx.body as { email?: unknown }).email;
+        if (typeof email !== "string") return;
+        const former = await prisma.$queryRaw<{ blocked: boolean }[]>`
+          SELECT platform.is_former_household_head(u.id) AS blocked FROM auth."user" u WHERE lower(u.email) = lower(${email}) LIMIT 1
+        `;
+        if (former[0]?.blocked) throw formerHouseholdHead();
+        return;
+      }
       if (ctx.path !== "/sign-in/username") return;
       const body = ctx.body as { username?: unknown };
       const submitted = body.username;
@@ -95,17 +128,41 @@ export const auth = betterAuth({
          LIMIT 1
       `;
       const canonicalUsername = aliases[0]?.username;
-      if (canonicalUsername) body.username = canonicalUsername.startsWith("251") ? `+${canonicalUsername}` : canonicalUsername;
+      if (canonicalUsername)
+        body.username = canonicalUsername.startsWith("251")
+          ? `+${canonicalUsername}`
+          : canonicalUsername;
+      const former = await prisma.$queryRaw<{ blocked: boolean }[]>`
+        SELECT platform.is_former_household_head(u.id) AS blocked FROM auth."user" u WHERE u.username = ${canonicalUsername ?? aliasUsername} LIMIT 1
+      `;
+      if (former[0]?.blocked) throw formerHouseholdHead();
+      // A household waiting for its successor to verify the new phone cannot sign in
+      // with a password until the number is confirmed by SMS code.
+      const pending = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT v.id
+          FROM auth."user" u
+          JOIN auth.verification v ON v.identifier = 'successor-verification:' || u.id::text AND v.value = 'REQUIRED'
+         WHERE u.username = ${canonicalUsername ?? aliasUsername}
+         LIMIT 1
+      `;
+      if (pending.length)
+        throw new APIError("FORBIDDEN", {
+          code: "SUCCESSOR_VERIFICATION_REQUIRED",
+          message:
+            "Verify this phone number with an SMS code before signing in.",
+        });
     }),
   },
-
-  plugins: [username({
-    minUsernameLength: 10,
-    maxUsernameLength: 13,
-    immutableUsername: true,
-    usernameValidator: value => ethiopianPhone.test(value),
-    usernameNormalization: normalizePhoneUsername,
-  })],
+  plugins: [
+    expo() as unknown as BetterAuthPlugin,
+    username({
+      minUsernameLength: 10,
+      maxUsernameLength: 13,
+      immutableUsername: true,
+      usernameValidator: (value) => ethiopianPhone.test(value),
+      usernameNormalization: normalizePhoneUsername,
+    }),
+  ],
 
   advanced: {
     database: {

@@ -1,4 +1,5 @@
 "use client"; import { useT } from "../../i18n/client";
+import { apiMessage } from "../../i18n/api-message";
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -16,7 +17,7 @@ import {
 } from "../../components/ui";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { edirAction } from "./actions";
 import { personName } from "./workflow-state";
 import type {
@@ -28,6 +29,12 @@ type FamilyDraft = {
   name: string;
   relationshipType: string;
   effectiveFrom: string;
+  phone: string;
+  noPhone: boolean;
+  /** The phone belongs to another person record: waiting for "same person?". */
+  phoneOwner: { personId: string; personName: string } | null;
+  /** The administrator confirmed that person is this family member. */
+  confirmed: { personId: string; personName: string } | null;
   error: string;
 };
 type CustomSupportType = { id: string; name: string; amount: string };
@@ -69,6 +76,10 @@ export function FamilyPanel({
   const [phoneUpdateTarget, setPhoneUpdateTarget] = useState<EdirContracts.FamilyPage["successionHistory"][number] | null>(null);
   const [successorPhone, setSuccessorPhone] = useState("");
   const [successorError, setSuccessorError] = useState("");
+  // The successor phone belongs to another person record: ask whether it is the same person.
+  const [phoneOwner, setPhoneOwner] = useState<{ personId: string; personName: string; operation: "householdHeadSuccession" | "householdSuccessorPhone"; body: Record<string, unknown> } | null>(null);
+  const [requestPhoneOwner, setRequestPhoneOwner] = useState<{ requestId: string; requestedName: string; personId: string; personName: string } | null>(null);
+  const clearSuccessorForm = () => { setSuccessorPhone(""); setSuccessorError(""); setPhoneOwner(null); };
   const [familyTablePage, setFamilyTablePage] = useState(1);
   const [familyPageSize, setFamilyPageSize] = useState(10);
   const [relationshipType, setRelationshipType] = useState("SPOUSE");
@@ -208,8 +219,13 @@ export function FamilyPanel({
         { membershipId: membership.membershipId, ...(operation === "familyRequestDecision" ? { requestId: relationshipId } : { relationshipId }), body },
       );
       if (!result.ok) {
-        if (operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") setSuccessorError(result.message);
-        else setError(result.message);
+        if ((operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && "phoneOwner" in result && result.phoneOwner) {
+          setSuccessorError("");
+          setPhoneOwner({ personId: result.phoneOwner.personId, personName: result.phoneOwner.personName, operation, body: body as Record<string, unknown> });
+        } else if (operation === "familyRequestDecision" && "phoneOwner" in result && result.phoneOwner && relationshipId) {
+          setRequestPhoneOwner({ requestId: relationshipId, requestedName: requests?.requests.find((request) => request.requestId === relationshipId)?.relatedPersonName ?? "", personId: result.phoneOwner.personId, personName: result.phoneOwner.personName });
+        } else if (operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") setSuccessorError(apiMessage(t, result.message));
+        else setError(apiMessage(t, result.message));
         return;
       }
       if (operation === "familyDetail") {
@@ -223,20 +239,31 @@ export function FamilyPanel({
           : t("Family member marked {status}.", { status: status.toLowerCase() }));
         setRevision((value) => value + 1);
       } else if (operation === "householdHeadSuccession") {
+        const value = result.value as { phone?: string | null; hasSignIn?: boolean; verificationRequired?: boolean };
         setHeadLifeStatus("ALIVE");
-        setSuccess(t("Household successor assigned. The existing membership and its history remain in place."));
+        setSuccess(!value.phone
+          ? t("Household successor assigned. They can sign in once a phone number is added for them.")
+          : value.hasSignIn && !value.verificationRequired
+            ? t("Household successor assigned. They sign in with their existing account.")
+            : value.hasSignIn
+              ? t("Household successor assigned. Before signing in, the successor must verify the new phone number with an SMS code and set a new password.")
+              : t("Household successor assigned. The successor sets up their own sign-in on the Set up password page with an SMS code."));
         setSuccessorRelationship(null);
-        setSuccessorPhone("");
-        setSuccessorError("");
+        clearSuccessorForm();
         setRevision((value) => value + 1);
       } else if (operation === "householdSuccessorPhone") {
-        setSuccess(t("Successor phone number updated."));
+        const value = result.value as { hasSignIn?: boolean; verificationRequired?: boolean };
+        setSuccess(value.hasSignIn && !value.verificationRequired
+          ? t("Successor phone number updated. They sign in with their existing account.")
+          : value.hasSignIn
+            ? t("Successor phone number updated. Before signing in, the successor must verify it with an SMS code and set a new password.")
+            : t("Successor phone number updated. The successor sets up their own sign-in on the Set up password page with an SMS code."));
         setPhoneUpdateTarget(null);
-        setSuccessorPhone("");
-        setSuccessorError("");
+        clearSuccessorForm();
         setRevision((value) => value + 1);
       } else if (operation === "familyRequestDecision") {
         const decision = (body as { decision: "APPROVED" | "REJECTED" }).decision;
+        setRequestPhoneOwner(null);
         setSuccess(decision === "APPROVED" ? t("Family request approved and added to the member's register.") : t("Family request rejected."));
         setRevision((value) => value + 1);
       } else {
@@ -309,6 +336,10 @@ export function FamilyPanel({
       name: "",
       relationshipType: "SPOUSE",
       effectiveFrom: today,
+      phone: "",
+      noPhone: false,
+      phoneOwner: null,
+      confirmed: null,
       error: "",
     };
   }
@@ -318,10 +349,13 @@ export function FamilyPanel({
   async function saveDrafts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lock.current || !drafts.length) return;
+    if (drafts.some((draft) => draft.phoneOwner)) return;
     const results = new Map(drafts.map((draft) => [draft.key, EdirValidation.FamilyCreate.safeParse({
       relatedPersonName: draft.name.trim(),
       relationshipType: draft.relationshipType,
       effectiveFrom: draft.effectiveFrom,
+      ...(draft.noPhone ? { noPhone: true } : draft.phone.trim() ? { phone: draft.phone } : {}),
+      ...(draft.confirmed && !draft.noPhone ? { confirmedPersonId: draft.confirmed.personId } : {}),
     })]));
     if (drafts.some((draft) => !results.get(draft.key)!.success)) {
       setDrafts((current) => current.map((draft) => {
@@ -347,7 +381,8 @@ export function FamilyPanel({
         if (result.ok) completed.add(draft.key);
         else {
           failures += 1;
-          updateDraft(draft.key, { error: result.message });
+          if ("phoneOwner" in result && result.phoneOwner) updateDraft(draft.key, { phoneOwner: { personId: result.phoneOwner.personId, personName: result.phoneOwner.personName }, error: "" });
+          else updateDraft(draft.key, { error: apiMessage(t, result.message) });
         }
       }
       if (completed.size) {
@@ -388,11 +423,22 @@ export function FamilyPanel({
           {requests?.requests.some((request) => request.status === "PENDING") && (
             <section className="ui-family-requests" aria-label={t("Member family requests")}>
               <h4>{t("Member-submitted requests")}</h4>
+              {requestPhoneOwner && (
+                <div className="ui-notice ui-notice--info edir-phone-owner" role="alert">
+                  <p>{t("The phone number of {requested} belongs to {name}. Is {requested} the same person?", { requested: requestPhoneOwner.requestedName, name: requestPhoneOwner.personName || t("another person") })}</p>
+                  <p>{t("If yes, the existing record is added to this household. If not, reject the request and ask the member for the right number.")}</p>
+                  <div className="edir-phone-owner-actions">
+                    <Button type="button" disabled={busy} onClick={() => void run("familyRequestDecision", requestPhoneOwner.requestId, { decision: "APPROVED", confirmedPersonId: requestPhoneOwner.personId })}>{t("Yes, same person")}</Button>
+                    <Button type="button" variant="secondary" disabled={busy} onClick={() => setRequestPhoneOwner(null)}>{t("Cancel")}</Button>
+                  </div>
+                </div>
+              )}
               <DataTable caption={t("Pending family relationship requests")}>
-                <thead><tr><th>{t("Name")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th><th>{t("Submitted")}</th><th>{t("Review")}</th></tr></thead>
+                <thead><tr><th>{t("Name")}</th><th>{t("Phone number")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th><th>{t("Submitted")}</th><th>{t("Review")}</th></tr></thead>
                 <tbody>{requests.requests.filter((request) => request.status === "PENDING").map((request) => (
                   <tr key={request.requestId} data-family-request-id={request.requestId} className={request.requestId === focusRequestId ? "ui-family-request-focused" : undefined}>
                     <td>{request.relatedPersonName}</td>
+                    <td>{request.relatedPersonPhone ?? t("No phone")}</td>
                     <td>{relationshipLabel(request.relationshipType)}</td>
                     <td>{formatDate(request.effectiveFrom, t.locale)}</td>
                     <td>{formatDate(request.submittedAt, t.locale)}</td>
@@ -448,6 +494,33 @@ export function FamilyPanel({
                           />
                           {draft.error && <p className="ui-field-error" role="alert">{draft.error}</p>}
                         </div>
+                        <div className="family-phone-field">
+                          <Input
+                            aria-label={t("Phone number for row {index}", { index: index + 1 })}
+                            type="tel"
+                            inputMode="tel"
+                            value={draft.noPhone ? "" : draft.phone}
+                            onChange={(event) => updateDraft(draft.key, { phone: event.target.value, phoneOwner: null, confirmed: null, error: "" })}
+                            placeholder={t("09, 07 or +251")}
+                            disabled={busy || draft.noPhone}
+                          />
+                          <label className="family-no-phone">
+                            <input type="checkbox" checked={draft.noPhone} onChange={(event) => updateDraft(draft.key, { noPhone: event.target.checked, phoneOwner: null, confirmed: null, error: "" })} disabled={busy} />
+                            {t("No phone")}
+                          </label>
+                          {draft.phoneOwner && (
+                            <div className="edir-phone-owner" role="alert">
+                              <p>{draft.phoneOwner.personName
+                                ? t("This phone number belongs to {name}. Is this family member the same person?", { name: draft.phoneOwner.personName })
+                                : t("This phone number belongs to another person. Is this family member the same person?")}</p>
+                              <div className="edir-phone-owner-actions">
+                                <Button type="button" disabled={busy} onClick={() => updateDraft(draft.key, { confirmed: draft.phoneOwner, phoneOwner: null })}>{t("Yes, same person")}</Button>
+                                <Button type="button" variant="secondary" disabled={busy} onClick={() => updateDraft(draft.key, { phone: "", phoneOwner: null, confirmed: null })}>{t("No, use another number")}</Button>
+                              </div>
+                            </div>
+                          )}
+                          {draft.confirmed && !draft.noPhone && <p className="family-phone-confirmed">{t("Uses the existing record of {name}.", { name: draft.confirmed.personName || t("that person") })}</p>}
+                        </div>
                       </td>
                       <td data-label={t("Relationship")}>
                         <Select aria-label={t("Relationship type for row {index}", { index: index + 1 })} value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
@@ -467,7 +540,7 @@ export function FamilyPanel({
               </div>
               <div className="ui-dialog-footer">
                 <Button type="button" variant="ghost" disabled={busy} onClick={() => { setDrafts([]); setMode("list"); }}>{t("Cancel")}</Button>
-                <Button type="submit" disabled={busy || !drafts.length}>{busy ? t("Saving...") : drafts.length === 1 ? t("Save relationship") : t("Save relationships")}</Button>
+                <Button type="submit" disabled={busy || !drafts.length || drafts.some((draft) => draft.phoneOwner)}>{busy ? t("Saving...") : drafts.length === 1 ? t("Save relationship") : t("Save relationships")}</Button>
               </div>
             </form>
           )}
@@ -609,27 +682,40 @@ export function FamilyPanel({
         </>
       )}
       {successorRelationship && (
-        <Dialog title={t("Assign household successor")} description={`Assign ${personName(successorRelationship.person)} as the new head of this household.`} busy={busy} onClose={() => { setSuccessorRelationship(null); setSuccessorPhone(""); setSuccessorError(""); }}>
+        <Dialog title={t("Assign household successor")} description={`Assign ${personName(successorRelationship.person)} as the new head of this household.`} busy={busy} onClose={() => { setSuccessorRelationship(null); clearSuccessorForm(); }}>
           <form noValidate onSubmit={(event) => {
             event.preventDefault();
             const parsed = EdirValidation.FamilyHeadSuccession.safeParse({ relationshipId: successorRelationship.relationshipId, ...(successorPhone.trim() ? { phone: successorPhone } : {}) });
             if (!parsed.success) { setSuccessorError(validationMessage(parsed.error.issues)); return; }
             void run("householdHeadSuccession", undefined, parsed.data);
           }}>
-            <Notice>{t("Enter a phone to use it for the household SMS and sign-in number. Leave it blank to keep the existing household number for both.")}</Notice>
+            <Notice>{t("Enter the successor's own phone number. It becomes their sign-in number and receives the household's SMS. Leave it blank if they have no phone yet; you can add it later.")}</Notice>
             {successorError && <Notice tone="error">{successorError}</Notice>}
             <Field id="successor-phone" label={t("Successor phone number")}>
-              <Input id="successor-phone" type="tel" inputMode="tel" autoComplete="tel" value={successorPhone} onChange={(event) => setSuccessorPhone(event.target.value)} placeholder="09 or +251" disabled={busy} />
+              <Input id="successor-phone" type="tel" inputMode="tel" autoComplete="tel" value={successorPhone} onChange={(event) => { setSuccessorPhone(event.target.value); setPhoneOwner(null); }} placeholder={t("09, 07 or +251")} disabled={busy} />
             </Field>
+            {phoneOwner && phoneOwner.operation === "householdHeadSuccession" && (
+              <div className="ui-notice ui-notice--info edir-phone-owner" role="alert">
+                <p>{phoneOwner.personName
+                  ? t("This phone number belongs to {name}. Is the successor the same person?", { name: phoneOwner.personName })
+                  : t("This phone number belongs to another person. Is the successor the same person?")}</p>
+                <p>{t("If yes, the successor uses that person's existing record and account.")}</p>
+                <div className="edir-phone-owner-actions">
+                  <Button type="button" disabled={busy} onClick={() => void run(phoneOwner.operation, undefined, { ...phoneOwner.body, confirmedPersonId: phoneOwner.personId })}>{t("Yes, same person")}</Button>
+                  <Button type="button" variant="secondary" disabled={busy} onClick={() => { setPhoneOwner(null); document.getElementById("successor-phone")?.focus(); }}>{t("No, use another number")}</Button>
+                </div>
+              </div>
+            )}
+
             <div className="ui-dialog-footer">
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSuccessorRelationship(null); setSuccessorPhone(""); setSuccessorError(""); }}>{t("Cancel")}</Button>
-              <Button type="submit" disabled={busy}>{busy ? t("Assigning...") : t("Confirm successor")}</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSuccessorRelationship(null); clearSuccessorForm(); }}>{t("Cancel")}</Button>
+              <Button type="submit" disabled={busy || !!phoneOwner}>{busy ? t("Assigning...") : t("Confirm successor")}</Button>
             </div>
           </form>
         </Dialog>
       )}
       {phoneUpdateTarget && (
-        <Dialog title={t("Add successor phone number")} description={t("Set the phone used for {successorName}'s household SMS and sign-in.", { successorName: phoneUpdateTarget.successorName })} busy={busy} onClose={() => { if (!busy) { setPhoneUpdateTarget(null); setSuccessorPhone(""); setSuccessorError(""); } }}>
+        <Dialog title={t("Add successor phone number")} description={t("Set the phone used for {successorName}'s household SMS and sign-in.", { successorName: phoneUpdateTarget.successorName })} busy={busy} onClose={() => { if (!busy) { setPhoneUpdateTarget(null); clearSuccessorForm(); } }}>
           <form noValidate onSubmit={(event) => {
             event.preventDefault();
             const parsed = EdirValidation.FamilySuccessorPhone.safeParse({ phone: successorPhone });
@@ -637,11 +723,24 @@ export function FamilyPanel({
             void run("householdSuccessorPhone", undefined, parsed.data);
           }}>
             <Field id="successor-phone-update" label={t("Successor phone number")} required error={successorError}>
-              <Input id="successor-phone-update" type="tel" inputMode="tel" autoComplete="tel" value={successorPhone} onChange={(event) => { setSuccessorPhone(event.target.value); setSuccessorError(""); }} placeholder="09 or +251" disabled={busy} required />
+              <Input id="successor-phone-update" type="tel" inputMode="tel" autoComplete="tel" value={successorPhone} onChange={(event) => { setSuccessorPhone(event.target.value); setSuccessorError(""); setPhoneOwner(null); }} placeholder={t("09, 07 or +251")} disabled={busy} required />
             </Field>
+            {phoneOwner && phoneOwner.operation === "householdSuccessorPhone" && (
+              <div className="ui-notice ui-notice--info edir-phone-owner" role="alert">
+                <p>{phoneOwner.personName
+                  ? t("This phone number belongs to {name}. Is the successor the same person?", { name: phoneOwner.personName })
+                  : t("This phone number belongs to another person. Is the successor the same person?")}</p>
+                <p>{t("If yes, the successor uses that person's existing record and account.")}</p>
+                <div className="edir-phone-owner-actions">
+                  <Button type="button" disabled={busy} onClick={() => void run(phoneOwner.operation, undefined, { ...phoneOwner.body, confirmedPersonId: phoneOwner.personId })}>{t("Yes, same person")}</Button>
+                  <Button type="button" variant="secondary" disabled={busy} onClick={() => { setPhoneOwner(null); document.getElementById("successor-phone-update")?.focus(); }}>{t("No, use another number")}</Button>
+                </div>
+              </div>
+            )}
+
             <div className="ui-dialog-footer">
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setPhoneUpdateTarget(null); setSuccessorPhone(""); setSuccessorError(""); }}>{t("Cancel")}</Button>
-              <Button type="submit" disabled={busy || !successorPhone.trim()}>{busy ? t("Saving...") : t("Save phone number")}</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setPhoneUpdateTarget(null); clearSuccessorForm(); }}>{t("Cancel")}</Button>
+              <Button type="submit" disabled={busy || !successorPhone.trim() || !!phoneOwner}>{busy ? t("Saving...") : t("Save phone number")}</Button>
             </div>
           </form>
         </Dialog>

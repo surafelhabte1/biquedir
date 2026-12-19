@@ -88,6 +88,7 @@ model PlatformBackupSettings {
 }
 
 model PlatformTenant {
+  profilePhotoRequestsReviewed PlatformProfilePhotoRequest[] @relation("PlatformProfilePhotoRequest_reviewedTenantId")
   tenantId                                  String                            @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_id") @db.Uuid
   tenantCode                                String                            @unique @map("tenant_code")
   tenantType                                String                            @map("tenant_type")
@@ -254,6 +255,10 @@ model PlatformUserAccount {
   email                                             String?
   identityType                                      String?                           @map("identity_type")
   identityValue                                     String?                           @map("identity_value")
+  /// Approved profile photo, stored on disk under this key; the same in every organization.
+  profilePhotoKey                                   String?                           @map("profile_photo_key")
+  profilePhotoMediaType                             String?                           @map("profile_photo_media_type") @db.VarChar(40)
+  profilePhotoUpdatedAt                             DateTime?                         @map("profile_photo_updated_at") @db.Timestamptz(6)
   /**
    * Memberships and records that refer to this human.
    */
@@ -288,6 +293,9 @@ model PlatformUserAccount {
   platformdeviceByRegisteredUserId                  PlatformDevice[]                  @relation("PlatformDevice_registeredUserId")
   platformsupportcaseByRequestedByUserId            PlatformSupportCase[]             @relation("PlatformSupportCase_requestedByUserId")
   platformsupportcaseByApprovedByUserId             PlatformSupportCase[]             @relation("PlatformSupportCase_approvedByUserId")
+  platformsupportcaseByReviewedByUserId             PlatformSupportCase[]             @relation("PlatformSupportCase_reviewedByUserId")
+  profilePhotoRequests                              PlatformProfilePhotoRequest[]     @relation("PlatformProfilePhotoRequest_userId")
+  profilePhotoRequestsReviewed                      PlatformProfilePhotoRequest[]     @relation("PlatformProfilePhotoRequest_reviewedByUserId")
   platformsupportaccessgrantByOperatorUserId        PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_operatorUserId")
   platformsupportaccessgrantByRevokedByUserId       PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_revokedByUserId")
   edirruleversionByCreatedByUserId                  EdirRuleVersion[]                 @relation("EdirRuleVersion_createdByUserId")
@@ -327,6 +335,7 @@ model PlatformUserAccount {
   commsnotificationpreferenceByUserId               CommsNotificationPreference[]     @relation("CommsNotificationPreference_userId")
   commsInAppNotificationByUserId                    CommsInAppNotification[]          @relation("CommsInAppNotification_userId")
   platformAdminNotificationByUserId                 PlatformAdminNotification[]       @relation("PlatformAdminNotification_userId")
+  platformMobilePushTokensByUserId                  PlatformMobilePushToken[]         @relation("PlatformMobilePushToken_userId")
   recordsimportbatchByOperatorUserId                RecordsImportBatch[]              @relation("RecordsImportBatch_operatorUserId")
   recordsimportedfactByEnteredByUserId              RecordsImportedFact[]             @relation("RecordsImportedFact_enteredByUserId")
   recordsverificationrecordByVerifierUserId         RecordsVerificationRecord[]       @relation("RecordsVerificationRecord_verifierUserId")
@@ -446,6 +455,28 @@ model PlatformDevice {
   @@schema("platform")
 }
 
+/// A member asks for a new profile photo; an officer of one of their EDIRs approves or rejects it.
+model PlatformProfilePhotoRequest {
+  requestId          String               @id @default(dbgenerated("gen_random_uuid()")) @map("request_id") @db.Uuid
+  userId             String               @map("user_id") @db.Uuid
+  objectKey          String               @map("object_key")
+  mediaType          String               @map("media_type") @db.VarChar(40)
+  byteSize           Int                  @map("byte_size")
+  status             String               @default("PENDING") @db.VarChar(12)
+  submittedAt        DateTime             @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt         DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewedByUserId   String?              @map("reviewed_by_user_id") @db.Uuid
+  reviewedTenantId   String?              @map("reviewed_tenant_id") @db.Uuid
+  reviewNote         String?              @map("review_note") @db.VarChar(500)
+  userRef            PlatformUserAccount  @relation("PlatformProfilePhotoRequest_userId", fields: [userId], references: [userId])
+  reviewedByUserRef  PlatformUserAccount? @relation("PlatformProfilePhotoRequest_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
+  reviewedTenantRef  PlatformTenant?      @relation("PlatformProfilePhotoRequest_reviewedTenantId", fields: [reviewedTenantId], references: [tenantId])
+
+  @@index([userId, submittedAt(sort: Desc)], map: "ix_profile_photo_request_user")
+  @@map("profile_photo_request")
+  @@schema("platform")
+}
+
 model PlatformSupportCase {
   supportCaseId                             String                       @id @default(dbgenerated("gen_random_uuid()")) @map("support_case_id") @db.Uuid
   tenantId                                  String                       @map("tenant_id") @db.Uuid
@@ -455,12 +486,21 @@ model PlatformSupportCase {
   approvedByUserId                          String?                      @map("approved_by_user_id") @db.Uuid
   openedAt                                  DateTime                     @default(now()) @map("opened_at") @db.Timestamptz(6)
   closedAt                                  DateTime?                    @map("closed_at") @db.Timestamptz(6)
+  productCode                               String?                      @map("product_code")
+  workspaceId                               String?                      @map("workspace_id") @db.Uuid
+  accessLevel                               String?                      @map("access_level")
+  durationDays                              Int?                         @map("duration_days")
+  reviewedByUserId                          String?                      @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt                                DateTime?                    @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote                                String?                      @map("review_note")
   tenantRef                                 PlatformTenant               @relation("PlatformSupportCase_tenantId", fields: [tenantId], references: [tenantId])
   requestedByUserRef                        PlatformUserAccount?         @relation("PlatformSupportCase_requestedByUserId", fields: [requestedByUserId], references: [userId])
   approvedByUserRef                         PlatformUserAccount?         @relation("PlatformSupportCase_approvedByUserId", fields: [approvedByUserId], references: [userId])
+  reviewedByUserRef                         PlatformUserAccount?         @relation("PlatformSupportCase_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
   platformsupportaccessgrantBySupportCaseId PlatformSupportAccessGrant[] @relation("PlatformSupportAccessGrant_supportCaseId")
   auditauditaccessrecordBySupportCaseId     AuditAuditAccessRecord[]     @relation("AuditAuditAccessRecord_supportCaseId")
 
+  @@index([tenantId, workspaceId, openedAt(sort: Desc)], map: "ix_support_case_tenant_workspace")
   @@map("support_case")
   @@schema("platform")
 }
@@ -891,6 +931,7 @@ model EdirFamilyRelationshipRequest {
   edirMembershipId  String    @map("edir_membership_id") @db.Uuid
   requesterUserId   String    @map("requester_user_id") @db.Uuid
   relatedPersonName String    @map("related_person_name")
+  relatedPersonPhone String?   @map("related_person_phone")
   relationshipType  String    @map("relationship_type")
   effectiveFrom     DateTime  @map("effective_from") @db.Date
   status            String    @default("PENDING")
@@ -1439,6 +1480,8 @@ model EqubCycle {
   endsOn                                       DateTime?                         @map("ends_on") @db.Date
   createdAt                                    DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                    DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// Permanent number within the EQUB (1, 2, 3, ...), assigned by a database trigger; used in page URLs.
+  cycleNo                                      Int                               @default(0) @map("cycle_no")
   tenantRef                                    PlatformTenant                    @relation("EqubCycle_tenantId", fields: [tenantId], references: [tenantId])
   equbWorkspaceRef                             EqubWorkspace                     @relation("EqubCycle_equbWorkspaceId", fields: [equbWorkspaceId], references: [equbWorkspaceId])
   equbTemplateRef                              EqubTemplate?                     @relation("EqubCycle_equbTemplateId", fields: [equbTemplateId], references: [equbTemplateId])
@@ -1464,6 +1507,7 @@ model EqubCycle {
   equbparticipationexitsettlementByEqubCycleId EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
+  @@unique([equbWorkspaceId, cycleNo], map: "uq_equb_cycle_workspace_cycle_no")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
   @@map("cycle")
   @@schema("equb")
@@ -1798,6 +1842,9 @@ model EqubSavingPaymentRequest {
   currency             String                 @default("ETB") @db.Char(3)
   paymentMethod        String                 @map("payment_method")
   paidAt               DateTime               @map("paid_at") @db.Timestamptz(6)
+  bankAccountId        String?                @map("bank_account_id") @db.VarChar(100)
+  bankAccountName      String?                @map("bank_account_name") @db.VarChar(200)
+  bankAccountNumber    String?                @map("bank_account_number") @db.VarChar(200)
   externalReference    String?                @map("external_reference") @db.VarChar(200)
   evidenceUrl          String?                @map("evidence_url") @db.VarChar(1000)
   evidenceFileId       String?                @map("evidence_file_id") @db.Uuid
@@ -2081,6 +2128,9 @@ model FinancePayment {
   currency                             String                           @default("ETB") @db.Char(3)
   paymentMethod                        String                           @map("payment_method")
   paidAt                               DateTime                         @map("paid_at") @db.Timestamptz(6)
+  bankAccountId                        String?                          @map("bank_account_id") @db.VarChar(100)
+  bankAccountName                      String?                          @map("bank_account_name") @db.VarChar(200)
+  bankAccountNumber                    String?                          @map("bank_account_number") @db.VarChar(200)
   externalReference                    String?                          @map("external_reference")
   status                               String
   recordedByUserId                     String?                          @map("recorded_by_user_id") @db.Uuid
@@ -2310,21 +2360,39 @@ model CommsAcknowledgement {
 }
 
 model PlatformAdminNotification {
-  notificationId String              @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
-  userId         String              @map("user_id") @db.Uuid
-  eventType      String              @map("event_type")
-  product        String?
-  tenantId       String?             @map("tenant_id") @db.Uuid
-  workspaceId    String?             @map("workspace_id") @db.Uuid
-  payload        Json                @default("{}") @db.JsonB
-  dedupeKey      String?             @map("dedupe_key")
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  readAt         DateTime?           @map("read_at") @db.Timestamptz(6)
-  userRef        PlatformUserAccount @relation("PlatformAdminNotification_userId", fields: [userId], references: [userId])
-  tenantRef      PlatformTenant?     @relation("PlatformAdminNotification_tenantId", fields: [tenantId], references: [tenantId])
+  notificationId  String              @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
+  userId          String              @map("user_id") @db.Uuid
+  eventType       String              @map("event_type")
+  product         String?
+  tenantId        String?             @map("tenant_id") @db.Uuid
+  workspaceId     String?             @map("workspace_id") @db.Uuid
+  payload         Json                @default("{}") @db.JsonB
+  dedupeKey       String?             @map("dedupe_key")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt          DateTime?           @map("read_at") @db.Timestamptz(6)
+  pushStatus      String              @default("QUEUED") @map("push_status")
+  pushAttemptedAt DateTime?           @map("push_attempted_at") @db.Timestamptz(6)
+  pushError       String?             @map("push_error")
+  userRef         PlatformUserAccount @relation("PlatformAdminNotification_userId", fields: [userId], references: [userId])
+  tenantRef       PlatformTenant?     @relation("PlatformAdminNotification_tenantId", fields: [tenantId], references: [tenantId])
 
   @@index([userId, createdAt(sort: Desc)], map: "ix_platform_admin_notification_user")
   @@map("admin_notification")
+  @@schema("platform")
+}
+
+model PlatformMobilePushToken {
+  pushTokenId   String              @id @default(dbgenerated("gen_random_uuid()")) @map("push_token_id") @db.Uuid
+  userId        String              @map("user_id") @db.Uuid
+  expoPushToken String              @unique @map("expo_push_token")
+  platform      String
+  isActive      Boolean             @default(true) @map("is_active")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
+  userRef       PlatformUserAccount @relation("PlatformMobilePushToken_userId", fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, isActive], map: "ix_platform_mobile_push_token_user")
+  @@map("mobile_push_token")
   @@schema("platform")
 }
 
@@ -2339,6 +2407,9 @@ model CommsInAppNotification {
   payload               Json                     @default("{}") @db.JsonB
   createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
   readAt                DateTime?                @map("read_at") @db.Timestamptz(6)
+  pushStatus            String                   @default("QUEUED") @map("push_status")
+  pushAttemptedAt       DateTime?                @map("push_attempted_at") @db.Timestamptz(6)
+  pushError             String?                  @map("push_error")
   tenantRef             PlatformTenant           @relation("CommsInAppNotification_tenantId", fields: [tenantId], references: [tenantId])
   userRef               PlatformUserAccount      @relation("CommsInAppNotification_userId", fields: [userId], references: [userId])
   communicationEventRef CommsCommunicationEvent? @relation("CommsInAppNotification_communicationEventId", fields: [communicationEventId], references: [communicationEventId])

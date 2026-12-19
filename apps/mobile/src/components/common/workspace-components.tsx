@@ -8,8 +8,9 @@ import {
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react-native";
+import { MemberAvatar } from "./member-avatar";
 
 export function Metric({
   label,
@@ -119,19 +120,24 @@ export function InfoRow({
   value,
   rightAccessory,
 }: {
-  label: string;
+  label: string | ReactElement;
   value: string;
   rightAccessory?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.infoRow, { borderTopColor: colors.outlineVariant }]}>
-      <Text
-        disableTranslation
-        style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
-      >
-        {label}
-      </Text>
+      {label && typeof label === "string" ? (
+        <Text
+          disableTranslation
+          style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
+        >
+          {label}
+        </Text>
+      ) : (
+        label
+      )}
+
       {rightAccessory ? (
         <View style={styles.infoValueRow}>
           <Text
@@ -255,12 +261,16 @@ export function WorkspaceLoading({
 
 export function WorkspaceMemberCard({
   name,
+  tenantId,
+  avatarUri,
   details,
   status,
   onPress,
   containerStyle,
 }: {
   name: string;
+  tenantId?: string;
+  avatarUri?: string | null;
   details: string;
   status?: string;
   onPress?: () => void;
@@ -277,19 +287,31 @@ export function WorkspaceMemberCard({
       .join("") || "?";
   const content = (
     <View style={styles.memberRow}>
-      <View
-        style={[
-          styles.memberAvatar,
-          { backgroundColor: colors.primaryContainer },
-        ]}
-      >
-        <Text
-          disableTranslation
-          style={[styles.memberInitials, { color: colors.onPrimaryContainer }]}
+      {tenantId && avatarUri ? (
+        <MemberAvatar
+          name={name}
+          tenantId={tenantId}
+          avatarUri={avatarUri}
+          size={40}
+        />
+      ) : (
+        <View
+          style={[
+            styles.memberAvatar,
+            { backgroundColor: colors.primaryContainer },
+          ]}
         >
-          {initials}
-        </Text>
-      </View>
+          <Text
+            disableTranslation
+            style={[
+              styles.memberInitials,
+              { color: colors.onPrimaryContainer },
+            ]}
+          >
+            {initials}
+          </Text>
+        </View>
+      )}
       <View style={styles.memberBody}>
         <Text
           disableTranslation

@@ -81,6 +81,12 @@ export interface EqubWorkspace {
   };
   allowedActions?: string[];
 }
+export interface EqubBankAccount {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  isActive: boolean;
+}
 export type EqubPenaltyReason =
   | "LATE_PAYMENT"
   | "MISSED_ROUND"
@@ -100,6 +106,9 @@ export interface EqubTemplate {
   versionNo: number;
   rules: EqubRules;
 }
+export type EqubParticipantDetail = EqubParticipation & {
+  isCurrentUserChairperson: boolean;
+};
 export interface EqubShareHolder {
   shareHolderId: string;
   /** Only present when the share holder also has a person record. */
@@ -112,6 +121,7 @@ export interface EqubShareHolder {
 export interface EqubParticipation {
   cycleParticipationId: string;
   userId: string;
+  avatarUri?: string | null;
   participationNo: number;
   contributionFraction?: number;
   currentStatus: string;
@@ -340,6 +350,9 @@ export interface EqubSavingPayment {
   currency: string;
   paymentMethod: string;
   paidAt: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
   externalReference?: string | null;
   status: string;
   payerUserId?: string | null;

@@ -15,6 +15,7 @@ type SegmentedButtonProps<T extends string> = {
   value: T;
   label?: string;
   onValueChange: (value: T) => void;
+  containerStyle?: React.ComponentProps<typeof MainSegmentedButtons>["style"]
 };
 
 export const SegmentedButtons = <T extends string>({
@@ -22,6 +23,7 @@ export const SegmentedButtons = <T extends string>({
   value,
   onValueChange,
   label,
+  containerStyle,
 }: SegmentedButtonProps<T>) => {
   const { colors } = useTheme();
 
@@ -73,16 +75,19 @@ export const SegmentedButtons = <T extends string>({
           ...button,
           ...getStyle(button.value, index === 0 ? "Right" : "Left"),
         }))}
-        style={{
-          backgroundColor: colors.surfaceVariant,
-          height: scale(44),
-          paddingVertical: 4,
-          paddingHorizontal: 10,
-          gap: 4,
-          borderRadius: 50,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
+        style={[
+          {
+            backgroundColor: colors.surfaceVariant,
+            height: scale(44),
+            paddingVertical: 4,
+            paddingHorizontal: 10,
+            gap: 4,
+            borderRadius: 50,
+            justifyContent: "center",
+            alignItems: "center",
+          },
+          containerStyle,
+        ]}
       />
     </>
   );

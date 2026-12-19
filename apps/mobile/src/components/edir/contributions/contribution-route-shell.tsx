@@ -27,10 +27,16 @@ export type ContributionRouteContext = {
 // left to the FormWrapper once everything is ready.
 export function ContributionRouteShell({
   title,
+  titleForContext,
+  headerRightForContext,
   formHeader = false,
   children,
 }: {
   title: string;
+  titleForContext?: (context: ContributionRouteContext) => string;
+  headerRightForContext?: (
+    context: ContributionRouteContext,
+  ) => ReactNode;
   formHeader?: boolean;
   children: (context: ContributionRouteContext) => ReactNode;
 }) {
@@ -54,6 +60,8 @@ export function ContributionRouteShell({
   );
 
   let content: ReactNode;
+  let headerRight: ReactNode = null;
+  let headerTitle = title;
   if (loading) {
     content = (
       <WorkspaceLoading
@@ -103,14 +111,17 @@ export function ContributionRouteShell({
       />
     );
   } else {
-    content = children({ scope, actions: workspace.actions, contributions });
+    const context = { scope, actions: workspace.actions, contributions };
+    headerTitle = titleForContext?.(context) ?? title;
+    headerRight = headerRightForContext?.(context);
+    content = children(context);
   }
 
   if (ready && formHeader) return <>{content}</>;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title={title} showBackIcon />
+      <Header title={headerTitle} headerRight={headerRight} showBackIcon />
       {content}
     </View>
   );

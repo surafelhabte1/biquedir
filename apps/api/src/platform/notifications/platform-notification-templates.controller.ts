@@ -3,7 +3,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Header, NotFoundExc
 import { Prisma, prisma, withPlatformUserTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { requirePlatformAdmin } from "../platform-admin.js";
-import { isValidTemplateText, NOTIFICATION_TEMPLATE_DEFAULTS, readTemplateContent, type TemplateText } from "./notification-template.catalog.js";
+import { isValidTemplateText, NOTIFICATION_TEMPLATE_DEFAULTS, readTemplateContent, upgradeLegacyTemplate, type TemplateText } from "./notification-template.catalog.js";
 
 type Request = { headers: IncomingHttpHeaders };
 const CHANNEL_FIELDS = ["smsBody", "inAppTitle", "inAppBody"] as const;
@@ -66,24 +66,26 @@ export class PlatformNotificationTemplatesController {
           inAppTitle: existing.name,
           inAppBody: `There is an update about ${existing.name}.`,
         };
-        const content = readTemplateContent(existing.translations, fallback);
+        const storedVariables = Array.isArray(existing.variables) ? existing.variables.filter((item): item is string => typeof item === "string") : [];
+        const upgraded = upgradeLegacyTemplate(existing.templateCode, readTemplateContent(existing.translations, fallback), storedVariables);
+        const content = upgraded.content;
         const channels = Array.isArray(existing.channels) ? existing.channels.filter((channel): channel is string => typeof channel === "string") : [];
         if (!channels.includes("SMS")) channels.push("SMS");
         if (!channels.includes("IN_APP")) channels.push("IN_APP");
         const previousContent = readTemplateContent(existing.translations);
-        const allowedVariables = Array.isArray(existing.variables)
-          ? existing.variables.filter((item): item is string => typeof item === "string")
-          : [];
+        const allowedVariables = upgraded.variables;
+        const variablesChanged = allowedVariables.length !== storedVariables.length;
         for (const field of CHANNEL_FIELDS) {
           if (!isValidTemplateText(content[field], allowedVariables)) content[field] = fallback[field];
         }
         const contentChanged = CHANNEL_FIELDS.some((field) => previousContent[field] !== content[field]);
         const channelsChanged = channels.length !== (Array.isArray(existing.channels) ? existing.channels.length : 0);
-        if (contentChanged || channelsChanged) {
+        if (contentChanged || channelsChanged || variablesChanged) {
           const updated = await tx.platformNotificationTemplate.update({
             where: { templateId: existing.templateId },
             data: {
               ...(channelsChanged ? { channels: channels as Prisma.InputJsonValue } : {}),
+              ...(variablesChanged ? { variables: allowedVariables as Prisma.InputJsonValue } : {}),
               ...(contentChanged ? { translations: content as Prisma.InputJsonValue } : {}),
             },
           });

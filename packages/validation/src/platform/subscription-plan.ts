@@ -56,7 +56,7 @@ export const SubscriptionPlanSchema = z.strictObject({
   tierName: z.string().trim().min(2).max(80).nullable().optional(),
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(500).optional(),
-  billingInterval: z.enum(["MONTHLY", "YEARLY", "PER_CYCLE"]),
+  billingInterval: z.enum(["MONTHLY", "QUARTERLY", "SEMI_ANNUAL", "YEARLY", "PER_CYCLE"]),
   priceEtb: money,
   memberLimit: z.number().int().min(1).max(100000).nullable(),
   maxPoolEtb: money.nullable().optional(),
@@ -67,7 +67,7 @@ export const SubscriptionPlanSchema = z.strictObject({
   features: EdirSubscriptionFeaturesSchema.nullable().optional(),
 }).superRefine((plan, context) => {
   if (plan.productCode === "EDIR") {
-    if (plan.billingInterval === "PER_CYCLE") context.addIssue({ code: "custom", path: ["billingInterval"], message: "EDIR plans must bill monthly or yearly." });
+    if (plan.billingInterval === "PER_CYCLE") context.addIssue({ code: "custom", path: ["billingInterval"], message: "EDIR plans must bill monthly, every 3 months, every 6 months or yearly." });
     if (plan.participantLimit !== null) context.addIssue({ code: "custom", path: ["participantLimit"], message: "Participant capacity applies to EQUB plans only." });
     if (plan.maxPoolEtb != null || plan.cycleFrequency != null) context.addIssue({ code: "custom", path: ["cycleFrequency"], message: "Pool amount and cycle frequency apply to EQUB plans only." });
     if (plan.features == null) context.addIssue({ code: "custom", path: ["features"], message: "Configure the EDIR features included in this plan." });
@@ -91,7 +91,7 @@ export const SubscriptionPlanAssignmentSchema = z.strictObject({
 
 export const SubscriptionPlanRequestSchema = z.strictObject({
   productCode: z.enum(["EDIR", "EQUB"]),
-  requestType: z.enum(["PLAN_CHANGE", "CAPACITY_ADDON"]).default("PLAN_CHANGE"),
+  requestType: z.enum(["PLAN_CHANGE", "CAPACITY_ADDON", "RENEWAL"]).default("PLAN_CHANGE"),
   workspaceId: z.uuid(),
   cycleId: z.uuid().optional(),
   planId: z.uuid(),
@@ -116,6 +116,10 @@ export const SubscriptionPlanRequestSchema = z.strictObject({
   }
   if (request.requestType === "PLAN_CHANGE" && (request.memberCapacityAdded || request.participantCapacityAdded || request.smsCapacityAdded)) {
     context.addIssue({ code: "custom", path: ["requestType"], message: "Plan changes cannot include capacity add-ons." });
+  }
+  if (request.requestType === "RENEWAL") {
+    if (request.productCode !== "EDIR") context.addIssue({ code: "custom", path: ["requestType"], message: "Plan renewal applies only to EDIR. EQUB plans cover one cycle." });
+    if (request.memberCapacityAdded || request.participantCapacityAdded || request.smsCapacityAdded) context.addIssue({ code: "custom", path: ["requestType"], message: "A renewal cannot include capacity add-ons." });
   }
   if (request.requestType === "CAPACITY_ADDON") {
     if (request.memberCapacityAdded + request.participantCapacityAdded + request.smsCapacityAdded < 1) {

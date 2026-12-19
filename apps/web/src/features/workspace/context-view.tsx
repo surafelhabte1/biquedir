@@ -2,9 +2,11 @@ import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { MembershipRole } from "../../../../../packages/contracts/src/edir/index.ts";
-import { availableProductTypes, organizationsPath, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, tenantsForProduct, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
+import { availableProductTypes, organizationsPath, productPath, readCurrentEqubCycle, readCurrentProfile, readEqubCycleNumbers, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, tenantsForProduct, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
+import type { WorkspaceLinks } from "../shell/workspace-links";
+import { toShortWorkspaceHref, workspaceCodesFrom } from "../../lib/workspace-url";
 import { edirNavigation } from "../edir/navigation";
 import { equbNavigation } from "../equb/navigation";
 import { platformNavigation } from "../platform/navigation";
@@ -16,6 +18,20 @@ import { getT } from "../../i18n/server";
 import { readPublicMaintenanceState } from "../../lib/maintenance";
 import { getApiOrigin } from "../../lib/api-origin";
 import { MaintenanceScreen } from "../platform/maintenance/maintenance-screen";
+import { EdirAmountSetupReminder } from "../edir/amount-setup-reminder";
+import { SupportAccessBanner } from "../support-access/support-access";
+
+/** Empty amounts on the EDIR's Amount settings page; null unless this officer may set them. */
+async function readEdirAmountSetupMissing(cookie: string, tenantId: string, workspaceId: string) {
+  try {
+    const response = await fetch(`${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/amount-setup-status`, { headers: { cookie }, cache: "no-store", signal: AbortSignal.timeout(2_500) });
+    if (!response.ok) return null;
+    const status = await response.json() as { missing?: unknown };
+    return Array.isArray(status.missing) ? status.missing.filter((item): item is string => typeof item === "string") : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function AccessDenied({ message }: { message?: string } = {}) {
   const t = await getT();
@@ -83,6 +99,7 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
       }
     }
     if (navWorkspaceId) {
+      void readEqubCycleNumbers(cookie, tenantId, navWorkspaceId); // used by the shell links below
       const current = await readCurrentEqubCycle(cookie, tenantId, navWorkspaceId);
       activeCycleId = current?.equbCycleId;
       if (!navCycleId) navCycleId = activeCycleId;
@@ -127,7 +144,40 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
       : tenantName;
   const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? title === "EQUB" ? "Overview" : "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
   const switchOrganizationLabel = title === "EQUB" ? "Switch EQUBs" : "Switch EDIRs";
-  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref} switchOrganizationLabel={switchOrganizationLabel}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+  // Short page URLs (/edir/ED_0037/...): the shell converts its links with the user's codes, and
+  // links without a workspace in them use the one this page shows.
+  let workspaceLinks: WorkspaceLinks | undefined;
+  if (title !== "Platform Administration" && tenantId) {
+    let linkWorkspaceId = workspaceId ?? navWorkspaceId;
+    if (!linkWorkspaceId) {
+      const ctx = await readTenantContext(cookie, tenantId, title);
+      linkWorkspaceId = ctx.kind === "ok" ? ctx.value.workspaceId ?? undefined : undefined;
+    }
+    const cycles = title === "EQUB" && linkWorkspaceId ? await readEqubCycleNumbers(cookie, tenantId, linkWorkspaceId) : undefined;
+    workspaceLinks = {
+      codes: resolution?.kind === "ok" ? workspaceCodesFrom(resolution.value.workspaces) : [],
+      current: { tenantId, product: title, ...(linkWorkspaceId ? { workspaceId: linkWorkspaceId } : {}), ...(cycles?.length ? { cycles } : {}) },
+    };
+  }
+  // A platform administrator working here through approved support access. The EDIR/EQUB
+  // product switch is hidden for them: support access covers only this organization.
+  const pageWorkspaceId = workspaceId ?? navWorkspaceId;
+  const supportRole = title !== "Platform Administration" && resolution?.kind === "ok"
+    ? resolution.value.workspaces.find((item) => item.tenantId === tenantId && item.product === title
+      && (!pageWorkspaceId || item.workspaceId === pageWorkspaceId) && /_SUPPORT_(VIEW|EDIT)$/.test(item.role))?.role
+    : undefined;
+  // Officers who may set amounts are reminded until every amount on Amount settings is filled in.
+  let amountReminder: React.ReactNode = null;
+  if (title === "EDIR" && audience === "ADMIN" && tenantId) {
+    let edirWorkspaceId = workspaceId;
+    if (!edirWorkspaceId) {
+      const ctx = await readTenantContext(cookie, tenantId, "EDIR");
+      edirWorkspaceId = ctx.kind === "ok" ? ctx.value.workspaceId ?? undefined : undefined;
+    }
+    const missing = edirWorkspaceId ? await readEdirAmountSetupMissing(cookie, tenantId, edirWorkspaceId) : null;
+    if (missing?.length) amountReminder = <EdirAmountSetupReminder missing={missing} amountSettingsHref={toShortWorkspaceHref(`${productPath(tenantId, "EDIR")}/amount-settings?edir=${encodeURIComponent(edirWorkspaceId!)}`, workspaceLinks?.codes ?? [])} />;
+  }
+  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={supportRole ? "Platform support" : profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={supportRole ? navigation.filter((item) => !item.href.includes("/support-access")) : navigation} pageTitle={resolvedPageTitle} switchTo={supportRole ? undefined : switchTo} switchOrganizationHref={switchOrganizationHref} switchOrganizationLabel={switchOrganizationLabel} workspaceLinks={workspaceLinks}>{supportRole && <SupportAccessBanner role={supportRole} />}{amountReminder}{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "EQUB" };

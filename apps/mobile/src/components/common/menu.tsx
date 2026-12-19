@@ -15,6 +15,7 @@ export type MenuItemtype = {
   title: string;
   value: any;
   leadingIcon?: string | ReactElement;
+  disabled?: boolean;
   onPress: (item: any) => void;
 };
 
@@ -75,6 +76,7 @@ export const Index = ({
                       ? () => item.leadingIcon
                       : undefined
                 }
+                disabled={item.disabled}
                 onPress={async () => {
                   await item?.onPress?.(item);
                   setModalProps((prev: ModalPropsType) => ({
@@ -100,6 +102,7 @@ export const Index = ({
                     ? () => item.leadingIcon
                     : undefined
               }
+              disabled={item.disabled}
               onPress={async () => {
                 await item?.onPress?.(item);
                 setModalProps((prev: ModalPropsType) => ({

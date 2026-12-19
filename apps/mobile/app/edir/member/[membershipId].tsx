@@ -1,35 +1,48 @@
 import i18n from "@/i18n";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { Index as Avatar } from "@/src/components/ui/avatar";
+import { MemberAvatar } from "@/src/components/common/member-avatar";
 import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
+import { CollapsibleAccordion } from "@/src/components/ui/collapsible-accordion";
 import { useTenantStore } from "@/src/store/tenant.store";
 import {
   useConfirmationModalStore,
   useModalStore,
+  type ModalPropsType,
 } from "@/src/store/modal.store";
-import { loadEdirData, loadMembership } from "@/src/components/edir/data";
+import {
+  loadEdirData,
+  loadMembership,
+  loadMembershipForUpdate,
+} from "@/src/components/edir/data";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
-import { textInputMode, TextInput } from "@/src/components/ui/text-inputs";
+import {
+  PhoneNumberInput,
+  textInputMode,
+  TextInput,
+} from "@/src/components/ui/text-inputs";
+import { StaticSelect } from "@/src/components/common/static-select";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import type {
   FamilyPage,
   FamilyRelationship,
+  FamilyRelationshipRequestPage,
   Membership,
 } from "../../../../../packages/contracts/src/edir";
+import * as EdirValidation from "../../../../../packages/validation/src/edir/index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -40,10 +53,117 @@ import {
 import { DatePickerModal } from "react-native-paper-dates";
 import type { MenuItemtype } from "@/src/components/common/menu";
 import { Select } from "@/src/components/ui/select";
+import { EvidencePreview } from "@/src/components/edir/contributions/evidence-preview";
 import { z } from "zod";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+
+type LifeStatus = "ALIVE" | "DECEASED";
+
+function LifeStatusConfirmationContent({
+  phrase,
+  status,
+  onConfirm,
+  onCancel,
+}: {
+  phrase: string;
+  status: "ALIVE" | "DECEASED";
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { colors } = useTheme();
+  const closeModal = useModalStore((state) => state.closeModal);
+  const [enteredPhrase, setEnteredPhrase] = useState("");
+
+  const cancel = () => {
+    closeModal();
+    onCancel();
+  };
+  const confirm = () => {
+    if (enteredPhrase !== phrase) return;
+    closeModal();
+    onConfirm();
+  };
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Text
+        disableTranslation
+        style={{ color: colors.onSurface, fontSize: scale(16) }}
+      >
+        {translateKey(en.edir.lifeStatusConfirmationTitle)}
+      </Text>
+      <Text
+        disableTranslation
+        style={{ color: colors.onSurfaceVariant, textAlign: "center" }}
+      >
+        {translateKey(
+          status === "ALIVE"
+            ? en.edir.typeTheSixDigitCodeToMarkAlive
+            : en.edir.typeTheSixDigitCodeToMarkDeceased,
+        )}
+      </Text>
+      <Text
+        disableTranslation
+        style={{
+          color: colors.primary,
+          fontSize: scale(22),
+          fontFamily: "GeistMonoBold",
+          letterSpacing: 2,
+          textAlign: "center",
+          paddingVertical: 6,
+        }}
+      >
+        {phrase}
+      </Text>
+      <TextInput
+        label={translateKey(en.edir.sixDigitConfirmationCode)}
+        mode={textInputMode.OUTLINE}
+        keyboardType="number-pad"
+        maxLength={6}
+        value={enteredPhrase}
+        onChangeText={setEnteredPhrase}
+      />
+      <View style={{ gap: 8 }}>
+        <Button
+          title={translateKey(en.common.cancel)}
+          onPress={cancel}
+          mode={buttonMode.OUTLINE}
+          tranparent
+          textColor={colors.primary}
+        />
+        <Button
+          title={translateKey(en.common.confirm)}
+          onPress={confirm}
+          disabled={enteredPhrase !== phrase}
+        />
+      </View>
+    </View>
+  );
+}
+
+function confirmLifeStatusChange(
+  openModal: (props?: Partial<ModalPropsType>) => void,
+  status: LifeStatus,
+) {
+  return new Promise<boolean>((resolve) => {
+    const phrase = String(100000 + Math.floor(Math.random() * 900000));
+    openModal({
+      content: (
+        <LifeStatusConfirmationContent
+          phrase={phrase}
+          status={status}
+          onConfirm={() => resolve(true)}
+          onCancel={() => resolve(false)}
+        />
+      ),
+      showLoadingSpin: false,
+      widthPercent: 90,
+      dismissable: false,
+    });
+  });
+}
 
 const relationshipTypes: { value: string; label: string }[] = [
   {
@@ -68,35 +188,69 @@ type FamilyRelationshipValues = {
   relatedPersonName: string;
   relationshipType: string;
   effectiveFrom: string;
+  phone?: string;
+  phoneChoice?: "WITH_PHONE" | "NO_PHONE";
+  confirmedPersonId?: string;
+};
+
+type CustomSupportType = { id: string; name: string; amount: string };
+type ResolvedFamilyPhone = {
+  status: "IN_TENANT" | "ACCOUNT_ELSEWHERE" | "NEW";
+  phone: string;
+  user?: {
+    userId: string;
+    givenName: string | null;
+    fatherName: string | null;
+    grandfatherName: string | null;
+  };
 };
 
 function relationshipSchema(serverDate: string) {
-  return z.object({
-    relatedPersonName: z
-      .string()
-      .trim()
-      .min(1, translateKey(en.edir.enterTheFamilyMembersName))
-      .max(300),
-    relationshipType: z
-      .string()
-      .trim()
-      .min(1)
-      .max(120)
-      .refine(
-        (value) =>
-          relationshipTypes.some((type) => type.value === value) ||
-          /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-            value,
+  return z
+    .object({
+      relatedPersonName: z
+        .string()
+        .trim()
+        .min(1, translateKey(en.edir.enterTheFamilyMembersName))
+        .max(300),
+      relationshipType: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .refine(
+          (value) =>
+            relationshipTypes.some((type) => type.value === value) ||
+            /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+              value,
+            ),
+          translateKey(en.edir.chooseAValidFamilyRelationshipType),
+        ),
+      effectiveFrom: z.iso
+        .date()
+        .refine(
+          (value) => value <= serverDate,
+          translateKey(en.edir.dateCannotBeInTheFuture),
+        ),
+      phone: z.string().optional(),
+      phoneChoice: z.enum(["WITH_PHONE", "NO_PHONE"]).optional(),
+    })
+    .superRefine((value, context) => {
+      if (value.phoneChoice === "NO_PHONE") return;
+      const digits = (value.phone ?? "")
+        .replace(/\D/g, "")
+        .replace(/^251/, "")
+        .replace(/^0/, "");
+      if (!/^[79]\d{8}$/.test(digits)) {
+        context.addIssue({
+          code: "custom",
+          path: ["phone"],
+          message: translateKey(
+            en.equb.members.enterAValidEthiopianPhoneNumber,
           ),
-        translateKey(en.edir.chooseAValidFamilyRelationshipType),
-      ),
-    effectiveFrom: z.iso
-      .date()
-      .refine(
-        (value) => value <= serverDate,
-        translateKey(en.edir.dateCannotBeInTheFuture),
-      ),
-  });
+        });
+      }
+    });
 }
 
 function dateFromIso(value: string) {
@@ -111,16 +265,32 @@ function isoFromDate(value: Date) {
   return `${year}-${month}-${day}`;
 }
 
+function e164Phone(value: string) {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("251")) digits = digits.slice(3);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return `+251${digits}`;
+}
+
+function localPhoneNumber(value: string | null | undefined) {
+  let digits = value?.replace(/\D/g, "") ?? "";
+  if (digits.startsWith("251")) digits = digits.slice(3);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
 function RelationshipTypeField({
   value,
   onChangeText,
   error,
   errorMessage,
+  customSupportTypes,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   error?: boolean;
   errorMessage?: string;
+  customSupportTypes: CustomSupportType[];
 }) {
   const options: MenuItemtype[] = relationshipTypes.map(
     ({ value: option, label }) => ({
@@ -129,14 +299,14 @@ function RelationshipTypeField({
       onPress: () => onChangeText(option),
     }),
   );
-  if (value.startsWith("CUSTOM_SUPPORT:")) {
-    options.push({
-      title: translateKey(en.edir.customSupport),
-      value,
-      onPress: () => onChangeText(value),
-    });
-  }
-  const label = familyRelationshipLabel(value);
+  options.push(
+    ...customSupportTypes.map((item) => ({
+      title: item.name,
+      value: `CUSTOM_SUPPORT:${item.id}`,
+      onPress: () => onChangeText(`CUSTOM_SUPPORT:${item.id}`),
+    })),
+  );
+  const label = familyRelationshipLabel(value, customSupportTypes);
 
   return (
     <Select
@@ -242,6 +412,30 @@ const familyFields: FieldConfig<FamilyRelationshipValues>[] = [
     element: RelationshipTypeField,
   },
   {
+    name: "phoneChoice",
+    element: StaticSelect,
+    props: {
+      label: "Family member phone",
+      placeholder: "Choose phone option",
+      options: [
+        { value: "WITH_PHONE", label: "Has a phone number" },
+        { value: "NO_PHONE", label: "No phone" },
+      ],
+    },
+  },
+  {
+    name: "phone",
+    element: PhoneNumberInput,
+    disabledDependsOn: "phoneChoice",
+    disabledIf: (phoneChoice) => phoneChoice === "NO_PHONE",
+    props: {
+      label: translateKey(en.equb.members.phoneNumber),
+      mode: textInputMode.OUTLINE,
+      maxLength: 9,
+      keyboardType: "phone-pad",
+    },
+  },
+  {
     name: "effectiveFrom",
     element: EffectiveDateField,
   },
@@ -251,6 +445,7 @@ function FamilyRelationshipForm({
   serverDate,
   mode,
   initialValues,
+  customSupportTypes,
   onSubmit,
   onSaved,
   onCancel,
@@ -258,6 +453,7 @@ function FamilyRelationshipForm({
   serverDate: string;
   mode: "add" | "edit";
   initialValues?: FamilyRelationshipValues;
+  customSupportTypes: CustomSupportType[];
   onSubmit: (input: FamilyRelationshipValues) => Promise<boolean>;
   onSaved: () => void;
   onCancel: () => void;
@@ -278,17 +474,26 @@ function FamilyRelationshipForm({
             relatedPersonName: "",
             relationshipType: "SPOUSE",
             effectiveFrom: serverDate,
+            phone: "",
+            phoneChoice: "WITH_PHONE",
           }
         }
         schema={relationshipSchema(serverDate)}
-        fields={familyFields.map((field) =>
-          field.name === "effectiveFrom"
-            ? {
-                ...field,
-                props: { ...field.props, maximumDate: serverDate },
-              }
-            : field,
-        )}
+        fields={familyFields.map((field) => {
+          if (field.name === "effectiveFrom") {
+            return {
+              ...field,
+              props: { ...field.props, maximumDate: serverDate },
+            };
+          }
+          if (field.name === "relationshipType") {
+            return {
+              ...field,
+              props: { customSupportTypes },
+            };
+          }
+          return field;
+        })}
         buttonTitle={mode === "edit" ? "Save changes" : "Save"}
         cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onCancel}
@@ -351,33 +556,141 @@ function FamilyRelationshipBackHeader({ onPress }: { onPress: () => void }) {
   );
 }
 
+type FamilySuccessorValues = { phone: string };
+
+function FamilySuccessorForm({
+  mode,
+  initialPhone = "",
+  onSubmit,
+  onCancel,
+  onSaved,
+}: {
+  mode: "assign" | "update-phone";
+  initialPhone?: string;
+  onSubmit: (phone: string) => Promise<boolean>;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const schema = z
+    .object({
+      phone: z.string().optional(),
+    })
+    .superRefine((value, context) => {
+      const digits = (value.phone ?? "").replace(/\D/g, "");
+      if (
+        (mode === "update-phone" || Boolean(value.phone)) &&
+        !/^(?:251)?0?[79]\d{8}$/.test(digits)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["phone"],
+          message: translateKey(
+            en.equb.members.enterAValidEthiopianPhoneNumber,
+          ),
+        });
+      }
+    });
+  const fields: FieldConfig<FamilySuccessorValues>[] = [
+    {
+      name: "phone",
+      element: PhoneNumberInput,
+      props: {
+        label: translateKey(en.equb.members.phoneNumber),
+        mode: textInputMode.OUTLINE,
+        maxLength: 16,
+        keyboardType: "phone-pad",
+      },
+    },
+  ];
+  return (
+    <FormWrapper<FamilySuccessorValues>
+      headerTitle={
+        mode === "assign"
+          ? "Assign household successor"
+          : "Update successor phone"
+      }
+      headerShown={false}
+      submitButtonPosition="footer"
+      defaultValues={{ phone: initialPhone }}
+      schema={schema}
+      fields={fields}
+      buttonTitle={mode === "assign" ? "Assign successor" : "Save phone"}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
+      onCancel={onCancel}
+      loading={saving}
+      disabled={saving}
+      onSubmit={(values) => {
+        if (saving) return;
+        setSaving(true);
+        void (async () => {
+          try {
+            if (await onSubmit(values.phone ?? "")) onSaved();
+          } catch (error) {
+            Toast.show({
+              type: "error",
+              text1: "Could not save household successor details.",
+              text2: getErrorMessage(error, "Please try again."),
+            });
+          } finally {
+            setSaving(false);
+          }
+        })();
+      }}
+      onSuccess={() => {}}
+      onError={() => {}}
+    />
+  );
+}
+
 function FamilyRelationshipsSheet({
   tenantId,
   workspaceId,
   membershipId,
   serverDate,
   canRead,
+  canFindPerson,
   canAdd,
   canEdit,
   canDelete,
+  canManage,
+  canUpdateSuccessorPhoto,
   onAdd,
   onUpdate,
   onDelete,
+  onFamilyStatus,
+  onAssignSuccessor,
+  onUpdateSuccessorPhone,
+  onAvatarUpdated,
 }: {
   tenantId: string;
   workspaceId: string;
   membershipId: string;
   serverDate: string;
   canRead: boolean;
+  canFindPerson: boolean;
   canAdd: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  canManage: boolean;
+  canUpdateSuccessorPhoto: boolean;
   onAdd: (input: FamilyRelationshipValues) => Promise<boolean>;
   onUpdate: (
     relationshipId: string,
     input: FamilyRelationshipValues,
+    currentPersonId: string,
   ) => Promise<boolean>;
   onDelete: (relationship: FamilyRelationship) => Promise<boolean>;
+  onFamilyStatus: (
+    relationshipId: string,
+    status: "ALIVE" | "DECEASED",
+  ) => Promise<boolean>;
+  onAssignSuccessor: (
+    relationshipId: string,
+    phone?: string,
+  ) => Promise<boolean>;
+  onUpdateSuccessorPhone: (phone: string) => Promise<boolean>;
+  onAvatarUpdated: () => Promise<void>;
 }) {
   const { colors } = useTheme();
   const setBottomSheetProps = useBottomSheetStore(
@@ -392,11 +705,41 @@ function FamilyRelationshipsSheet({
     useState<FamilyRelationship | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [relationships, setRelationships] = useState<FamilyRelationship[]>([]);
+  const [familyPage, setFamilyPage] = useState<FamilyPage | null>(null);
+  const [familyRequests, setFamilyRequests] =
+    useState<FamilyRelationshipRequestPage | null>(null);
+  const [familyRequestError, setFamilyRequestError] = useState("");
+  const [reviewingRequest, setReviewingRequest] = useState(false);
+  const [successorRelationship, setSuccessorRelationship] =
+    useState<FamilyRelationship | null>(null);
+  const [editingSuccessorPhone, setEditingSuccessorPhone] = useState(false);
+  const [customSupportTypes, setCustomSupportTypes] = useState<
+    CustomSupportType[]
+  >([]);
+  const [customSupportError, setCustomSupportError] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const loadCustomSupportTypes = useCallback(async () => {
+    setCustomSupportError("");
+    try {
+      const settings = await apiRequest<{
+        customSupportAmounts?: CustomSupportType[];
+      }>(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/financial-amount-settings`,
+      );
+      setCustomSupportTypes(settings.customSupportAmounts ?? []);
+    } catch (loadError) {
+      setCustomSupportError(
+        getErrorMessage(
+          loadError,
+          "Could not load custom family relationship types.",
+        ),
+      );
+    }
+  }, [tenantId, workspaceId]);
 
   const loadRelationships = useCallback(
     async (after?: string) => {
@@ -413,11 +756,23 @@ function FamilyRelationshipsSheet({
         const page = await apiRequest<FamilyPage>(
           `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family?${query.toString()}`,
         );
+        setFamilyPage(page);
         setRelationships((current) =>
           after ? [...current, ...page.relationships] : page.relationships,
         );
         setNextCursor(page.nextCursor);
         setHasMore(page.hasMore);
+        setFamilyRequestError("");
+        try {
+          const requests = await apiRequest<FamilyRelationshipRequestPage>(
+            `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family-requests`,
+          );
+          setFamilyRequests(requests);
+        } catch (requestError) {
+          setFamilyRequestError(
+            getErrorMessage(requestError, "Could not load family requests."),
+          );
+        }
       } catch (familyError) {
         setError(
           familyError instanceof Error
@@ -435,9 +790,28 @@ function FamilyRelationshipsSheet({
   useEffect(() => {
     void loadRelationships();
   }, [loadRelationships]);
+  useEffect(() => {
+    void loadCustomSupportTypes();
+  }, [loadCustomSupportTypes]);
+
+  const updateFamilyLifeStatus = async (
+    relationshipId: string,
+    status: LifeStatus,
+  ) => {
+    if (!(await confirmLifeStatusChange(openModal, status))) return;
+    if (await onFamilyStatus(relationshipId, status)) await loadRelationships();
+  };
 
   useEffect(() => {
-    if (formMode === "add") {
+    if (successorRelationship) {
+      setBottomSheetProps({
+        title: "Assign household successor",
+      });
+    } else if (editingSuccessorPhone) {
+      setBottomSheetProps({
+        title: "Update successor phone",
+      });
+    } else if (formMode === "add") {
       setBottomSheetProps({
         title: translateKey(en.edir.addFamilyRelationship),
       });
@@ -459,28 +833,193 @@ function FamilyRelationshipsSheet({
     } else {
       setBottomSheetProps({ title: translateKey(en.edir.familyRelationships) });
     }
-  }, [formMode, selectedRelationship, setBottomSheetProps]);
+  }, [
+    formMode,
+    selectedRelationship,
+    successorRelationship,
+    editingSuccessorPhone,
+    setBottomSheetProps,
+  ]);
 
-  if (formMode && (formMode === "add" || selectedRelationship)) {
-    const editingRelationship =
-      formMode === "edit" ? selectedRelationship : null;
+  const reviewFamilyRequest = async (
+    requestId: string,
+    decision: "APPROVED" | "REJECTED",
+  ) => {
+    if (!canManage || (decision === "APPROVED" && !canAdd) || reviewingRequest)
+      return;
+    const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse({
+      decision,
+    });
+    if (!parsed.success) {
+      Toast.show({
+        type: "error",
+        text1: "Could not review family request.",
+        text2: parsed.error.issues[0]?.message ?? "Invalid request decision.",
+      });
+      return;
+    }
+    setReviewingRequest(true);
+    try {
+      const request = familyRequests?.requests.find(
+        (item) => item.requestId === requestId,
+      );
+      let confirmedPersonId: string | undefined;
+      if (
+        decision === "APPROVED" &&
+        request?.relatedPersonPhone &&
+        canFindPerson
+      ) {
+        const resolution = await apiRequest<ResolvedFamilyPhone>(
+          `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/EDIR`,
+          {
+            method: "POST",
+            data: {
+              phone: request.relatedPersonPhone,
+              scopeId: workspaceId,
+            },
+          },
+        );
+        if (resolution.status !== "NEW") {
+          if (!resolution.user) {
+            throw new Error(
+              "The phone belongs to an existing account that could not be loaded.",
+            );
+          }
+          const ownerName =
+            [
+              resolution.user.givenName,
+              resolution.user.fatherName,
+              resolution.user.grandfatherName,
+            ]
+              .filter(Boolean)
+              .join(" ") || "another person";
+          const confirmed = await new Promise<boolean>((resolve) => {
+            openConfirmationModal({
+              title: "Confirm family request identity",
+              content: `This phone number belongs to ${ownerName}. Is ${request.relatedPersonName} the same person?`,
+              okButtonText: "Yes, same person",
+              cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+              onOk: () => resolve(true),
+              onCancel: () => resolve(false),
+            });
+            openModal({
+              content: <ConfirmationModal />,
+              showLoadingSpin: false,
+              widthPercent: 90,
+            });
+          });
+          if (!confirmed) return;
+          confirmedPersonId = resolution.user.userId;
+        }
+      }
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family-requests/${encodeURIComponent(requestId)}`,
+        {
+          method: "PATCH",
+          data: {
+            ...parsed.data,
+            ...(confirmedPersonId ? { confirmedPersonId } : {}),
+          },
+        },
+      );
+      Toast.show({
+        type: "success",
+        text1:
+          decision === "APPROVED"
+            ? "Family request approved."
+            : "Family request rejected.",
+      });
+      await loadRelationships();
+    } catch (reviewError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not review family request.",
+        text2: getErrorMessage(reviewError, "Please try again."),
+      });
+    } finally {
+      setReviewingRequest(false);
+    }
+  };
+
+  if (successorRelationship || editingSuccessorPhone) {
+    const relationship = successorRelationship;
+    return (
+      <FamilySuccessorForm
+        mode={relationship ? "assign" : "update-phone"}
+        onSubmit={async (phone) => {
+          if (!relationship) return onUpdateSuccessorPhone(e164Phone(phone));
+          const confirmed = await new Promise<boolean>((resolve) => {
+            openConfirmationModal({
+              title: "Confirm successor assignment",
+              content: `Assign ${familyPersonName(relationship.person)} as the household successor?`,
+              okButtonText: "Assign successor",
+              cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+              onOk: () => resolve(true),
+              onCancel: () => resolve(false),
+            });
+            openModal({
+              content: <ConfirmationModal />,
+              showLoadingSpin: false,
+              widthPercent: 90,
+            });
+          });
+          if (!confirmed) return false;
+          return onAssignSuccessor(
+            relationship.relationshipId,
+            phone.trim() ? e164Phone(phone) : undefined,
+          );
+        }}
+        onCancel={() => {
+          setSuccessorRelationship(null);
+          setEditingSuccessorPhone(false);
+        }}
+        onSaved={() => {
+          setSuccessorRelationship(null);
+          setEditingSuccessorPhone(false);
+          void loadRelationships();
+        }}
+      />
+    );
+  }
+
+  if (formMode === "add") {
     return (
       <FamilyRelationshipForm
         serverDate={serverDate}
-        mode={formMode}
-        initialValues={
-          editingRelationship
-            ? {
-                relatedPersonName: familyPersonName(editingRelationship.person),
-                relationshipType: editingRelationship.relationshipType,
-                effectiveFrom: editingRelationship.effectiveFrom,
-              }
-            : undefined
-        }
+        mode="add"
+        customSupportTypes={customSupportTypes}
+        onSubmit={onAdd}
+        onCancel={() => setFormMode(null)}
+        onSaved={() => {
+          setFormMode(null);
+          setSelectedRelationship(null);
+          void loadRelationships();
+        }}
+      />
+    );
+  }
+
+  if (formMode === "edit" && selectedRelationship) {
+    return (
+      <FamilyRelationshipForm
+        serverDate={serverDate}
+        mode="edit"
+        customSupportTypes={customSupportTypes}
+        initialValues={{
+          relatedPersonName: familyPersonName(selectedRelationship.person),
+          relationshipType: selectedRelationship.relationshipType,
+          effectiveFrom: selectedRelationship.effectiveFrom,
+          phone: localPhoneNumber(selectedRelationship.person.phone),
+          phoneChoice: selectedRelationship.person.phone
+            ? "WITH_PHONE"
+            : "NO_PHONE",
+        }}
         onSubmit={(input) =>
-          editingRelationship
-            ? onUpdate(editingRelationship.relationshipId, input)
-            : onAdd(input)
+          onUpdate(
+            selectedRelationship.relationshipId,
+            input,
+            selectedRelationship.relatedUserId,
+          )
         }
         onCancel={() => setFormMode(null)}
         onSaved={() => {
@@ -494,8 +1033,14 @@ function FamilyRelationshipsSheet({
 
   if (selectedRelationship) {
     const relationship = selectedRelationship;
+    const isCurrentHead =
+      relationship.relatedUserId === familyPage?.currentHead.userId;
+    const currentHeadName = familyPage?.currentHead
+      ? familyPersonName(familyPage.currentHead.person) || "Member"
+      : "";
     const relationshipLabel = familyRelationshipLabel(
       relationship.relationshipType,
+      customSupportTypes,
     );
     const canManageSelected = canManageRelationship(relationship) && canDelete;
     const canEditSelected = canManageRelationship(relationship) && canEdit;
@@ -519,6 +1064,36 @@ function FamilyRelationshipsSheet({
             { backgroundColor: colors.surface, borderColor: colors.outline },
           ]}
         >
+          {isCurrentHead && familyPage?.currentHead ? (
+            <View style={styles.currentHeadProfile}>
+              <MemberAvatar
+                name={currentHeadName}
+                tenantId={tenantId}
+                avatarUri={familyPage.currentHead.person.avatarUri}
+                size={48}
+                editable={canUpdateSuccessorPhoto}
+                uploadUrl={`/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/household-head/avatar`}
+                onAvatarUpdated={async () => {
+                  await onAvatarUpdated();
+                  await loadRelationships();
+                }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  disableTranslation
+                  style={[styles.label, { color: colors.onSurfaceVariant }]}
+                >
+                  Current household head
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[styles.value, { color: colors.onSurface }]}
+                >
+                  {currentHeadName}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           <DetailRow
             label={translateKey(
               en.edir.member.relationship,
@@ -531,8 +1106,35 @@ function FamilyRelationshipsSheet({
             value={relationship.status}
           />
           <DetailRow
-            label={translateKey(en.edir.lifeStatus)}
+            label={translateKey(en.edir.lifeStatus, "edir.lifeStatus")}
             value={relationship.lifeStatus}
+            right={
+              canManage && canManageRelationship(relationship) ? (
+                <Button
+                  title={
+                    relationship.lifeStatus === "ALIVE"
+                      ? translateKey(en.edir.markDeceased)
+                      : translateKey(en.edir.markAlive)
+                  }
+                  onPress={() =>
+                    void updateFamilyLifeStatus(
+                      relationship.relationshipId,
+                      relationship.lifeStatus === "ALIVE"
+                        ? "DECEASED"
+                        : "ALIVE",
+                    )
+                  }
+                  mode={buttonMode.TEXT}
+                  textColor={
+                    relationship.lifeStatus === "ALIVE"
+                      ? colors.error
+                      : colors.primary
+                  }
+                  style={{ marginBottom: 0 }}
+                  labelStyle={{ fontSize: scale(11) }}
+                />
+              ) : undefined
+            }
           />
           <DetailRow
             label={translateKey(
@@ -553,6 +1155,19 @@ function FamilyRelationshipsSheet({
           ) : null}
         </View>
         <View style={styles.familyActions}>
+          {canManage &&
+          familyPage?.headLifeStatus === "DECEASED" &&
+          relationship.status === "ACTIVE" &&
+          relationship.effectiveTo === null &&
+          relationship.lifeStatus === "ALIVE" ? (
+            <Button
+              title="Assign as successor"
+              onPress={() => setSuccessorRelationship(relationship)}
+              mode={buttonMode.OUTLINE}
+              textColor={colors.primary}
+              style={{ marginBottom: 10 }}
+            />
+          ) : null}
           {canEditSelected ? (
             <Button
               title={translateKey(en.edir.member.edit, "edir.member.edit")}
@@ -616,7 +1231,102 @@ function FamilyRelationshipsSheet({
   }
 
   return (
-    <View style={(styles.familyList, { marginHorizontal: 10 })}>
+    <View style={[styles.familyList, { marginHorizontal: 10 }]}>
+      {customSupportError ? (
+        <View style={styles.familyMessage}>
+          <Text
+            disableTranslation
+            style={[styles.familyEmptyText, { color: colors.error }]}
+          >
+            {customSupportError}
+          </Text>
+          <Button
+            title={translateKey(en.common.tryAgain)}
+            onPress={() => void loadCustomSupportTypes()}
+            mode={buttonMode.TEXT}
+            textColor={colors.primary}
+          />
+        </View>
+      ) : null}
+      {familyRequestError ? (
+        <View style={styles.familyMessage}>
+          <Text
+            disableTranslation
+            style={[styles.familyEmptyText, { color: colors.error }]}
+          >
+            {familyRequestError}
+          </Text>
+          <Button
+            title={translateKey(en.common.tryAgain)}
+            onPress={() => void loadRelationships()}
+            mode={buttonMode.TEXT}
+            textColor={colors.primary}
+          />
+        </View>
+      ) : null}
+      {familyRequests?.requests
+        .filter((request) => request.status === "PENDING")
+        .map((request) => (
+          <View
+            key={request.requestId}
+            style={[
+              styles.familyRequestCard,
+              { borderColor: colors.outline, backgroundColor: colors.surface },
+            ]}
+          >
+            <Text
+              disableTranslation
+              style={[styles.familyName, { color: colors.onSurface }]}
+            >
+              {request.relatedPersonName}
+            </Text>
+            <Text
+              disableTranslation
+              style={[
+                styles.familyRelationshipLabel,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {familyRelationshipLabel(
+                request.relationshipType,
+                customSupportTypes,
+              )}
+              {" · "}
+              {request.relatedPersonPhone ?? "No phone"}
+              {" · "}
+              {request.effectiveFrom}
+            </Text>
+            {canManage ? (
+              <View style={styles.familyActions}>
+                {canAdd ? (
+                  <Button
+                    title="Approve"
+                    onPress={() =>
+                      void reviewFamilyRequest(request.requestId, "APPROVED")
+                    }
+                    loading={reviewingRequest}
+                    disabled={reviewingRequest}
+                    mode={buttonMode.OUTLINE}
+                    textColor={colors.primary}
+                    style={{ marginBottom: 0 }}
+                  />
+                ) : null}
+                <Button
+                  title="Reject"
+                  onPress={() =>
+                    void reviewFamilyRequest(request.requestId, "REJECTED")
+                  }
+                  loading={reviewingRequest}
+                  disabled={reviewingRequest}
+                  mode={buttonMode.TEXT}
+                  textColor={colors.error}
+                  style={{ marginBottom: 0 }}
+                />
+              </View>
+            ) : null}
+          </View>
+        ))}
+
       {canAdd && (
         <Button
           title={translateKey(en.edir.addFamilyRelationship)}
@@ -678,6 +1388,11 @@ function FamilyRelationshipsSheet({
           <FamilyRelationshipRow
             key={relationship.relationshipId}
             relationship={relationship}
+            customSupportTypes={customSupportTypes}
+            tenantId={tenantId}
+            isCurrentHead={
+              relationship.relatedUserId === familyPage?.currentHead.userId
+            }
             onPress={() => setSelectedRelationship(relationship)}
           />
         ))
@@ -703,12 +1418,20 @@ function familyPersonName(person: FamilyRelationship["person"]) {
     .join(" ");
 }
 
-function familyRelationshipLabel(relationshipType: string) {
+function familyRelationshipLabel(
+  relationshipType: string,
+  customSupportTypes: CustomSupportType[] = [],
+) {
+  if (relationshipType.startsWith("CUSTOM_SUPPORT:")) {
+    const customId = relationshipType.slice("CUSTOM_SUPPORT:".length);
+    return (
+      customSupportTypes.find((item) => item.id === customId)?.name ??
+      "Custom support"
+    );
+  }
   return (
     relationshipTypes.find((type) => type.value === relationshipType)?.label ??
-    (relationshipType.startsWith("CUSTOM_SUPPORT:")
-      ? "Custom support"
-      : relationshipType)
+    relationshipType
   );
 }
 
@@ -721,14 +1444,21 @@ function canManageRelationship(relationship: FamilyRelationship) {
 
 function FamilyRelationshipRow({
   relationship,
+  customSupportTypes,
+  tenantId,
+  isCurrentHead,
   onPress,
 }: {
   relationship: FamilyRelationship;
+  customSupportTypes: CustomSupportType[];
+  tenantId: string;
+  isCurrentHead: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   const relationshipLabel = familyRelationshipLabel(
     relationship.relationshipType,
+    customSupportTypes,
   );
   const fullName = familyPersonName(relationship.person);
 
@@ -748,15 +1478,11 @@ function FamilyRelationshipRow({
         },
       ]}
     >
-      <Avatar
-        type="TEXT"
-        title={fullName}
+      <MemberAvatar
+        name={fullName}
+        tenantId={tenantId}
+        avatarUri={relationship.person.avatarUri}
         size={38}
-        containerStyle={{
-          marginRight: 0,
-          borderRadius: 50,
-          backgroundColor: colors.primary,
-        }}
       />
       <View style={styles.familyRowContent}>
         <Text
@@ -772,6 +1498,7 @@ function FamilyRelationshipRow({
             { color: colors.onSurfaceVariant },
           ]}
         >
+          {isCurrentHead ? "Current household head · " : ""}
           {relationshipLabel} - {relationship.status.toLowerCase()}
         </Text>
       </View>
@@ -780,53 +1507,119 @@ function FamilyRelationshipRow({
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  label,
+  value,
+  right,
+}: {
+  label: string;
+  value: string;
+  right?: ReactNode;
+}) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.row, { borderTopColor: colors.outline }]}>
-      <Text
-        disableTranslation
-        style={[styles.label, { color: colors.onSurfaceVariant }]}
-      >
-        {label}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.value, { color: colors.onSurface }]}
-      >
-        {value || translateKey(en.edir.eventsupport.notProvided)}
-      </Text>
+    <View
+      style={[
+        styles.row,
+        right ? styles.rowWithRight : undefined,
+        { borderTopColor: colors.outline },
+      ]}
+    >
+      <View style={right ? styles.detailRowContent : undefined}>
+        <Text
+          disableTranslation
+          style={[styles.label, { color: colors.onSurfaceVariant }]}
+        >
+          {label}
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.value, { color: colors.onSurface }]}
+        >
+          {value || translateKey(en.edir.eventsupport.notProvided)}
+        </Text>
+      </View>
+      {right ? <View style={styles.detailRowAction}>{right}</View> : null}
     </View>
   );
 }
 
 function MemberDetails({
   membership,
+  tenantId,
+  workspaceId,
   canUpdate,
+  canReadFamily,
+  canManageFamily,
+  onHeadStatus,
   deactivating,
   activating,
   onEdit,
+  onAvatarUpdated,
   onDeactivate,
   onActivate,
+  onDelete,
+  deleting,
 }: {
   membership: Membership;
+  tenantId: string;
+  workspaceId: string;
   canUpdate: boolean;
+  canReadFamily: boolean;
+  canManageFamily: boolean;
+  onHeadStatus: (status: LifeStatus) => Promise<boolean>;
   deactivating: boolean;
   activating: boolean;
   onEdit: () => void;
+  onAvatarUpdated: () => Promise<void>;
   onDeactivate: () => void;
   onActivate: () => void;
+  onDelete: () => void;
+  deleting: boolean;
 }) {
   const { colors } = useTheme();
+  const openModal = useModalStore((state) => state.openModal);
+  const [updatingHeadStatus, setUpdatingHeadStatus] = useState(false);
   const person = membership.person;
+  const familyQuery = useQuery({
+    queryKey: ["edir-family", tenantId, workspaceId, membership.membershipId],
+    queryFn: () =>
+      apiRequest<FamilyPage>(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membership.membershipId)}/family?limit=20`,
+      ),
+    enabled: canReadFamily,
+    retry: false,
+  });
+  const familyPage = familyQuery.data;
+  const updateHeadLifeStatus = async (status: LifeStatus) => {
+    if (!canManageFamily || updatingHeadStatus) return;
+    setUpdatingHeadStatus(true);
+    try {
+      if (!(await confirmLifeStatusChange(openModal, status))) return;
+      await onHeadStatus(status);
+    } finally {
+      setUpdatingHeadStatus(false);
+    }
+  };
   const fullName =
-    person.givenName ||
     [person.givenName, person.fatherName, person.grandfatherName]
       .filter(Boolean)
-      .join(" ");
+      .join(" ") || "Member";
 
+  const [memberBasicsExpanded, setMemberBasicsExpanded] = useState(true);
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.memberAvatar}>
+        <MemberAvatar
+          name={fullName}
+          tenantId={tenantId}
+          avatarUri={person.avatarUri}
+          size={76}
+          editable={canUpdate}
+          uploadUrl={`/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membership.membershipId)}/avatar`}
+          onAvatarUpdated={onAvatarUpdated}
+        />
+      </View>
       <Text
         disableTranslation
         style={[styles.eyebrow, { color: colors.primary }]}
@@ -839,53 +1632,166 @@ function MemberDetails({
       >
         {fullName}
       </Text>
+
       <View
         style={[
           styles.card,
           { backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
       >
-        <DetailRow
-          label={translateKey(en.edir.memberNumber)}
-          value={membership.memberNumber}
-        />
-        <DetailRow
-          label={translateKey(en.edir.member.status, "edir.member.status")}
-          value={membership.status}
-        />
-        <DetailRow
-          label={translateKey(en.edir.joiningDate)}
-          value={new Date(
-            `${membership.joinDate}T00:00:00`,
-          ).toLocaleDateString()}
-        />
-        <DetailRow
-          label={translateKey(en.edir.givenName)}
-          value={person.givenName}
-        />
-        <DetailRow
-          label={translateKey(en.edir.fatherName)}
-          value={person.fatherName ?? "-"}
-        />
-        <DetailRow
-          label={translateKey(en.edir.grandfatherName)}
-          value={person.grandfatherName ?? "-"}
-        />
-        <DetailRow
-          label={translateKey(en.equb.members.phoneNumber)}
-          value={person.phone ?? "-"}
-        />
-        <DetailRow
-          label={translateKey(en.common.email)}
-          value={person.email ?? "-"}
-        />
-        {person.identityType && (
+        <CollapsibleAccordion
+          title="Member basics"
+          titleStyle={{
+            ...styles.label,
+            fontFamily: "PlusJakartaSansSemiBold",
+          }}
+          expanded={memberBasicsExpanded}
+          onExpandedChange={() => setMemberBasicsExpanded((prev) => !prev)}
+        >
           <DetailRow
-            label={translateKey(en.edir.identityType)}
-            value={`${person.identityType} - ${person.identityValue ?? "-"}`}
+            label={translateKey(en.edir.memberNumber)}
+            value={membership.memberNumber}
           />
-        )}
+          <DetailRow
+            label={translateKey(en.edir.member.status, "edir.member.status")}
+            value={membership.status}
+          />
+          <DetailRow label="EDIR role" value={membership.role} />
+          <DetailRow
+            label={translateKey(en.edir.joiningDate)}
+            value={new Date(
+              `${membership.joinDate}T00:00:00`,
+            ).toLocaleDateString()}
+          />
+          <DetailRow
+            label={translateKey(en.edir.givenName)}
+            value={person.givenName}
+          />
+          <DetailRow
+            label={translateKey(en.edir.fatherName)}
+            value={person.fatherName ?? "-"}
+          />
+          <DetailRow
+            label={translateKey(en.edir.grandfatherName)}
+            value={person.grandfatherName ?? "-"}
+          />
+          <DetailRow
+            label={translateKey(en.edir.lifeStatus, "edir.lifeStatus")}
+            value={membership.headLifeStatus}
+            right={
+              canManageFamily ? (
+                <Button
+                  title={
+                    membership.headLifeStatus === "ALIVE"
+                      ? translateKey(en.edir.markDeceased)
+                      : translateKey(en.edir.markAlive)
+                  }
+                  onPress={() =>
+                    void updateHeadLifeStatus(
+                      membership.headLifeStatus === "ALIVE"
+                        ? "DECEASED"
+                        : "ALIVE",
+                    )
+                  }
+                  disabled={updatingHeadStatus}
+                  mode={buttonMode.TEXT}
+                  textColor={
+                    membership.headLifeStatus === "ALIVE"
+                      ? colors.error
+                      : colors.primary
+                  }
+                  style={{ marginBottom: 0 }}
+                  labelStyle={{ fontSize: scale(11) }}
+                />
+              ) : undefined
+            }
+          />
+
+          {canUpdate && (
+            <>
+              <DetailRow
+                label={translateKey(en.equb.members.phoneNumber)}
+                value={person.phone ?? "-"}
+              />
+              <DetailRow
+                label={translateKey(
+                  en.equb.members.additionalPhoneNumberOptional,
+                )}
+                value={person.alternatePhone ?? "-"}
+              />
+              <DetailRow
+                label={translateKey(en.common.email)}
+                value={person.email ?? "-"}
+              />
+            </>
+          )}
+          {person.identityType ? (
+            <DetailRow
+              label={translateKey(en.edir.identityType)}
+              value={person.identityType}
+            />
+          ) : null}
+          {person.identityValue ? (
+            <View style={styles.attachmentRow}>
+              <Text
+                disableTranslation
+                style={[styles.label, { color: colors.onSurfaceVariant }]}
+              >
+                Attached ID or document
+              </Text>
+              <EvidencePreview
+                tenantId={tenantId}
+                fileId={person.identityValue}
+              />
+            </View>
+          ) : null}
+        </CollapsibleAccordion>
       </View>
+
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        {canReadFamily && familyPage?.successionHistory.length ? (
+          <CollapsibleAccordion
+            title="Head of Household History"
+            titleStyle={styles.label}
+          >
+            {familyPage.successionHistory.map((entry) => (
+              <View
+                key={entry.successionId}
+                style={[
+                  styles.historyEntry,
+                  { borderTopColor: colors.outline },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.value, { color: colors.onSurface }]}
+                >
+                  {entry.previousHeadName}
+                  {`${entry.successorName ? ` → ${entry.successorName}` : ""}`}
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[styles.label, { color: colors.onSurfaceVariant }]}
+                >
+                  Successor phone: {entry.successorPhone ?? "Not provided"}
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[styles.label, { color: colors.onSurfaceVariant }]}
+                >
+                  Recorded {new Date(entry.recordedAt).toLocaleDateString()}
+                </Text>
+              </View>
+            ))}
+          </CollapsibleAccordion>
+        ) : null}
+      </View>
+
       {canUpdate && (
         <View style={(styles.actions, { gap: 0, marginTop: 0 })}>
           <Button
@@ -899,33 +1805,47 @@ function MemberDetails({
               fontSize: scale(15),
             }}
           />
-          {membership.status === "ACTIVE" && (
-            <Button
-              title={translateKey(en.edir.deactivateMembership)}
-              onPress={onDeactivate}
-              loading={deactivating}
-              disabled={deactivating}
-              mode={buttonMode.TEXT}
-              style={{ borderColor: colors.error }}
-              textColor={colors.error}
-              labelStyle={{
-                fontSize: scale(15),
-              }}
-            />
-          )}
-          {membership.status === "INACTIVE" && (
-            <Button
-              title={translateKey(en.edir.activateMembership)}
-              onPress={onActivate}
-              loading={activating}
-              disabled={activating}
-              mode={buttonMode.TEXT}
-              textColor={colors.primary}
-              labelStyle={{
-                fontSize: scale(15),
-              }}
-            />
-          )}
+          {membership.roleEditable !== false &&
+            membership.status === "ACTIVE" && (
+              <Button
+                title={translateKey(en.edir.deactivateMembership)}
+                onPress={onDeactivate}
+                loading={deactivating}
+                disabled={deactivating}
+                mode={buttonMode.TEXT}
+                style={{ borderColor: colors.error }}
+                textColor={colors.error}
+                labelStyle={{
+                  fontSize: scale(15),
+                }}
+              />
+            )}
+          {membership.roleEditable !== false &&
+            membership.status === "INACTIVE" && (
+              <Button
+                title={translateKey(en.edir.activateMembership)}
+                onPress={onActivate}
+                loading={activating}
+                disabled={activating}
+                mode={buttonMode.TEXT}
+                textColor={colors.primary}
+                labelStyle={{
+                  fontSize: scale(15),
+                }}
+              />
+            )}
+          {membership.deletable === true &&
+            membership.roleEditable !== false && (
+              <Button
+                title="Permanently delete member"
+                onPress={onDelete}
+                loading={deleting}
+                disabled={deleting}
+                mode={buttonMode.TEXT}
+                textColor={colors.error}
+                labelStyle={{ fontSize: scale(15) }}
+              />
+            )}
         </View>
       )}
     </ScrollView>
@@ -941,11 +1861,15 @@ export default function MemberDetail() {
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
   );
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
+  const isChairperson = tenant?.role?.toUpperCase() === "CHAIRPERSON";
   const params = useLocalSearchParams<{ membershipId: string }>();
   const membershipId = params.membershipId;
   const [deactivating, setDeactivating] = useState(false);
   const [activating, setActivating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [creatingFamilyRelationship, setCreatingFamilyRelationship] =
     useState(false);
   const {
@@ -954,8 +1878,8 @@ export default function MemberDetail() {
     error: workspaceError,
     refetch: refetchWorkspace,
   } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -968,7 +1892,10 @@ export default function MemberDetail() {
     isFetching,
   } = useQuery({
     queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
-    queryFn: () => loadMembership(tenantId!, workspaceId!, membershipId),
+    queryFn: () =>
+      isChairperson && workspaceData?.actions?.updateMembers
+        ? loadMembershipForUpdate(tenantId!, workspaceId!, membershipId)
+        : loadMembership(tenantId!, workspaceId!, membershipId),
     enabled: Boolean(tenantId && workspaceId && membershipId),
     retry: false,
   });
@@ -1099,12 +2026,67 @@ export default function MemberDetail() {
     });
   };
 
+  const deleteMember = async () => {
+    if (!tenantId || !workspaceId || deleting) return;
+    setDeleting(true);
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/permanent`,
+        { method: "DELETE" },
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["edir-workspace", tenantId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["edir-members", tenantId, workspaceId],
+        }),
+      ]);
+      Toast.show({
+        type: "success",
+        text1: "Member deleted.",
+      });
+      router.back();
+    } catch (deleteError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not delete member.",
+        text2: getErrorMessage(
+          deleteError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const confirmDeletion = () => {
+    if (deleting) return;
+    openConfirmationModal({
+      title: "Permanently delete member",
+      content: "This action cannot be undone.",
+      okButtonText: "Delete member",
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+      onOk: () => void deleteMember(),
+      onCancel: () => {},
+    });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+    });
+  };
+
   const canReadFamily = Boolean(
-    membership?.status === "ACTIVE" &&
     workspaceData?.workspace?.status === "ACTIVE" &&
     workspaceData.actions?.readFamily,
   );
   const canAddFamilyRelationship = Boolean(
+    isChairperson &&
     membership?.status === "ACTIVE" &&
     workspaceData?.workspace?.status === "ACTIVE" &&
     workspaceData.serverDate &&
@@ -1113,25 +2095,135 @@ export default function MemberDetail() {
   );
   const canEditFamilyRelationship = canAddFamilyRelationship;
   const canDeleteFamilyRelationship = Boolean(
+    isChairperson &&
     membership?.status === "ACTIVE" &&
     workspaceData?.workspace?.status === "ACTIVE" &&
     workspaceData.serverDate &&
     workspaceData.actions?.manageFamily,
   );
-  const canOpenFamilyRelationships = canReadFamily || canAddFamilyRelationship;
+  const canOpenFamilyRelationships =
+    canReadFamily || canAddFamilyRelationship || canDeleteFamilyRelationship;
+  const canUpdateMember = Boolean(
+    isChairperson &&
+    workspaceData?.actions?.updateMembers &&
+    workspaceData.workspace?.status === "ACTIVE",
+  );
+  const refreshAfterAvatarUpdated = async () => {
+    await refetch();
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["edir-family", tenantId, workspaceId, membershipId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["platform-profile", tenantId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["edir-members", tenantId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["edir-meetings", tenantId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["equb-participants", tenantId],
+      }),
+    ]);
+  };
 
-  const createFamilyRelationship = async (input: {
-    relatedPersonName: string;
-    relationshipType: string;
-    effectiveFrom: string;
-  }) => {
-    if (!tenantId || !workspaceId || !membership || creatingFamilyRelationship)
+  const createFamilyRelationship = async (input: FamilyRelationshipValues) => {
+    if (
+      !isChairperson ||
+      !tenantId ||
+      !workspaceId ||
+      !membership ||
+      creatingFamilyRelationship
+    )
       return false;
+    if (
+      input.phoneChoice !== "NO_PHONE" &&
+      !input.confirmedPersonId &&
+      workspaceData?.actions?.findPerson
+    ) {
+      try {
+        const resolution = await apiRequest<ResolvedFamilyPhone>(
+          `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/EDIR`,
+          {
+            method: "POST",
+            data: {
+              phone: e164Phone(input.phone ?? ""),
+              scopeId: workspaceId,
+            },
+          },
+        );
+        if (resolution.status !== "NEW") {
+          if (!resolution.user) {
+            throw new Error(
+              "The phone belongs to an existing account that could not be loaded.",
+            );
+          }
+          const ownerName =
+            [
+              resolution.user.givenName,
+              resolution.user.fatherName,
+              resolution.user.grandfatherName,
+            ]
+              .filter(Boolean)
+              .join(" ") || "another person";
+          const confirmed = await new Promise<boolean>((resolve) => {
+            openConfirmationModal({
+              title: "Confirm family member identity",
+              content: `This phone number belongs to ${ownerName}. Is this family member the same person?`,
+              okButtonText: "Yes, same person",
+              cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+              onOk: () => resolve(true),
+              onCancel: () => resolve(false),
+            });
+            openModal({
+              content: <ConfirmationModal />,
+              showLoadingSpin: false,
+              widthPercent: 90,
+            });
+          });
+          if (!confirmed) return false;
+          return createFamilyRelationship({
+            ...input,
+            confirmedPersonId: resolution.user.userId,
+          });
+        }
+      } catch (resolveError) {
+        Toast.show({
+          type: "error",
+          text1: "Could not verify the family member phone number.",
+          text2: getErrorMessage(resolveError, "Please try again."),
+        });
+        return false;
+      }
+    }
+    const parsed = EdirValidation.FamilyCreate.safeParse({
+      relatedPersonName: input.relatedPersonName.trim(),
+      relationshipType: input.relationshipType,
+      effectiveFrom: input.effectiveFrom,
+      ...(input.phoneChoice === "NO_PHONE"
+        ? { noPhone: true }
+        : { phone: e164Phone(input.phone ?? "") }),
+      ...(input.confirmedPersonId
+        ? { confirmedPersonId: input.confirmedPersonId }
+        : {}),
+    });
+    if (!parsed.success) {
+      Toast.show({
+        type: "error",
+        text1: translateKey(en.edir.couldNotAddFamilyRelationship),
+        text2:
+          parsed.error.issues[0]?.message ??
+          "Enter valid family member details.",
+      });
+      return false;
+    }
     setCreatingFamilyRelationship(true);
     try {
       await apiRequest(
         `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family`,
-        { method: "POST", data: input },
+        { method: "POST", data: parsed.data },
       );
       await queryClient.invalidateQueries({
         queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
@@ -1165,12 +2257,101 @@ export default function MemberDetail() {
   const updateFamilyRelationship = async (
     relationshipId: string,
     input: FamilyRelationshipValues,
+    currentPersonId: string,
   ) => {
-    if (!tenantId || !workspaceId || !membership) return false;
+    if (!isChairperson || !tenantId || !workspaceId || !membership)
+      return false;
+    const phone =
+      input.phoneChoice === "NO_PHONE"
+        ? undefined
+        : e164Phone(input.phone ?? "");
+    if (
+      phone &&
+      !input.confirmedPersonId &&
+      workspaceData?.actions?.findPerson
+    ) {
+      try {
+        const resolution = await apiRequest<ResolvedFamilyPhone>(
+          `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/EDIR`,
+          {
+            method: "POST",
+            data: { phone, scopeId: workspaceId },
+          },
+        );
+        if (
+          resolution.status !== "NEW" &&
+          resolution.user?.userId !== currentPersonId
+        ) {
+          if (!resolution.user) {
+            throw new Error(
+              "The phone belongs to an existing account that could not be loaded.",
+            );
+          }
+          const ownerName =
+            [
+              resolution.user.givenName,
+              resolution.user.fatherName,
+              resolution.user.grandfatherName,
+            ]
+              .filter(Boolean)
+              .join(" ") || "another person";
+          const confirmed = await new Promise<boolean>((resolve) => {
+            openConfirmationModal({
+              title: "Confirm family member identity",
+              content: `This phone number belongs to ${ownerName}. Is this family member the same person?`,
+              okButtonText: "Yes, same person",
+              cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+              onOk: () => resolve(true),
+              onCancel: () => resolve(false),
+            });
+            openModal({
+              content: <ConfirmationModal />,
+              showLoadingSpin: false,
+              widthPercent: 90,
+            });
+          });
+          if (!confirmed) return false;
+          return updateFamilyRelationship(
+            relationshipId,
+            {
+              ...input,
+              confirmedPersonId: resolution.user.userId,
+            },
+            currentPersonId,
+          );
+        }
+      } catch (resolveError) {
+        Toast.show({
+          type: "error",
+          text1: "Could not verify the family member phone number.",
+          text2: getErrorMessage(resolveError, "Please try again."),
+        });
+        return false;
+      }
+    }
+    const parsed = EdirValidation.FamilyUpdate.safeParse({
+      relatedPersonName: input.relatedPersonName.trim(),
+      relationshipType: input.relationshipType,
+      effectiveFrom: input.effectiveFrom,
+      ...(input.phoneChoice === "NO_PHONE" ? { noPhone: true } : { phone }),
+      ...(input.confirmedPersonId
+        ? { confirmedPersonId: input.confirmedPersonId }
+        : {}),
+    });
+    if (!parsed.success) {
+      Toast.show({
+        type: "error",
+        text1: translateKey(en.edir.couldNotUpdateFamilyRelationship),
+        text2:
+          parsed.error.issues[0]?.message ??
+          "Enter valid family member details.",
+      });
+      return false;
+    }
     try {
       await apiRequest(
         `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family/${encodeURIComponent(relationshipId)}`,
-        { method: "PATCH", data: input },
+        { method: "PATCH", data: parsed.data },
       );
       await Promise.all([
         queryClient.invalidateQueries({
@@ -1203,7 +2384,13 @@ export default function MemberDetail() {
   };
 
   const deleteFamilyRelationship = async (relationship: FamilyRelationship) => {
-    if (!tenantId || !workspaceId || !membership || !workspaceData?.serverDate)
+    if (
+      !isChairperson ||
+      !tenantId ||
+      !workspaceId ||
+      !membership ||
+      !workspaceData?.serverDate
+    )
       return false;
     try {
       await apiRequest(
@@ -1243,6 +2430,211 @@ export default function MemberDetail() {
     }
   };
 
+  const setFamilyMemberLifeStatus = async (
+    relationshipId: string,
+    status: "ALIVE" | "DECEASED",
+  ) => {
+    if (!isChairperson || !tenantId || !workspaceId) return false;
+    const parsed = EdirValidation.FamilyStatus.safeParse({ status });
+    if (!parsed.success) return false;
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family/${encodeURIComponent(relationshipId)}/status`,
+        { method: "PATCH", data: parsed.data },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
+      });
+      Toast.show({
+        type: "success",
+        text1: `Family member marked ${status.toLowerCase()}.`,
+      });
+      return true;
+    } catch (statusError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not update family member life status.",
+        text2: getErrorMessage(statusError, "Please try again."),
+      });
+      return false;
+    }
+  };
+
+  const setHouseholdHeadLifeStatus = async (status: "ALIVE" | "DECEASED") => {
+    if (!isChairperson || !tenantId || !workspaceId) return false;
+    const parsed = EdirValidation.FamilyStatus.safeParse({ status });
+    if (!parsed.success) return false;
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/household-head/status`,
+        { method: "PATCH", data: parsed.data },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
+      });
+      Toast.show({
+        type: "success",
+        text1: `Household head marked ${status.toLowerCase()}.`,
+      });
+      return true;
+    } catch (statusError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not update household head life status.",
+        text2: getErrorMessage(statusError, "Please try again."),
+      });
+      return false;
+    }
+  };
+
+  const confirmExistingPhoneOwner = async (
+    phone: string,
+  ): Promise<{ confirmedPersonId?: string; canceled?: boolean }> => {
+    if (!isChairperson || !tenantId || !workspaceId) return { canceled: true };
+    if (!workspaceData?.actions?.findPerson) return {};
+    const resolution = await apiRequest<ResolvedFamilyPhone>(
+      `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/EDIR`,
+      { method: "POST", data: { phone, scopeId: workspaceId } },
+    );
+    if (resolution.status === "NEW") return {};
+    if (!resolution.user) {
+      throw new Error(
+        "The phone belongs to an existing account that could not be loaded.",
+      );
+    }
+    const ownerName =
+      [
+        resolution.user.givenName,
+        resolution.user.fatherName,
+        resolution.user.grandfatherName,
+      ]
+        .filter(Boolean)
+        .join(" ") || "another person";
+    const confirmedPersonId = await new Promise<string | null>((resolve) => {
+      openConfirmationModal({
+        title: "Confirm household successor identity",
+        content: `This phone number belongs to ${ownerName}. Is the successor the same person?`,
+        okButtonText: "Yes, same person",
+        cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+        onOk: () => resolve(resolution.user!.userId),
+        onCancel: () => resolve(null),
+      });
+      openModal({
+        content: <ConfirmationModal />,
+        showLoadingSpin: false,
+        widthPercent: 90,
+      });
+    });
+    return confirmedPersonId ? { confirmedPersonId } : { canceled: true };
+  };
+
+  const assignHouseholdSuccessor = async (
+    relationshipId: string,
+    phone?: string,
+  ) => {
+    if (!isChairperson || !tenantId || !workspaceId) return false;
+    let confirmedPersonId: string | undefined;
+    if (phone) {
+      try {
+        const resolved = await confirmExistingPhoneOwner(phone);
+        if (resolved.canceled) return false;
+        confirmedPersonId = resolved.confirmedPersonId;
+      } catch (resolveError) {
+        Toast.show({
+          type: "error",
+          text1: "Could not verify the successor phone number.",
+          text2: getErrorMessage(resolveError, "Please try again."),
+        });
+        return false;
+      }
+    }
+    const parsed = EdirValidation.FamilyHeadSuccession.safeParse({
+      relationshipId,
+      ...(phone ? { phone } : {}),
+      ...(confirmedPersonId ? { confirmedPersonId } : {}),
+    });
+    if (!parsed.success) {
+      Toast.show({
+        type: "error",
+        text1: "Could not assign household successor.",
+        text2:
+          parsed.error.issues[0]?.message ?? "Enter valid successor details.",
+      });
+      return false;
+    }
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/household-head/successor`,
+        { method: "POST", data: parsed.data },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["edir-family", tenantId, workspaceId, membershipId],
+      });
+      Toast.show({
+        type: "success",
+        text1: "Household successor assigned.",
+      });
+      return true;
+    } catch (successorError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not assign household successor.",
+        text2: getErrorMessage(successorError, "Please try again."),
+      });
+      return false;
+    }
+  };
+
+  const updateHouseholdSuccessorPhone = async (phone: string) => {
+    if (!isChairperson || !tenantId || !workspaceId) return false;
+    let confirmedPersonId: string | undefined;
+    try {
+      const resolved = await confirmExistingPhoneOwner(phone);
+      if (resolved.canceled) return false;
+      confirmedPersonId = resolved.confirmedPersonId;
+    } catch (resolveError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not verify the successor phone number.",
+        text2: getErrorMessage(resolveError, "Please try again."),
+      });
+      return false;
+    }
+    const parsed = EdirValidation.FamilySuccessorPhone.safeParse({
+      phone,
+      ...(confirmedPersonId ? { confirmedPersonId } : {}),
+    });
+    if (!parsed.success) {
+      Toast.show({
+        type: "error",
+        text1: "Could not update successor phone.",
+        text2: parsed.error.issues[0]?.message ?? "Enter a valid phone number.",
+      });
+      return false;
+    }
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/household-head/successor/phone`,
+        { method: "PATCH", data: parsed.data },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
+      });
+      Toast.show({ type: "success", text1: "Successor phone updated." });
+      return true;
+    } catch (phoneError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not update successor phone.",
+        text2: getErrorMessage(phoneError, "Please try again."),
+      });
+      return false;
+    }
+  };
+
   const openFamilyRelationships = () => {
     if (!canOpenFamilyRelationships || !tenantId || !workspaceId) return;
     openBottomSheet({
@@ -1266,12 +2658,19 @@ export default function MemberDetail() {
           membershipId={membershipId}
           serverDate={workspaceData?.serverDate ?? ""}
           canRead={canReadFamily}
+          canFindPerson={Boolean(workspaceData?.actions?.findPerson)}
           canAdd={canAddFamilyRelationship}
           canEdit={canEditFamilyRelationship}
           canDelete={canDeleteFamilyRelationship}
+          canManage={canDeleteFamilyRelationship}
+          canUpdateSuccessorPhoto={canUpdateMember}
           onAdd={createFamilyRelationship}
           onUpdate={updateFamilyRelationship}
           onDelete={deleteFamilyRelationship}
+          onFamilyStatus={setFamilyMemberLifeStatus}
+          onAssignSuccessor={assignHouseholdSuccessor}
+          onUpdateSuccessorPhone={updateHouseholdSuccessorPhone}
+          onAvatarUpdated={refreshAfterAvatarUpdated}
         />
       ),
     });
@@ -1357,17 +2756,22 @@ export default function MemberDetail() {
       ) : membership ? (
         <MemberDetails
           membership={membership}
-          canUpdate={Boolean(
-            workspaceData?.actions?.updateMembers &&
-            workspaceData.workspace?.status === "ACTIVE",
-          )}
+          tenantId={tenantId}
+          workspaceId={workspaceId}
+          canReadFamily={canReadFamily}
+          canUpdate={canUpdateMember}
+          canManageFamily={canDeleteFamilyRelationship}
+          onHeadStatus={setHouseholdHeadLifeStatus}
           deactivating={deactivating}
           activating={activating}
+          onAvatarUpdated={refreshAfterAvatarUpdated}
           onEdit={() =>
             router.push(`/edir/member/${encodeURIComponent(membershipId)}/edit`)
           }
           onDeactivate={confirmDeactivation}
           onActivate={confirmActivation}
+          onDelete={confirmDeletion}
+          deleting={deleting}
         />
       ) : (
         <View style={styles.center}>
@@ -1397,6 +2801,26 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 12,
+  },
+  memberAvatar: {
+    alignItems: "center",
+    paddingVertical: 8,
+  },
+  currentHeadProfile: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+  },
+  attachmentRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  historyEntry: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+    gap: 4,
   },
   actions: {
     gap: 0,
@@ -1432,6 +2856,19 @@ const styles = StyleSheet.create({
   row: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingVertical: 12,
+  },
+  rowWithRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  detailRowContent: {
+    flex: 1,
+  },
+  detailRowAction: {
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
   label: {
     fontSize: scale(11),
@@ -1471,6 +2908,18 @@ const styles = StyleSheet.create({
   },
   familyList: {
     paddingHorizontal: 10,
+  },
+  familyRequestCard: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 10,
+    gap: 6,
+  },
+  familyHistoryRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    gap: 4,
   },
   familyLoader: {
     marginVertical: 28,

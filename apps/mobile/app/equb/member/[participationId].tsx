@@ -35,6 +35,7 @@ export default function EqubMemberDetailsRoute() {
             cycle={cycle}
             participationId={participationId}
             canReadPersons={actions.readPersons}
+            canEditAvatar={canManageMembers(actions, cycle)}
           />
         ) : (
           <WorkspaceMessage

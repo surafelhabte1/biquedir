@@ -1,5 +1,5 @@
 import { prisma, type Prisma } from "@biquedir/database";
-import { hasTemplateValues, isValidTemplateText, readTemplateContent, renderTemplate } from "./notification-template.catalog.js";
+import { readTemplateContent, renderInAppTemplateText, upgradeLegacyTemplate } from "./notification-template.catalog.js";
 
 /** Event types shown to platform administrators. */
 export type PlatformEventType =
@@ -19,7 +19,10 @@ export type PlatformEventType =
   | "PLATFORM_SUBSCRIPTION_RENEWED"
   | "PLATFORM_EQUB_INSTALLMENT_SUBMITTED"
   | "PLATFORM_WORKSPACE_STATUS_CHANGED"
-  | "PLATFORM_WORKSPACE_DELETED";
+  | "PLATFORM_WORKSPACE_DELETED"
+  | "PLATFORM_SUPPORT_ACCESS_APPROVED"
+  | "PLATFORM_SUPPORT_ACCESS_REJECTED"
+  | "PLATFORM_SUPPORT_ACCESS_ENDED";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -52,20 +55,13 @@ export async function notifyPlatformAdmins(
       select: { isActive: true, channels: true, variables: true, translations: true },
     });
     if (template?.isActive && Array.isArray(template.channels) && template.channels.includes("IN_APP")) {
-      const variables = Array.isArray(template.variables)
-        ? template.variables.filter((item): item is string => typeof item === "string")
-        : [];
-      const content = readTemplateContent(template.translations);
-      if (content.inAppTitle && content.inAppBody
-        && isValidTemplateText(content.inAppTitle, variables)
-        && isValidTemplateText(content.inAppBody, variables)
-        && hasTemplateValues(content.inAppTitle, input.payload)
-        && hasTemplateValues(content.inAppBody, input.payload)) {
-        payload = { ...input.payload, _templateText: {
-          title: renderTemplate(content.inAppTitle, input.payload, variables),
-          body: renderTemplate(content.inAppBody, input.payload, variables),
-        } };
-      }
+      const { content, variables } = upgradeLegacyTemplate(
+        input.eventType,
+        readTemplateContent(template.translations),
+        Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [],
+      );
+      const templateText = renderInAppTemplateText(input.eventType, content, variables, input.payload);
+      if (templateText) payload = { ...input.payload, _templateText: templateText };
     }
     return await db.$executeRaw`
       INSERT INTO platform.admin_notification (user_id, event_type, product, tenant_id, workspace_id, payload, dedupe_key, created_at)

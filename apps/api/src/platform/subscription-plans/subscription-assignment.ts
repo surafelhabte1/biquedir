@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { edirMemberCapacity, edirSubscriptionPeriod, reactivateLapsedEdir } from "./entitlements.js";
+import { edirMemberAddonRate, isEdirBillingInterval } from "./subscription-period.js";
 import {
   assertEdirPlanCapacityFitsCurrentUsage,
   assertEqubCycleFrequency,
@@ -19,6 +20,8 @@ type AssignmentOptions = {
   periodStart?: Date;
   /** Audit action; defaults to `<PRODUCT>_SUBSCRIPTION_PLAN_ASSIGNED`. */
   auditAction?: string;
+  /** Extra details saved on the assignment's audit entry (for example the approved request's payment). */
+  auditContext?: Record<string, string | number | null>;
   /** EQUB subscriptions may be paid once for the cycle or in equal round installments. */
   billingMode?: "PER_CYCLE" | "PER_ROUND";
   /** EDIR member capacity already paid for and carried into a renewed period. */
@@ -80,7 +83,7 @@ export async function assignSubscriptionPlan(
     cycleFrequency: effectivePlan.cycleFrequency,
   };
   const expectedInterval = scope.productCode === "EQUB" ? "PER_CYCLE" : null;
-  if (expectedInterval ? effectivePlan.billingInterval !== expectedInterval : !["MONTHLY", "YEARLY"].includes(effectivePlan.billingInterval)) {
+  if (expectedInterval ? effectivePlan.billingInterval !== expectedInterval : !isEdirBillingInterval(effectivePlan.billingInterval)) {
     throw new BadRequestException(`The selected plan does not have a valid ${scope.productCode} billing interval.`);
   }
   if (scope.productCode === "EDIR") {
@@ -188,6 +191,7 @@ export async function assignSubscriptionPlan(
         ...(scope.productCode === "EDIR" ? { additionalMemberCapacity: Math.max(0, options.additionalMemberCapacity ?? 0) } : {}),
         scopeId,
         periodStart: (options.periodStart ?? now).toISOString(),
+        ...(options.auditContext ?? {}),
       },
     },
   });
@@ -304,19 +308,16 @@ export async function createEqubRoundInstallments(
 }
 
 /**
- * Renews an EDIR's current plan for one more billing period. Renewing before the
- * period ends adds the new period after it, so no paid days are lost; renewing
- * after it has expired starts the new period today. The plan's current catalog
- * details and price apply, so an archived plan cannot be renewed.
+ * What renewing an EDIR's current plan would cost now: the plan's catalog price
+ * plus member capacity already paid for and carried into the new period.
+ * Throws a ConflictException when the plan cannot be renewed.
  */
-export async function renewEdirSubscription(
+export async function edirRenewalQuote(
   tx: Prisma.TransactionClient,
-  actorUserId: string,
   tenantId: string,
   edirWorkspaceId: string,
   now = new Date(),
 ) {
-  await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${edirWorkspaceId}::uuid FOR UPDATE`;
   const period = await edirSubscriptionPeriod(tx, tenantId, edirWorkspaceId, now);
   if (!period) throw new ConflictException("This EDIR has no subscription plan to renew. Assign a plan first.");
   const snapshot = period.assignment.planSnapshot;
@@ -331,10 +332,28 @@ export async function renewEdirSubscription(
   const plan = await tx.platformSubscriptionPlan.findFirst({ where: { planId: period.assignment.planId, productCode: "EDIR", status: "ACTIVE" }, select: { priceEtb: true } });
   if (!plan) throw new ConflictException("The current EDIR plan is no longer active and cannot be renewed.");
   const settings = await tx.platformSubscriptionPricingSettings.findUnique({ where: { settingId: 1 }, select: { edirAdditionalMemberMonthlyEtb: true, edirAdditionalMemberYearlyEtb: true } });
-  const memberUnitPrice = period.assignment.billingInterval === "YEARLY" ? settings?.edirAdditionalMemberYearlyEtb : settings?.edirAdditionalMemberMonthlyEtb;
+  const memberUnitPrice = edirMemberAddonRate(settings, period.assignment.billingInterval);
   if (additionalMemberCapacity > 0 && (!memberUnitPrice || memberUnitPrice.lessThanOrEqualTo(0)))
     throw new ConflictException("Set the global price for additional EDIR members before renewing this plan.");
   const renewalPrice = plan.priceEtb.add((memberUnitPrice ?? new Prisma.Decimal(0)).mul(additionalMemberCapacity)).toDecimalPlaces(2);
+  return { period, planId: period.assignment.planId, additionalMemberCapacity, basePrice: plan.priceEtb, renewalPrice };
+}
+
+/**
+ * Renews an EDIR's current plan for one more billing period. Renewing before the
+ * period ends adds the new period after it, so no paid days are lost; renewing
+ * after it has expired starts the new period today. The plan's current catalog
+ * details and price apply, so an archived plan cannot be renewed.
+ */
+export async function renewEdirSubscription(
+  tx: Prisma.TransactionClient,
+  actorUserId: string,
+  tenantId: string,
+  edirWorkspaceId: string,
+  now = new Date(),
+) {
+  await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${edirWorkspaceId}::uuid FOR UPDATE`;
+  const { period, additionalMemberCapacity, basePrice, renewalPrice } = await edirRenewalQuote(tx, tenantId, edirWorkspaceId, now);
   const periodStart = period.expiresAt && period.expiresAt > now ? period.expiresAt : now;
   return assignSubscriptionPlan(
     tx,
@@ -343,5 +362,5 @@ export async function renewEdirSubscription(
     period.assignment.planId,
     now,
     { periodStart, auditAction: "EDIR_SUBSCRIPTION_RENEWED", additionalMemberCapacity, priceEtb: renewalPrice },
-  ).then((result) => ({ ...result, additionalMemberCapacity, basePriceEtb: plan.priceEtb.toFixed(2), renewalPriceEtb: renewalPrice.toFixed(2) }));
+  ).then((result) => ({ ...result, additionalMemberCapacity, basePriceEtb: basePrice.toFixed(2), renewalPriceEtb: renewalPrice.toFixed(2) }));
 }

@@ -1,16 +1,19 @@
 "use client"; import { useT } from "../../i18n/client";
 
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
+
+// ExcelJS is large (~900 KB); load it only when a template is created or a workbook is read.
+async function loadExcel() { return (await import("exceljs")).default; }
 import { useRef, useState } from "react";
 import { Button, EmptyState, LoadingState, Notice } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { edirAction } from "./actions";
-import { EdirValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation, SharedValidation } from "../../../../../packages/validation/src/index.ts";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 
 type CustomSupport = { id: string; name: string; amount: string };
-type FamilyMemberImport = { name: string; relationshipType: string; effectiveFrom?: string };
+type FamilyMemberImport = { name: string; relationshipType: string; effectiveFrom?: string; phone?: string };
 type HouseholdImport = {
   householdKey: string;
   name: string;
@@ -24,6 +27,8 @@ const STANDARD_RELATIONSHIPS = ["Spouse", "Child", "Father", "Mother"];
 const ROLES = ["Member", "Collector", "Secretary", "Chairperson"];
 const HOUSEHOLD_HEADERS = ["Household ID", "Head of household full name", "Phone number", "EDIR role", "Joining date"];
 const FAMILY_HEADERS = ["Household ID", "Family member name", "Relationship type", "Effective from"];
+/** Optional fifth column (older templates do not have it); blank means no phone. */
+const FAMILY_PHONE_HEADER = "Phone number";
 
 function addListValidation(worksheet: ExcelJS.Worksheet, range: string, formula: string, error: string) {
   const typedWorksheet = worksheet as ExcelJS.Worksheet & {
@@ -79,7 +84,8 @@ function normalizeRelationship(value: string, customTypes: CustomSupport[], rowN
 }
 
 async function createTemplate(relationships: string[], registrationDateRange: { minimum: string | null; maximum: string | null }) {
-  const workbook = new ExcelJS.Workbook();
+  const Excel = await loadExcel();
+  const workbook = new Excel.Workbook();
   workbook.creator = "BIQUEDIR";
   workbook.subject = "EDIR household and family-member import";
   workbook.title = "EDIR member import template";
@@ -89,6 +95,7 @@ async function createTemplate(relationships: string[], registrationDateRange: { 
     ["EDIR member import", "Use Households to enter each household head once and Family Members to list any number of relatives."],
     ["Households sheet", "Enter exactly one row per household. Household IDs must be unique."],
     ["Family Members sheet", "Enter one row per family member and use the matching Household ID. Do not repeat head details."],
+    ["Family member phone", "Enter the family member's own phone number as text when they have one. Leave it blank if they have no phone. A number that already belongs to someone with the same name is linked to that person."],
     ["No family members", "Leave that household out of the Family Members sheet."],
     ["Phone number", "Enter the head's registered Ethiopian phone number as text, for example 0911223344."],
     ["Role", "Use Member, Collector, Secretary, or Chairperson. Blank role defaults to Member."],
@@ -110,8 +117,8 @@ async function createTemplate(relationships: string[], registrationDateRange: { 
     { width: 18, style: { numFmt: "yyyy-mm-dd" } },
   ];
   const families = workbook.addWorksheet("Family Members");
-  families.addRow(FAMILY_HEADERS);
-  families.columns = [{ width: 18 }, { width: 30 }, { width: 25 }, { width: 18, style: { numFmt: "yyyy-mm-dd" } }];
+  families.addRow([...FAMILY_HEADERS, FAMILY_PHONE_HEADER]);
+  families.columns = [{ width: 18 }, { width: 30 }, { width: 25 }, { width: 18, style: { numFmt: "yyyy-mm-dd" } }, { width: 20, style: { numFmt: "@" } }];
   for (const sheet of [households, families]) {
     const header = sheet.getRow(1);
     header.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -161,7 +168,8 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
   async function readWorkbook(selected: File, currentCustomTypes: CustomSupport[], dateRange: { minimum: string | null; maximum: string | null }) {
     if (!selected.name.toLocaleLowerCase().endsWith(".xlsx")) throw new Error("Choose an .xlsx workbook.");
     if (selected.size > 10 * 1024 * 1024) throw new Error("The workbook must be smaller than 10 MB.");
-    const workbook = new ExcelJS.Workbook();
+    const Excel = await loadExcel();
+    const workbook = new Excel.Workbook();
     await workbook.xlsx.load(await selected.arrayBuffer());
     const householdSheet = workbook.getWorksheet("Households");
     const familySheet = workbook.getWorksheet("Family Members");
@@ -174,6 +182,9 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
     }
     const householdColumns = columns(householdSheet, HOUSEHOLD_HEADERS, "Households");
     const familyColumns = columns(familySheet, FAMILY_HEADERS, "Family Members");
+    const familyPhoneColumn = cellText(familySheet.getRow(1).getCell(FAMILY_HEADERS.length + 1).value).toLocaleLowerCase() === FAMILY_PHONE_HEADER.toLocaleLowerCase()
+      ? FAMILY_HEADERS.length + 1
+      : null;
     const groups = new Map<string, HouseholdImport>();
     const firstRows = new Map<string, number>();
     for (let rowNumber = 2; rowNumber <= householdSheet.rowCount; rowNumber++) {
@@ -211,15 +222,19 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const familyName = cellText(read("Family member name"));
       const relationText = cellText(read("Relationship type"));
       const effectiveFrom = dateText(read("Effective from"), rowNumber, "effective from");
-      if (![householdKey, familyName, relationText].some(Boolean) && !effectiveFrom) continue;
+      const familyPhoneText = familyPhoneColumn ? cellText(row.getCell(familyPhoneColumn).value) : "";
+      if (![householdKey, familyName, relationText, familyPhoneText].some(Boolean) && !effectiveFrom) continue;
       if (!householdKey || !familyName || !relationText) throw new Error(t("Family Members row {rowNumber}: Household ID, family member name, and relationship type are required.", { rowNumber }));
       const household = groups.get(householdKey.toLocaleLowerCase());
       if (!household) throw new Error(t("Family Members row {rowNumber}: Household ID \"{householdKey}\" was not found in the Households sheet.", { rowNumber, householdKey }));
       if (household.familyMembers.length >= 1000) throw new Error("Import at most 1,000 family members at a time.");
+      const familyPhone = familyPhoneText ? SharedValidation.EthiopianPhoneSchema.safeParse(/^\d{9}$/.test(familyPhoneText) && /^[79]/.test(familyPhoneText) ? `0${familyPhoneText}` : familyPhoneText) : null;
+      if (familyPhone && !familyPhone.success) throw new Error(t("Family Members row {rowNumber}: enter a valid Ethiopian phone number or leave it blank.", { rowNumber }));
       household.familyMembers.push({
         name: familyName.replace(/\s+/g, " ").trim(),
         relationshipType: normalizeRelationship(relationText, currentCustomTypes, rowNumber),
         ...(effectiveFrom ? { effectiveFrom } : {}),
+        ...(familyPhone?.success ? { phone: familyPhone.data } : {}),
       });
     }
     if (!groups.size) throw new Error("The Households sheet has no member rows.");
@@ -272,7 +287,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
     } finally { setBusy(false); }
   }
 
-  return <Dialog title={t("Import household members")} description={workspace.name} size="wide" busy={busy} onClose={onClose}>
+  return <Dialog title={t("Import household members")} description={workspace.name} size="wide" className="edir-member-import-dialog" busy={busy} onClose={onClose}>
     {error && <Notice tone="error">{error}</Notice>}
     <div className="edir-member-import-actions">
       <Button type="button" variant="secondary" disabled={busy || updatingRelationships} onClick={() => void downloadCurrentTemplate()}>{updatingRelationships ? t("Updating template...") : t("Download XLSX template")}</Button>

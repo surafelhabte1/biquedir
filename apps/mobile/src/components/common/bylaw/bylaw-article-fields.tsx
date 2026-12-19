@@ -80,7 +80,6 @@ function SubArticleEditor({
           <TextArea
             label={translateKey(en.bylaws.subArticleText)}
             mode={textInputMode.OUTLINE}
-            numberOfLines={2}
             value={sub.text}
             onChangeText={(text: string) => onChange({ ...sub, text })}
           />

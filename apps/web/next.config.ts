@@ -23,6 +23,16 @@ const config: NextConfig = {
   },
   // Isolate the local acceptance harness from an already running developer server.
   distDir: process.env.BIQUEDIR_EQUB_BROWSER_CHECK === "1" ? ".next/equb-browser-check" : ".next",
+  turbopack: {
+    rules: {
+      // The shared packages import "./x.js" for files that are "./x.ts" (Node ES module style).
+      // Map those for Turbopack, as extensionAlias does for webpack below.
+      "*.ts": {
+        condition: { path: /^packages\// },
+        loaders: [resolve(process.cwd(), "tools/ts-extension-loader.cjs")],
+      },
+    },
+  },
   webpack(webpackConfig) {
     webpackConfig.resolve.extensionAlias = {
       ...webpackConfig.resolve.extensionAlias,
@@ -43,6 +53,10 @@ const config: NextConfig = {
       { source: "/api/platform/backups", destination: `${apiOrigin.origin}/api/platform/backups` },
       { source: "/api/maintenance/:path*", destination: `${apiOrigin.origin}/api/maintenance/:path*` },
       { source: "/api/platform/maintenance/:path*", destination: `${apiOrigin.origin}/api/platform/maintenance/:path*` },
+      { source: "/api/platform/support-access", destination: `${apiOrigin.origin}/api/platform/support-access` },
+      { source: "/api/platform/support-access/:path*", destination: `${apiOrigin.origin}/api/platform/support-access/:path*` },
+      { source: "/api/support-access/:path*", destination: `${apiOrigin.origin}/api/support-access/:path*` },
+      { source: "/api/profile-photos/:path*", destination: `${apiOrigin.origin}/api/profile-photos/:path*` },
       { source: "/api/member-portal/:path*", destination: `${apiOrigin.origin}/api/member-portal/:path*` },
       { source: "/api/notifications/:path*", destination: `${apiOrigin.origin}/api/notifications/:path*` },
       { source: "/api/platform/notifications", destination: `${apiOrigin.origin}/api/platform/notifications` },

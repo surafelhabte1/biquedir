@@ -2,7 +2,7 @@ import { ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { addisCalendarDate } from "../../bootstrap/time.js";
-import { subscriptionPeriodEnd } from "./subscription-period.js";
+import { smsPeriodLabel, smsUsesSubscriptionTerm, subscriptionPeriodEnd } from "./subscription-period.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
 type Db = Prisma.TransactionClient;
@@ -33,7 +33,7 @@ function numeric(value: Prisma.JsonValue | undefined): number | null {
 }
 
 export function edirSmsPeriodStart(now = new Date(), billingInterval = "MONTHLY", subscriptionStartedAt?: Date) {
-  if (billingInterval === "YEARLY" && subscriptionStartedAt) return subscriptionStartedAt;
+  if (smsUsesSubscriptionTerm(billingInterval) && subscriptionStartedAt) return subscriptionStartedAt;
   const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit" }).formatToParts(now);
   const year = Number(parts.find((part) => part.type === "year")?.value);
   const month = Number(parts.find((part) => part.type === "month")?.value);
@@ -42,7 +42,8 @@ export function edirSmsPeriodStart(now = new Date(), billingInterval = "MONTHLY"
 }
 
 export function edirSmsPeriodKey(now = new Date(), billingInterval = "MONTHLY", subscriptionStartedAt?: Date) {
-  if (billingInterval === "YEARLY" && subscriptionStartedAt) return `Y:${subscriptionStartedAt.toISOString().slice(0, 10)}`;
+  // Term keys ("Y:" kept for existing yearly add-ons) are tied to the period's start date.
+  if (smsUsesSubscriptionTerm(billingInterval) && subscriptionStartedAt) return `Y:${subscriptionStartedAt.toISOString().slice(0, 10)}`;
   const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit" }).formatToParts(now);
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}`;
 }
@@ -79,7 +80,7 @@ async function activePlan(db: Db, scope: { tenantId: string; edirWorkspaceId: st
     additionalSmsCapacity: additions.reduce((total, item) => total + (
       "equbCycleId" in scope
         ? item.assignedSubscriptionId === row.subscriptionId && item.capacityPeriodKey === null ? item.smsCapacityAdded : 0
-        : item.capacityPeriodKey === currentPeriodKey || (row.billingInterval !== "YEARLY" && item.capacityPeriodKey === currentPeriodKey.slice(0, 7)) ? item.smsCapacityAdded : 0
+        : item.capacityPeriodKey === currentPeriodKey || (!smsUsesSubscriptionTerm(row.billingInterval) && item.capacityPeriodKey === currentPeriodKey.slice(0, 7)) ? item.smsCapacityAdded : 0
     ), 0),
   } as Record<string, Prisma.JsonValue>;
 }
@@ -150,7 +151,7 @@ export async function assertEdirMemberCapacity(
   const capacity = await edirMemberCapacity(db, tenantId, workspaceId, asOf);
   if (capacity.maximum === null) return capacity;
   if (capacity.activeCount + additionalActiveMembers > capacity.maximum) {
-    throw new ConflictException(`This EDIR plan allows up to ${capacity.maximum} active members. Increase the plan limit before adding more members.`);
+    throw new ConflictException(`This EDIR plan allows up to ${capacity.maximum} members. Increase the plan limit before adding more members.`);
   }
   const projected = capacity.activeCount + additionalActiveMembers;
   if (additionalActiveMembers > 0 && projected >= Math.ceil(capacity.maximum * MEMBER_LIMIT_WARNING_SHARE)) {
@@ -165,7 +166,7 @@ export async function assertEdirMemberCapacity(
   return capacity;
 }
 
-/** Prevents assigning a plan that is already below the EDIR's current active-member usage. */
+/** Prevents assigning a plan that is already below the EDIR's current member usage (active and inactive). */
 export async function assertEdirPlanCapacityFitsCurrentUsage(
   db: Db,
   tenantId: string,
@@ -173,19 +174,29 @@ export async function assertEdirPlanCapacityFitsCurrentUsage(
   planMemberLimit: number | null,
 ) {
   if (planMemberLimit === null) return;
-  const activeCount = await db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } });
-  if (activeCount > planMemberLimit) {
-    throw new ConflictException(`This EDIR already has ${activeCount} active members. The selected plan allows ${planMemberLimit}; choose a plan that covers current usage.`);
+  const memberCount = await countedEdirMembers(db, tenantId, workspaceId);
+  if (memberCount > planMemberLimit) {
+    throw new ConflictException(`This EDIR already has ${memberCount} members. The selected plan allows ${planMemberLimit}; choose a plan that covers current usage.`);
   }
 }
 
 /** Platform admins are told once an EDIR reaches this share of its plan member limit. */
 const MEMBER_LIMIT_WARNING_SHARE = 0.9;
 
+/**
+ * Members that use a place in the plan. Inactive members keep their place: deactivating
+ * someone does not free capacity, and activating them again does not use more. Only a
+ * deleted member frees their place.
+ */
+function countedEdirMembers(db: Db, tenantId: string, workspaceId: string) {
+  return db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId } });
+}
+
 export async function edirMemberCapacity(db: Db, tenantId: string, workspaceId: string, asOf = new Date()) {
   const [plan, activeCount] = await Promise.all([
     activePlan(db, { tenantId, edirWorkspaceId: workspaceId }),
-    db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } }),
+    // Named activeCount for the existing contract; it counts every member that holds a place.
+    countedEdirMembers(db, tenantId, workspaceId),
   ]);
   const asOfDate = addisCalendarDate(asOf);
   const maxYears = numeric(plan?.maxTenureYears);
@@ -330,7 +341,7 @@ export async function reactivateLapsedEdir(db: Db, tenantId: string, workspaceId
   return true;
 }
 
-/** SMS sent in the active EDIR allowance period: Addis calendar month or yearly subscription term. */
+/** SMS sent in the active EDIR allowance period: Addis calendar month, or the 3-month, 6-month or yearly subscription term. */
 export async function edirSmsUsedThisPeriod(
   db: Db,
   tenantId: string,
@@ -402,7 +413,7 @@ export async function queueEdirSms(
   const interval = period?.assignment.billingInterval ?? "MONTHLY";
   const subscriptionStartedAt = period?.assignment.startedAt;
   const periodKey = edirSmsPeriodKey(now, interval, subscriptionStartedAt);
-  const periodLabel = interval === "YEARLY" ? "subscription year" : "month";
+  const periodLabel = smsPeriodLabel(interval);
   let skipReason = { errorCode: "SMS_ALLOWANCE_EXCEEDED", errorDetail: `The EDIR plan's SMS allowance for this ${periodLabel} is used up.` };
   if (period && plan) {
     const sources = await db.$queryRaw<Array<{ sourceEntityType: string | null }>>`

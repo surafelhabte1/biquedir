@@ -2,6 +2,7 @@
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { StoredFilePreview } from "../../components/ui/stored-file-preview";
 import {
   Button,
   PageHeader,
@@ -18,18 +19,21 @@ import {
   WorkspaceSetupFields,
   DirectoryToolbar,
   Pagination,
+  ConfirmationDialog,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { edirAction } from "./actions";
 import { MemberDialog } from "./member-dialog";
 import { MemberImportDialog } from "./member-import-dialog";
 import { MemberEditDialog } from "./member-edit-dialog";
 import { FamilyPanel } from "./family-panel";
 import { MembersTable } from "./members-table";
+import { Avatar } from "../../components/ui/profile-photo";
+import { PhotoRequests } from "./photo-requests";
 import { canStartRegistration, personName } from "./workflow-state";
 import type { EdirPageData } from "./page-data";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
@@ -57,6 +61,14 @@ export function EdirWorkflow({
   const [detail, setDetail] = useState<EdirContracts.Membership | null>(null);
   const [editingMemberDetails, setEditingMemberDetails] = useState(false);
   const [familyCount, setFamilyCount] = useState<number | null>(null);
+  // Once a family member is added, the member can never be deleted again (even if that family
+  // member later dies or is removed), so drop the server's "deletable" for good.
+  useEffect(() => {
+    if (familyCount !== null && familyCount > 1) setDetail((current) => current?.deletable ? { ...current, deletable: false } : current);
+  }, [familyCount]);
+  const [memberAction, setMemberAction] = useState<"delete" | "deactivate" | "activate" | null>(null);
+  const [memberActionBusy, setMemberActionBusy] = useState(false);
+  const [memberActionError, setMemberActionError] = useState("");
   const [detailError, setDetailError] = useState("");
   const [busy, setBusy] = useState(false);
   const [familyBusy, setFamilyBusy] = useState(false);
@@ -85,7 +97,7 @@ export function EdirWorkflow({
     && members.capacity.activeCount >= members.capacity.maximum;
   const registrationDateRange = members?.capacity ?? null;
   const memberLimitMessage = memberLimitReached
-    ? t("This EDIR plan has reached its limit of {maximum} active members.", { maximum: members?.capacity?.maximum ?? "" })
+    ? t("This EDIR plan has reached its limit of {maximum} members.", { maximum: members?.capacity?.maximum ?? "" })
     : undefined;
   const addMemberDisabledMessage = memberLimitMessage;
   function refresh() {
@@ -94,8 +106,42 @@ export function EdirWorkflow({
   function close() {
     setModal(null);
     setEditingMemberDetails(false);
+    setMemberAction(null);
+    setMemberActionError("");
     setDialogError("");
     setErrors({});
+  }
+  function openMemberAction(action: "delete" | "deactivate" | "activate") {
+    setMemberActionError("");
+    setMemberAction(action);
+  }
+  async function runMemberAction() {
+    if (!detail || !workspace || !memberAction || memberActionBusy) return;
+    const action = memberAction;
+    setMemberActionBusy(true);
+    setMemberActionError("");
+    try {
+      const operation = action === "delete" ? "deleteMember" : action === "deactivate" ? "deactivateMember" : "activateMember";
+      const result = await edirAction(tenantId, operation, workspace.workspaceId, { membershipId: detail.membershipId });
+      if (!result.ok) {
+        setMemberActionError(result.message);
+        return;
+      }
+      const name = personName(detail.person);
+      if (action === "delete") {
+        close();
+        setToast(t("{name} was deleted.", { name }));
+      } else {
+        setMemberAction(null);
+        setDetail({ ...detail, status: action === "deactivate" ? "INACTIVE" : "ACTIVE" });
+        setToast(t(action === "deactivate" ? "{name} was deactivated." : "{name} was activated.", { name }));
+      }
+      refresh();
+    } catch {
+      setMemberActionError(t("We couldn't complete this action. Please try again."));
+    } finally {
+      setMemberActionBusy(false);
+    }
   }
   function openEstablish() {
     setDialogError("");
@@ -256,6 +302,7 @@ export function EdirWorkflow({
     });
     return (
       <section className="ui-card edir-members-register" data-slot="card">
+        {!preview && actions.updateMembers && workspace && <PhotoRequests tenantId={tenantId} workspaceId={workspace.workspaceId} onDecided={refresh} />}
         {!preview && <div className="platform-management-toolbar">
           <DirectoryToolbar
             search={memberSearch}
@@ -272,7 +319,7 @@ export function EdirWorkflow({
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
           />
-          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
+          {canAdd && <div className="edir-member-directory-actions">{actions.importHouseholds && <Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button>}<Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
@@ -554,6 +601,21 @@ export function EdirWorkflow({
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4"/><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/></svg>
                     {t("Edit details")}
                   </Button>
+                  {detail.roleEditable !== false && detail.status === "ACTIVE" && <Button type="button" variant="secondary" onClick={() => openMemberAction("deactivate")}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+                    {t("Deactivate member")}
+                  </Button>}
+                  {detail.roleEditable !== false && detail.status === "INACTIVE" && <Button type="button" variant="secondary" onClick={() => openMemberAction("activate")}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+                    {t("Activate member")}
+                  </Button>}
+                  {/* Only a member with nothing recorded: no family member ever added, no payments and no
+                      other history (checked by the server), holding no office, and with no family member
+                      now (the count includes the household head, so 1 means none). */}
+                  {detail.deletable === true && detail.role === "MEMBER" && familyCount === 1 && <Button type="button" variant="danger" onClick={() => openMemberAction("delete")}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>
+                    {t("Delete member")}
+                  </Button>}
                 </div>}
                 {editingMemberDetails ? <>
                   <dl className="ui-config-grid edir-member-readonly-fields">
@@ -567,17 +629,24 @@ export function EdirWorkflow({
                     roleEditable={detail.roleEditable !== false}
                     onCancel={() => setEditingMemberDetails(false)}
                     onUpdated={(membership) => {
-                      setDetail(membership);
+                      // The save response does not repeat these officer-view flags; keep them.
+                      setDetail((current) => ({ ...membership, roleEditable: current?.roleEditable, deletable: current?.deletable }));
                       setEditingMemberDetails(false);
-                      setNotification({ tone: "success", text: t("Member details updated.") });
+                      setNotification({ tone: "success", text: membership.phoneVerificationRequired
+                        ? t("Member details updated. The member must verify the new phone number with an SMS code and set a new password before signing in.")
+                        : t("Member details updated.") });
                       refresh();
                     }}
                   />
                 </> : <dl className="ui-config-grid">
                   <div>
                     <dt>{t("Head of the household")}</dt>
-                    <dd>{personName(detail.person)}</dd>
+                    <dd className="edir-member-detail-name"><Avatar userId={detail.userId} updatedAt={detail.person.profilePhotoUpdatedAt} name={personName(detail.person)} size={64} />{personName(detail.person)}</dd>
                   </div>
+                  {detail.currentHead && <div>
+                    <dt>{t("Household successor")}</dt>
+                    <dd className="edir-member-detail-name"><Avatar userId={detail.currentHead.userId} updatedAt={detail.currentHead.profilePhotoUpdatedAt} name={personName(detail.currentHead)} size={64} />{personName(detail.currentHead)}</dd>
+                  </div>}
                   <div>
                     <dt>{t("Index")}</dt>
                     <dd>{detail.memberNumber}</dd>
@@ -597,11 +666,17 @@ export function EdirWorkflow({
                     </dd>
                   </div>
                   {actions.updateMembers && <>
-                    <div><dt>{t("Phone")}</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
-                    <div><dt>{t("Additional phone number")}</dt><dd>{detail.person.alternatePhone || "Not provided"}</dd></div>
+                    {detail.householdPhones ? <>
+                      <div><dt>{t("Successor phone number")}</dt><dd>{detail.householdPhones.successorPhone || t("Not provided")}</dd></div>
+                      <div><dt>{t("Original household phone number")}</dt><dd>{detail.householdPhones.originalPhone || detail.person.alternatePhone || t("Not provided")}</dd></div>
+                    </> : <>
+                      <div><dt>{t("Phone")}</dt><dd>{detail.person.phone || t("Not provided")}</dd></div>
+                      <div><dt>{t("Additional phone number")}</dt><dd>{detail.person.alternatePhone || t("Not provided")}</dd></div>
+                    </>}
                     <div><dt>{t("Email")}</dt><dd>{detail.person.email || "Not provided"}</dd></div>
                     {actions.readFamily && <div><dt>{t("Total family members")}</dt><dd>{familyCount ?? t("Loading...")}</dd></div>}
-                    <div><dt>{t("Identifier")}</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : t("Not provided")}</dd></div>
+                    <div><dt>{t("Identifier type")}</dt><dd>{detail.person.identityType || t("Not provided")}</dd></div>
+                    <div className="edir-member-id-photo"><dt>{t("ID photo")}</dt><dd>{detail.person.identityValue ? <StoredFilePreview tenantId={tenantId} fileId={detail.person.identityValue} label={t("ID photo")} /> : t("Not provided")}</dd></div>
                   </>}
                 </dl>}
                 {workspace && (
@@ -620,6 +695,26 @@ export function EdirWorkflow({
             )
           )}
         </Dialog>
+      )}
+      {modal === "detail" && memberAction && detail && (
+        <ConfirmationDialog
+          title={t(memberAction === "delete" ? "Delete member?" : memberAction === "deactivate" ? "Deactivate member?" : "Activate member?")}
+          description={personName(detail.person)}
+          confirmLabel={t(memberAction === "delete" ? "Delete member" : memberAction === "deactivate" ? "Deactivate member" : "Activate member")}
+          confirmVariant={memberAction === "activate" ? "primary" : "danger"}
+          busy={memberActionBusy}
+          onCancel={() => { setMemberAction(null); setMemberActionError(""); }}
+          onConfirm={() => void runMemberAction()}
+        >
+          {memberAction === "delete" ? <>
+            <p>{t("This permanently removes the member and their unpaid contribution charges and penalty fees. It can't be undone.")}</p>
+            <p className="ui-muted">{t("Members with payments or other recorded history can't be deleted; deactivate them instead.")}</p>
+          </> : memberAction === "deactivate" ? <>
+            <p>{t("The member becomes inactive from today. Their family members, payments and history are kept.")}</p>
+            <p className="ui-muted">{t("You can activate the member again later.")}</p>
+          </> : <p>{t("The member becomes active again from today.")}</p>}
+          {memberActionError && <Notice tone="error">{memberActionError}</Notice>}
+        </ConfirmationDialog>
       )}
     </div>
   );

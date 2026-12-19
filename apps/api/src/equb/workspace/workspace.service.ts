@@ -21,6 +21,7 @@ import {
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
 import { queueSms, type SmsRecipient } from "../../comms/emit-sms.js";
+import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   currentEqubFinancialAmountSettings,
@@ -47,6 +48,14 @@ import {
   equbPlanPoolBounds,
   equbPerRoundMaximumPositionsLocked,
 } from "../../platform/subscription-plans/entitlements.js";
+import { auditActorName } from "../../platform/audit/actor-name.js";
+import { assertNotSupportAccess, SUPPORT_ROLE_LABEL, supportWindows } from "../../platform/support-access/support-access.js";
+import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
+import {
+  memberAvatarUris,
+  saveMemberAvatar,
+} from "../../platform/files/member-avatar.js";
+import type { UploadedFilePart } from "../../platform/files/files.service.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -237,7 +246,7 @@ export class EqubWorkspaceService {
             occurredAt: true,
             contextJson: true,
             domain: true,
-            actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, loginIdentifier: true } },
+            actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, grandfatherName: true, loginIdentifier: true } },
             tenantRef: { select: { name: true } },
           },
         }),
@@ -246,13 +255,12 @@ export class EqubWorkspaceService {
       const defaultScope = workspaceRow
         ? `${workspaceRow.tenantRef?.name ?? "EQUB"} · ${workspaceRow.name}`
         : "EQUB workspace";
-      return events.map((event) => {
+      const duringSupport = await supportWindows(tx, tenant);
+      return withoutDuplicateApprovals(events).map((event) => {
         const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
           ? event.contextJson as Record<string, unknown>
           : {};
-        const actorName = (typeof details.performedByName === "string" && details.performedByName.trim())
-          ? details.performedByName
-          : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator";
+        const actorName = auditActorName(details.performedByName, event.actorUserRef, event.actorUserId ? "Administrator" : "System");
         const actorEmail = (typeof details.performedByEmail === "string" && details.performedByEmail.trim())
           ? details.performedByEmail
           : (typeof details.email === "string" ? details.email : event.actorUserRef?.authUser?.email || event.actorUserRef?.loginIdentifier || null);
@@ -263,8 +271,9 @@ export class EqubWorkspaceService {
           resourceId: event.resourceId,
           occurredAt: event.occurredAt.toISOString(),
           performedByName: actorName,
-          performedByRole: typeof details.performedByRole === "string"
+          performedByRole: isPlatformReviewOfRequest(event) ? "Platform Admin" : typeof details.performedByRole === "string"
             ? details.performedByRole
+            : duringSupport(event.actorUserId, event.occurredAt) ? SUPPORT_ROLE_LABEL
             : event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "EQUB administrator",
           performedByEmail: actorEmail,
           scope: typeof details.scope === "string" ? details.scope : defaultScope,
@@ -560,12 +569,23 @@ export class EqubWorkspaceService {
         }
         const value = parsed.data;
         const organizationCode = await generateOrganizationCode(tx, "EQUB");
+        const profile = {
+          ...value.profile,
+          ...(value.profile.bankAccounts
+            ? {
+                bankAccounts: value.profile.bankAccounts.map((account) => ({
+                  ...account,
+                  id: account.id ?? randomUUID(),
+                })),
+              }
+            : {}),
+        };
         const row = await tx.equbWorkspace.create({
           data: {
             tenantId: tenant,
             name: value.name,
             organizationCode,
-            profileJson: value.profile,
+            profileJson: profile,
             status: "ACTIVE",
           },
         });
@@ -753,6 +773,23 @@ export class EqubWorkspaceService {
       maxPositionsLocked,
       snapshot: { versionNo: snapshot.versionNo, rules: { ...normalizedRules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
     };
+  }
+  /** Each cycle's permanent number in this EQUB, used in short page URLs. */
+  cycleNumbers(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const rows = await tx.equbCycle.findMany({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+          select: { equbCycleId: true, cycleNo: true },
+          orderBy: { cycleNo: "asc" },
+        });
+        return { items: rows };
+      },
+    );
   }
   cycles(
     headers: Headers,
@@ -1665,15 +1702,35 @@ export class EqubWorkspaceService {
           const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
           if (!rows[0]) throw new NotFoundException();
           const mapped = this.mapParticipantRow(rows[0]);
+          const avatarUris = await memberAvatarUris(tx, tenant, [
+            rows[0].userId,
+          ]);
           const totals = await this.participantCycleTotals(
             tx, tenant, cycleId, rows[0].userId, cycle.snapshot.rules,
           );
-          return { ...mapped, ...totals };
+          return {
+            ...mapped,
+            ...totals,
+            avatarUri: avatarUris.get(rows[0].userId) ?? null,
+            isCurrentUserChairperson:
+              rows[0].userId === actor &&
+              rows[0].role?.toUpperCase() === "CHAIRPERSON",
+          };
         }
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenant,
+          rows.map((row) => row.userId),
+        );
         return {
-          items: rows.map(r => this.mapParticipantRow(r)),
+          items: rows.map((row) =>
+            this.mapParticipantRow(
+              row,
+              avatarUris.get(row.userId) ?? null,
+            ),
+          ),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
@@ -1720,8 +1777,18 @@ export class EqubWorkspaceService {
           (page.page - 1) * page.pageSize,
           true,
         );
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenant,
+          rows.map((row) => row.userId),
+        );
         return {
-          items: rows.map((row) => this.mapParticipantRow(row)),
+          items: rows.map((row) =>
+            this.mapParticipantRow(
+              row,
+              avatarUris.get(row.userId) ?? null,
+            ),
+          ),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
@@ -1729,13 +1796,17 @@ export class EqubWorkspaceService {
       },
     );
   }
-  private mapParticipantRow(row: ParticipantPositionRow): EqubContracts.EqubParticipation {
+  private mapParticipantRow(
+    row: ParticipantPositionRow,
+    avatarUri?: string | null,
+  ): EqubContracts.EqubParticipation {
     const shareHolders = row.shareHoldersJson
       ? (JSON.parse(row.shareHoldersJson) as EqubContracts.EqubShareHolder[])
       : undefined;
     return {
       cycleParticipationId: row.cycleParticipationId,
       userId: row.userId,
+      avatarUri,
       participationNo: row.participationNo,
       contributionFraction: Number(row.contributionFraction),
       currentStatus: row.currentStatus,
@@ -2842,6 +2913,10 @@ export class EqubWorkspaceService {
       });
       if (!participant) throw new NotFoundException();
 
+      // A new main phone becomes the sign-in number and must be verified by OTP.
+      const phoneChange = participant.userId
+        ? await changeSignInPhone(tx, tenant, participant.userId, value.phone.trim())
+        : { verificationRequired: false };
       const nameParts = value.name.trim().split(/\s+/);
       const givenName = nameParts[0] || "";
       const fatherName = nameParts[1] || "";
@@ -2887,10 +2962,79 @@ export class EqubWorkspaceService {
         alternatePhone: value.alternatePhone ?? null,
         email: value.email,
         role: value.role,
+        ...(phoneChange.verificationRequired ? { "Phone verification": "Required before the member signs in again" } : {}),
       });
 
-      return { success: true };
+      return { success: true, phoneVerificationRequired: phoneChange.verificationRequired };
     });
+  }
+  uploadParticipantAvatar(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+    file: UploadedFilePart | undefined,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_PARTICIPATION_READ",
+      workspaceId,
+      async (tx, tenant, actor, context) => {
+        const hasEditUserCapability =
+          (await this.allowed(
+            tx,
+            context,
+            "EQUB_PARTICIPATION_CREATE",
+            workspaceId,
+          )) &&
+          ((await this.allowed(tx, context, "PERSON_READ")) ||
+            (await this.allowed(tx, context, "PERSON_CREATE")));
+        const now = new Date();
+        const assignments = await tx.platformRoleAssignment.findMany({
+          where: {
+            tenantId: tenant,
+            userId: actor,
+            tenantAccessId: context.tenantAccessId,
+            effectiveFrom: { lte: now },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+          },
+          select: { roleRef: { select: { roleCode: true, status: true } } },
+        });
+        const isAdministrator = assignments.some(
+          ({ roleRef }) =>
+            roleRef.status === "ACTIVE" &&
+            roleRef.roleCode.toUpperCase() === "TENANT_ADMIN",
+        );
+        if (!hasEditUserCapability && !isAdministrator) {
+          throw new ForbiddenException(
+            "Only tenant administrators or users with edit-user access can upload member avatars.",
+          );
+        }
+
+        if (!SharedValidation.UuidSchema.safeParse(participationId).success)
+          throw new BadRequestException();
+        await this.cycle(tx, tenant, workspaceId, cycleId);
+        const participant = await tx.equbCycleParticipation.findFirst({
+          where: {
+            tenantId: tenant,
+            equbCycleId: cycleId,
+            cycleParticipationId: participationId,
+          },
+          select: { userId: true },
+        });
+        if (!participant) throw new NotFoundException();
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${participant.userId}::uuid FOR UPDATE`;
+        return saveMemberAvatar(
+          tx,
+          tenant,
+          actor,
+          participant.userId,
+          file,
+        );
+      },
+    );
   }
   enroll(
     headers: Headers,
@@ -3654,6 +3798,27 @@ export class EqubWorkspaceService {
     );
   }
 
+  /**
+   * Who may push live draw animations to everyone watching: the EQUB's own officers, who
+   * run the draw. Platform support cannot choose winners, so it cannot broadcast either.
+   */
+  authorizeDrawBroadcast(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "choose winners");
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      return true;
+    });
+  }
+
+  /** Who may watch a cycle's live draw: anyone who can see that cycle's draw positions. */
+  authorizeDrawStream(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      return true;
+    });
+  }
+
   eligiblePositions(
     headers: Headers,
     tenantId: string,
@@ -4023,6 +4188,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create specific EQUB_PAYOUT_MANAGE permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "choose winners");
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const upfront = cycle.snapshot.rules.drawMode === "UPFRONT";
         const data = (input ?? {}) as { positionNumber?: unknown; round?: unknown };
@@ -4133,6 +4299,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE",
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "sell turns");
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const data = this.parse(EqubValidation.SellRoundForIncomeSchema, input);
         const round = await this.resolveRound(tx, tenant, cycleId, data.roundNo);
@@ -4330,6 +4497,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_AUTHORIZE permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "approve payouts");
         const data = input as { approved: boolean; notes?: string };
         const latestPayouts = await tx.$queryRaw<Array<{ period: number }>>`
           SELECT period FROM equb.payout
@@ -4399,6 +4567,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_FULFILL permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "pay out");
         const data = input as { 
           paymentMethod: "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
           reference?: string;
@@ -4515,6 +4684,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE",
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "sell turns");
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const data = (input ?? {}) as { targetPosition?: unknown; buyAmount?: unknown; round?: unknown };
         const targetPosition = Number(data.targetPosition);
@@ -5332,7 +5502,16 @@ export class EqubWorkspaceService {
       const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
         ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
       delete existing.memberCarryForwardLeadRounds;
-      for (const [key, value] of Object.entries(parsed.data)) {
+      const updates = parsed.data.bankAccounts
+        ? {
+            ...parsed.data,
+            bankAccounts: parsed.data.bankAccounts.map((account) => ({
+              ...account,
+              id: account.id ?? randomUUID(),
+            })),
+          }
+        : parsed.data;
+      for (const [key, value] of Object.entries(updates)) {
         if (value === null || value === undefined) delete existing[key];
         else existing[key] = value as Prisma.InputJsonValue;
       }

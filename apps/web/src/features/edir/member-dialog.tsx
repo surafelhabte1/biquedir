@@ -4,9 +4,10 @@ import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
+import { ProfilePhotoPicker } from "../../components/ui/profile-photo";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
-import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.ts";
 import {
   initialMemberWorkflow,
   memberWorkflow,
@@ -56,6 +57,8 @@ export function MemberDialog({
   // The ID is captured as a photo; its uploaded file reference is stored in the existing
   // identityValue field (no schema change).
   const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
+  // Optional profile photo, uploaded when chosen and attached to the registration.
+  const [profilePhoto, setProfilePhoto] = useState<string | undefined>(undefined);
   const today = addisCalendarDate();
   const defaultJoinDate = registrationDateRange?.minimum && today < registrationDateRange.minimum
       ? registrationDateRange.minimum
@@ -329,6 +332,7 @@ export function MemberDialog({
                   phone: personInput.phone,
                   joinDate: String(f.get("joinDate") ?? ""),
                   ...(role && role !== "MEMBER" ? { role } : {}),
+                  ...(profilePhoto ? { profilePhotoFileId: profilePhoto } : {}),
                 });
                 if (registration.ok) {
                   onAdded?.(registration.value as EdirContracts.Membership);
@@ -413,6 +417,7 @@ export function MemberDialog({
             />
             <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
+          {!onPersonSelected && <ProfilePhotoPicker id="person-profilePhoto" tenantId={tenantId} value={profilePhoto} onChange={setProfilePhoto} disabled={busy} />}
           <Field required id="person-joinDate" label={t("Joining date")} hint={registrationDateRange?.minimum ? t("The plan allows joining dates from {minimum} onward, including future dates.", { minimum: registrationDateRange.minimum }) : undefined} error={errors["person-joinDate"]}>
             <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
               min={registrationDateRange?.minimum ?? undefined}
@@ -437,6 +442,7 @@ export function MemberDialog({
             void run("register", {
               phone: state.phone,
               joinDate: String(new FormData(e.currentTarget).get("joinDate") ?? ""),
+              ...(profilePhoto ? { profilePhotoFileId: profilePhoto } : {}),
             }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
         >
@@ -455,6 +461,7 @@ export function MemberDialog({
           <dl className="ui-config-grid">
             <div><dt>{t("Member number")}</dt><dd>{t("Assigned automatically on registration")}</dd></div>
           </dl>
+          <ProfilePhotoPicker id="membership-profilePhoto" tenantId={tenantId} value={profilePhoto} onChange={setProfilePhoto} disabled={busy} hint={t("JPEG, PNG or WebP, up to 3 MB. Used only if this person has no profile photo yet.")} />
           <Field required id="membership-joinDate" label={t("Joining date")} hint={registrationDateRange?.minimum ? t("The plan allows joining dates from {minimum} onward, including future dates.", { minimum: registrationDateRange.minimum }) : undefined}>
             <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
               min={registrationDateRange?.minimum ?? undefined}

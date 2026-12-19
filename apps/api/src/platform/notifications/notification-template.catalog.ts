@@ -54,7 +54,7 @@ export const NOTIFICATION_TEMPLATE_DEFAULTS: NotificationTemplateDefault[] = [
   },
   {
     templateCode: "EDIR_TIRUMBA_REPORTED", name: "EDIR Tirumba notice", category: "EDIR", channels: ["SMS"],
-    variables: ["affectedPersonName", "dateOfDeath"], exampleValues: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" },
+    variables: ["affectedPersonName", "householdName", "memberNumber", "dateOfDeath"], exampleValues: { affectedPersonName: "Abebe Kebede", householdName: "Kebede Alemu", memberNumber: "12", dateOfDeath: "December 5, 2026" },
     translations: text(
       { smsBody: "Tirumba notice: {{affectedPersonName}} passed away on {{dateOfDeath}}.", inAppTitle: "", inAppBody: "" },
       { smsBody: "የቲሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።", inAppTitle: "", inAppBody: "" },
@@ -167,8 +167,8 @@ const COMPLETE_TEMPLATE_COPY: Record<string, Record<TemplateLocale, TemplateText
     am: { smsBody: "ክፍያው ተመዝግቧል። መጠን፦ {{currency}} {{amount}}።", inAppTitle: "ክፍያ ተመዝግቧል", inAppBody: "የ{{currency}} {{amount}} ክፍያዎ ተመዝግቧል።" },
   },
   EDIR_TIRUMBA_REPORTED: {
-    en: { smsBody: "Tirumba notice: {{affectedPersonName}} passed away on {{dateOfDeath}}.", inAppTitle: "Tirumba notice", inAppBody: "{{affectedPersonName}} passed away on {{dateOfDeath}}. Please review the notice." },
-    am: { smsBody: "የትሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።", inAppTitle: "የትሩምባ ማሳወቂያ", inAppBody: "{{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል። እባክዎ ማሳወቂያውን ይመልከቱ።" },
+    en: { smsBody: "Tirumba notice: {{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}.", inAppTitle: "Tirumba notice", inAppBody: "{{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}. Please review the notice." },
+    am: { smsBody: "የሀዘን ማሳወቂያ፦ የአባል ቁጥር {{memberNumber}} የ{{householdName}} ቤተሰብ አባል የሆኑት {{affectedPersonName}} በ{{dateOfDeath}} ከዚህ ዓለም በሞት ተለይተዋል። በሀዘኑ እንድትካፈሉ እናሳውቃለን።", inAppTitle: "የሀዘን ማሳወቂያ (ጥሩምባ)", inAppBody: "የአባል ቁጥር {{memberNumber}} የ{{householdName}} ቤተሰብ አባል የሆኑት {{affectedPersonName}} በ{{dateOfDeath}} ከዚህ ዓለም በሞት ተለይተዋል። የዕድሩ አባላት በሀዘኑ እንድትካፈሉና ቤተሰቡን እንድታጽናኑ በአክብሮት እናሳውቃለን።" },
   },
   EDIR_MEETING_SCHEDULED: {
     en: { smsBody: "EDIR meeting: {{title}} is scheduled for {{scheduledDate}}.", inAppTitle: "Meeting scheduled", inAppBody: "{{title}} is scheduled for {{scheduledDate}}." },
@@ -257,6 +257,8 @@ const ADDITIONAL_EVENT_TEMPLATES: Array<{ code: string; name: string; category: 
   { code: "EDIR_FAMILY_REQUEST_APPROVED", name: "EDIR family request approved", category: "EDIR" },
   { code: "EDIR_FAMILY_REQUEST_REJECTED", name: "EDIR family request rejected", category: "EDIR" },
   { code: "EDIR_DEATH_REPORTED_BY_MEMBER", name: "EDIR death reported", category: "EDIR" },
+  { code: "EDIR_DEATH_REPORT_CONFIRMED", name: "EDIR death report confirmed", category: "EDIR" },
+  { code: "EDIR_DEATH_REPORT_REJECTED", name: "EDIR death report rejected", category: "EDIR" },
   { code: "EDIR_SUPPORT_APPROVED", name: "EDIR support approved", category: "EDIR" },
   { code: "EDIR_SUPPORT_REJECTED", name: "EDIR support rejected", category: "EDIR" },
   { code: "EDIR_SUPPORT_DELIVERED", name: "EDIR support delivered", category: "EDIR" },
@@ -284,10 +286,12 @@ const EVENT_TEMPLATE_VARIABLES: Record<string, { variables: string[]; examples: 
   EDIR_FAMILY_REQUEST_SUBMITTED: { variables: ["memberName", "memberNumber", "names"], examples: { memberName: "Abebe Kebede", memberNumber: "ED-018", names: "Mekdes Kebede" } },
   EDIR_FAMILY_REQUEST_APPROVED: { variables: ["relatedPersonName"], examples: { relatedPersonName: "Mekdes Kebede" } },
   EDIR_FAMILY_REQUEST_REJECTED: { variables: ["relatedPersonName", "reviewNote"], examples: { relatedPersonName: "Mekdes Kebede", reviewNote: "Please correct the details." } },
+  EDIR_DEATH_REPORT_CONFIRMED: { variables: ["affectedPersonName", "dateOfDeath"], examples: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" } },
+  EDIR_DEATH_REPORT_REJECTED: { variables: ["affectedPersonName", "note"], examples: { affectedPersonName: "Abebe Kebede", note: "The details could not be verified." } },
   EDIR_DEATH_REPORTED_BY_MEMBER: { variables: ["affectedPersonName", "dateOfDeath"], examples: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" } },
-  EDIR_SUPPORT_APPROVED: { variables: ["affectedPersonName", "amount"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000 ETB" } },
+  EDIR_SUPPORT_APPROVED: { variables: ["affectedPersonName", "amount", "currency"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000.00", currency: "ETB" } },
   EDIR_SUPPORT_REJECTED: { variables: ["affectedPersonName", "note"], examples: { affectedPersonName: "Abebe Kebede", note: "The request needs review." } },
-  EDIR_SUPPORT_DELIVERED: { variables: ["affectedPersonName", "amount"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000 ETB" } },
+  EDIR_SUPPORT_DELIVERED: { variables: ["affectedPersonName", "amount", "currency", "remainingAmount"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000.00", currency: "ETB", remainingAmount: "0.00" } },
   EDIR_ACTIVITY_ASSIGNED: { variables: ["activityType", "affectedPersonName", "scheduledDate"], examples: { activityType: "Serving", affectedPersonName: "Abebe Kebede", scheduledDate: "December 5, 2026" } },
   EDIR_PLAN_UPDATED: { variables: ["planName", "expiresAt"], examples: { planName: "Standard", expiresAt: "December 31, 2026" } },
   EQUB_PAYMENT_REQUEST_SUBMITTED: { variables: ["memberName", "position", "amount", "rounds"], examples: { memberName: "Abebe Kebede", position: "3", amount: "1,000 ETB", rounds: "2" } },
@@ -303,6 +307,27 @@ const EVENT_TEMPLATE_VARIABLES: Record<string, { variables: string[]; examples: 
   EQUB_CYCLE_REQUEST_APPROVED: { variables: ["cycleName"], examples: { cycleName: "December 2026" } },
   EQUB_CYCLE_REQUEST_REJECTED: { variables: ["reviewNote"], examples: { reviewNote: "Please update the request." } },
 };
+/** Placeholder ("sign in to view details") copy per event, in both languages. */
+const GENERIC_TEMPLATE_TEXT = new Map<string, Set<string>>();
+for (const event of ADDITIONAL_EVENT_TEMPLATES) {
+  const subject = event.name.replace(/^EDIR |^EQUB /, "");
+  GENERIC_TEMPLATE_TEXT.set(event.code, new Set([
+    `BIQUEDIR ${event.category}: ${subject}. Sign in to view details.`,
+    `There is an update about ${subject.toLowerCase()}. Sign in to view details.`,
+    `BIQUEDIR ማሳወቂያ፦ ስለ ${subject} አዲስ መረጃ አለ።`,
+    `ስለ ${subject} አዲስ መረጃ አለ። ዝርዝሩን ለማየት ይግቡ።`,
+  ]));
+}
+
+/**
+ * True for the auto-generated placeholder copy. Placeholder copy is never sent:
+ * the event's own specific message (bell text or SMS fallback) is used instead.
+ * Copy an admin has written is still used as written.
+ */
+export function isGenericTemplateText(templateCode: string, value: string | null | undefined) {
+  return !!value && !!GENERIC_TEMPLATE_TEXT.get(templateCode)?.has(value.trim());
+}
+
 for (const event of ADDITIONAL_EVENT_TEMPLATES) {
   if (existingTemplateCodes.has(event.code)) continue;
   const subject = event.name.replace(/^EDIR |^EQUB /, "");
@@ -329,9 +354,104 @@ for (const event of ADDITIONAL_EVENT_TEMPLATES) {
   });
 }
 
+// Events that have real built-in copy instead of the generic "sign in to view" text.
+const SUPPORT_TEMPLATE_COPY: Record<string, Record<TemplateLocale, TemplateText>> = {
+  EDIR_SUPPORT_APPROVED: text(
+    { smsBody: "EDIR support of {{currency}} {{amount}} for {{affectedPersonName}} was approved.", inAppTitle: "Support approved", inAppBody: "Support of {{currency}} {{amount}} for {{affectedPersonName}} was approved." },
+    { smsBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} የዕድር ድጋፍ ጸድቋል።", inAppTitle: "ድጋፉ ጸድቋል", inAppBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} ድጋፍ ጸድቋል።" },
+  ),
+  EDIR_DEATH_REPORT_CONFIRMED: text(
+    { smsBody: "Your EDIR death report for {{affectedPersonName}} was confirmed.", inAppTitle: "Death report confirmed", inAppBody: "Your report for {{affectedPersonName}} was confirmed. The Tirumba notice has been sent." },
+    { smsBody: "ለ{{affectedPersonName}} ያቀረቡት የሞት ሪፖርት ተረጋግጧል።", inAppTitle: "የሞት ሪፖርቱ ተረጋግጧል", inAppBody: "ለ{{affectedPersonName}} ያቀረቡት ሪፖርት ተረጋግጧል። የጥሩምባ ማሳወቂያ ተልኳል።" },
+  ),
+  EDIR_DEATH_REPORT_REJECTED: text(
+    { smsBody: "Your EDIR death report for {{affectedPersonName}} was not accepted: {{note}}", inAppTitle: "Death report not accepted", inAppBody: "Your report for {{affectedPersonName}} was not accepted: {{note}}" },
+    { smsBody: "ለ{{affectedPersonName}} ያቀረቡት የሞት ሪፖርት ተቀባይነት አላገኘም፦ {{note}}", inAppTitle: "የሞት ሪፖርቱ ተቀባይነት አላገኘም", inAppBody: "ለ{{affectedPersonName}} ያቀረቡት ሪፖርት ተቀባይነት አላገኘም፦ {{note}}" },
+  ),
+  EDIR_SUPPORT_REJECTED: text(
+    { smsBody: "EDIR support for {{affectedPersonName}} was not approved: {{note}}", inAppTitle: "Support not approved", inAppBody: "Support for {{affectedPersonName}} was not approved: {{note}}" },
+    { smsBody: "ለ{{affectedPersonName}} የቀረበው የዕድር ድጋፍ አልጸደቀም፦ {{note}}", inAppTitle: "ድጋፉ አልጸደቀም", inAppBody: "ለ{{affectedPersonName}} የቀረበው ድጋፍ አልጸደቀም፦ {{note}}" },
+  ),
+  EDIR_SUPPORT_DELIVERED: text(
+    { smsBody: "EDIR support of {{currency}} {{amount}} for {{affectedPersonName}} was paid. Remaining: {{currency}} {{remainingAmount}}.", inAppTitle: "Support paid", inAppBody: "Support of {{currency}} {{amount}} for {{affectedPersonName}} was paid. Remaining: {{currency}} {{remainingAmount}}." },
+    { smsBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} የዕድር ድጋፍ ተከፍሏል። ቀሪ፦ {{currency}} {{remainingAmount}}።", inAppTitle: "ድጋፍ ተከፍሏል", inAppBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} ድጋፍ ተከፍሏል። ቀሪ፦ {{currency}} {{remainingAmount}}።" },
+  ),
+};
+for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) {
+  const copy = SUPPORT_TEMPLATE_COPY[item.templateCode];
+  if (copy) item.translations = copy;
+}
+
 // Every supported event has editable copy for both channels. Delivery itself
 // still follows each event's existing SMS/in-app dispatch and quota rules.
 for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) item.channels = ["SMS", "IN_APP"];
+
+/**
+ * Built-in copy that was later improved. A stored template still holding the old
+ * built-in text (never customised by an admin) is read as the new text, and gains
+ * the variables that text needs. Admin-written text is left untouched.
+ */
+const LEGACY_TEMPLATE_UPGRADES: Record<string, { variables: string[]; fields: Partial<Record<keyof TemplateText, { from: string[]; to: string }>> }> = {
+  EDIR_TIRUMBA_REPORTED: {
+    variables: ["householdName", "memberNumber"],
+    fields: {
+      smsBody: { from: ["Tirumba notice: {{affectedPersonName}} passed away on {{dateOfDeath}}.", "የትሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።", "የቲሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።"], to: "Tirumba notice: {{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}." },
+      inAppBody: { from: ["{{affectedPersonName}} passed away on {{dateOfDeath}}. Please review the notice.", "{{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል። እባክዎ ማሳወቂያውን ይመልከቱ።"], to: "{{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}. Please review the notice." },
+    },
+  },
+  ...genericCopyUpgrades("EDIR_SUPPORT_APPROVED", "support approved", ["currency"]),
+  ...genericCopyUpgrades("EDIR_SUPPORT_REJECTED", "support rejected", []),
+  ...genericCopyUpgrades("EDIR_SUPPORT_DELIVERED", "support delivered", ["currency", "remainingAmount"]),
+};
+
+/** Upgrades the auto-generated "sign in to view" copy (English or Amharic) of an event to its real built-in copy. */
+function genericCopyUpgrades(code: string, subject: string, variables: string[]) {
+  const copy = SUPPORT_TEMPLATE_COPY[code]!.en;
+  const name = `EDIR ${subject}`;
+  return {
+    [code]: {
+      variables,
+      fields: {
+        smsBody: { from: [`BIQUEDIR EDIR: ${subject}. Sign in to view details.`, `BIQUEDIR ማሳወቂያ፦ ስለ ${subject} አዲስ መረጃ አለ።`], to: copy.smsBody },
+        inAppTitle: { from: [name, "አዲስ ማሳወቂያ"], to: copy.inAppTitle },
+        inAppBody: { from: [`There is an update about ${subject}. Sign in to view details.`, `ስለ ${subject} አዲስ መረጃ አለ። ዝርዝሩን ለማየት ይግቡ።`], to: copy.inAppBody },
+      },
+    },
+  };
+}
+
+export function upgradeLegacyTemplate(templateCode: string, content: TemplateText, variables: string[]) {
+  const upgrade = LEGACY_TEMPLATE_UPGRADES[templateCode];
+  if (!upgrade) return { content, variables, changed: false };
+  const next = { ...content };
+  let changed = false;
+  for (const [field, rule] of Object.entries(upgrade.fields) as [keyof TemplateText, { from: string[]; to: string }][]) {
+    if (rule.from.includes(next[field].trim())) { next[field] = rule.to; changed = true; }
+  }
+  const missing = upgrade.variables.filter((item) => !variables.includes(item));
+  return { content: next, variables: missing.length ? [...variables, ...missing] : variables, changed: changed || missing.length > 0 };
+}
+
+/**
+ * In-app text for a notification. Templates are stored in one language; while a
+ * template still holds its built-in wording, both the English and the Amharic
+ * built-in copy are rendered so each reader sees their own language. Text an
+ * admin has written is rendered as written.
+ */
+export function renderInAppTemplateText(templateCode: string, content: TemplateText, variables: string[], values: Record<string, unknown>) {
+  if (!content.inAppTitle || !content.inAppBody) return null;
+  if (isGenericTemplateText(templateCode, content.inAppBody)) return null;
+  if (!isValidTemplateText(content.inAppTitle, variables) || !isValidTemplateText(content.inAppBody, variables)) return null;
+  if (!hasTemplateValues(content.inAppTitle, values) || !hasTemplateValues(content.inAppBody, values)) return null;
+  const render = (copy: TemplateText) => ({ title: renderTemplate(copy.inAppTitle, values, variables), body: renderTemplate(copy.inAppBody, values, variables) });
+  const builtIn = NOTIFICATION_TEMPLATE_DEFAULTS.find((item) => item.templateCode === templateCode)?.translations;
+  const isBuiltIn = builtIn && content.inAppTitle === builtIn.en.inAppTitle.trim() && content.inAppBody === builtIn.en.inAppBody.trim();
+  if (isBuiltIn) {
+    const amharic = builtIn.am.inAppTitle && builtIn.am.inAppBody && hasTemplateValues(builtIn.am.inAppBody, values) ? builtIn.am : builtIn.en;
+    return { en: render(builtIn.en), am: render(amharic) };
+  }
+  return render(content);
+}
 
 export function renderTemplate(source: string, values: Record<string, unknown>, allowedVariables: string[]) {
   return source.replace(/{{\s*([A-Za-z][A-Za-z0-9_]*)\s*}}/g, (_match, key: string) => {

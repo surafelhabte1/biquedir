@@ -8,5 +8,6 @@ export const platformNavigation: NavigationItem[] = [
   { label: "Backup and recovery", href: "/platform/backups", icon: "history" },
   { label: "System maintenance", href: "/platform/maintenance", icon: "settings" },
   { label: "Notification templates", href: "/platform/notification-templates", icon: "book" },
+  { label: "Support access", href: "/platform/support-access", icon: "support" },
   { label: "Audit log", href: "/platform/audit-log", icon: "book" },
 ];

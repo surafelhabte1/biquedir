@@ -321,7 +321,6 @@ export function SellRoundScreen({
           maxLength={1000}
           value={notes}
           onChangeText={setNotes}
-          numberOfLines={2}
         />
 
         {error ? (

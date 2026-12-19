@@ -8,6 +8,7 @@ import {
 import { notifyPlatformAdmins } from "../../platform/notifications/platform-notifications.js";
 import { notifyPlatformAdminsBySms } from "../../platform/notifications/platform-admin-sms.js";
 import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
+import { selectedEqubBankAccount } from "./bank-account.js";
 import {
   BadRequestException,
   ConflictException,
@@ -229,37 +230,6 @@ export class EqubSavingsService {
     if (!parsed.success)
       throw new ConflictException("Saved cycle configuration is invalid.");
     return { cycle, rules: parsed.data };
-  }
-
-  private async selectedBankAccount(
-    tx: TenantTransaction,
-    tenant: string,
-    workspaceId: string,
-    bankAccountId?: string,
-  ) {
-    if (!bankAccountId) return null;
-    const workspace = await tx.equbWorkspace.findFirst({
-      where: { tenantId: tenant, equbWorkspaceId: workspaceId },
-      select: { profileJson: true },
-    });
-    if (!workspace) throw new NotFoundException();
-    const profile = EqubValidation.ProfileSchema.safeParse(
-      workspace.profileJson,
-    );
-    if (!profile.success) {
-      throw new ConflictException(
-        "The EQUB bank account settings are unavailable.",
-      );
-    }
-    const activeAccounts =
-      profile.data.bankAccounts?.filter((account) => account.isActive) ?? [];
-    const selected = activeAccounts.find(
-      (account) => account.id === bankAccountId,
-    );
-    if (!selected) {
-      throw new BadRequestException("Select an active bank account.");
-    }
-    return selected;
   }
 
   private intervalDays(rules: {
@@ -2969,7 +2939,10 @@ export class EqubSavingsService {
     tenant: string,
     cycleId: string,
     participationId?: string,
+    limit: number | null = 200,
   ) {
+    const limitClause =
+      limit === null ? Prisma.empty : Prisma.sql`LIMIT ${limit}`;
     return tx.$queryRaw<PaymentRow[]>`
       SELECT pay.payment_id AS "paymentId",
         pay.amount::text AS amount,
@@ -3008,7 +2981,7 @@ export class EqubSavingsService {
             AND (${participationId ?? null}::uuid IS NULL OR si.cycle_participation_id = ${participationId ?? null}::uuid)
         )
       ORDER BY pay.paid_at DESC
-      LIMIT 200`;
+      ${limitClause}`;
   }
 
   private async requestRows(
@@ -3174,7 +3147,7 @@ export class EqubSavingsService {
       workspaceId,
       async (tx, tenant) => {
         await this.cycleRules(tx, tenant, workspaceId, cycleId);
-        const rows = await this.paymentRows(tx, tenant, cycleId);
+        const rows = await this.paymentRows(tx, tenant, cycleId, undefined, null);
         return rows.map((row) => this.paymentContract(row));
       },
     );
@@ -3852,7 +3825,7 @@ export class EqubSavingsService {
           throw new ConflictException(
             "Savings can only be recorded for a ready or active cycle.",
           );
-        const bankAccount = await this.selectedBankAccount(
+        const bankAccount = await selectedEqubBankAccount(
           tx,
           tenant,
           workspaceId,

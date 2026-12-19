@@ -71,10 +71,14 @@ export interface EdirMemberFamilyPage {
     headLifeStatus: "ALIVE" | "DECEASED";
     currentHeadName: string;
     currentHeadEffectiveFrom: string;
+    householdPhone?: string | null;
+    /** Signed in with the original head's account after a successor took over. */
+    viewOnly?: boolean;
     formerHouseholdHeads: {
       successionId: string;
       name: string;
       effectiveTo: string;
+      phone?: string | null;
     }[];
     customSupportTypes: { id: string; name: string }[];
     familyMembers: {
@@ -85,6 +89,7 @@ export interface EdirMemberFamilyPage {
       effectiveTo: string | null;
       status: string;
       lifeStatus: "ALIVE" | "DECEASED";
+      phone?: string | null;
     }[];
     requests: {
       requestId: string;

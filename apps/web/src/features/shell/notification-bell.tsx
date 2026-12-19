@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale, useT } from "../../i18n/client";
+import { useShortHref, useWorkspaceLinks } from "./workspace-links";
 import type { Translate } from "../../i18n/translate";
 import { isNotificationSoundMuted, playTirumba, setNotificationSoundMuted, soundForNewNotifications, unlockNotificationSoundOnInteraction } from "./notification-sound";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
@@ -26,6 +27,8 @@ function tenantFromPath(pathname: string | null) {
 }
 
 const text = (value: unknown) => typeof value === "string" ? value : "";
+
+const PLACEHOLDER_BODY = /^There is an update about .+\. Sign in to view details\.$|^ስለ .+ አዲስ መረጃ አለ። ዝርዝሩን ለማየት ይግቡ።$/;
 
 function money(value: unknown) {
   const amount = Number(value);
@@ -125,8 +128,21 @@ function describe(item: Notification, t: Translate, tenantId: string) {
     if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
     return `/workspace/${encodeURIComponent(tenantId)}/equb/participants${query.size ? `?${query}` : ""}`;
   };
+  const supportPage = () => {
+    const key = text(p.product) === "EQUB" ? "equb" : "edir";
+    return `/workspace/${encodeURIComponent(tenantId)}/${key}/support-access${item.workspaceId ? `?${key}=${encodeURIComponent(item.workspaceId)}` : ""}`;
+  };
   const roundList = (value: unknown) => Array.isArray(value) ? value.filter((round) => typeof round === "number" || typeof round === "string").join(", ") : "";
   switch (item.eventType) {
+    case "SUPPORT_ACCESS_REQUESTED":
+      return {
+        tone: "amber",
+        title: t("Platform support asks for access"),
+        body: t("A BIQUEDIR administrator asks for {level} access for {days} days: {reason}", { level: text(p.accessLevel) === "VIEW_ONLY" ? t("view only") : t("view and edit"), days: String(p.durationDays ?? ""), reason: text(p.reason) }),
+        href: supportPage(),
+      };
+    case "SUPPORT_ACCESS_ENDED":
+      return { tone: "blue", title: t("Platform support access ended"), body: t("The BIQUEDIR administrator finished and ended their access."), href: supportPage() };
     case "EDIR_PLAN_UPDATED":
       return {
         tone: "green",
@@ -314,6 +330,19 @@ function describe(item: Notification, t: Translate, tenantId: string) {
         body: t("A {fee} of {amount} was added: {reason}. Due {date}.", { fee: feeName(p.obligationType), amount: money(p.amount), reason: text(p.reason), date: dateLabel(text(p.dueDate), t.locale) }),
         href: withQuery(`${base}/obligations`),
       };
+    case "EDIR_PENALTY_FEE_REMOVED":
+      return {
+        tone: "green",
+        title: text(p.obligationType) === "PENALTY" ? t("Penalty fee removed") : t("Fee removed"),
+        body: t("{edir} removed you from the {fee} \"{reason}\" ({amount}, due {date}). You no longer need to pay it, and it no longer counts toward your balance.", {
+          edir: text(p.workspaceName) || t("Your EDIR"),
+          fee: text(p.obligationType) === "PENALTY" ? t("penalty fee") : t("{type} fee", { type: feeName(p.obligationType) }),
+          reason: text(p.reason) || "-",
+          amount: money(p.amount),
+          date: dateLabel(text(p.dueDate), t.locale),
+        }),
+        href: withQuery(`${base}/obligations`),
+      };
     case "EDIR_FAMILY_REQUEST_SUBMITTED":
       return {
         tone: "blue",
@@ -337,11 +366,43 @@ function describe(item: Notification, t: Translate, tenantId: string) {
           : t("Your request to add {name} was not approved.", { name: text(p.relatedPersonName) }),
         href: withQuery(`${base}/family`),
       };
+    case "EDIR_PROFILE_PHOTO_REQUESTED":
+      return {
+        tone: "blue",
+        title: t("New profile photo to approve"),
+        body: t("{name} sent a new profile photo for approval.", { name: text(p.memberName) }),
+        href: withQuery(`${base}/members`),
+      };
+    case "EDIR_PROFILE_PHOTO_APPROVED":
+      return { tone: "green", title: t("Profile photo approved"), body: t("Your new profile photo is now shown."), href: withQuery(base) };
+    case "EDIR_PROFILE_PHOTO_REJECTED":
+      return {
+        tone: "red",
+        title: t("Profile photo not approved"),
+        body: text(p.note) ? t("Your new profile photo was not approved: {note}", { note: text(p.note) }) : t("Your new profile photo was not approved. You can send another one from your profile menu."),
+        href: withQuery(base),
+      };
     case "EDIR_DEATH_REPORTED_BY_MEMBER":
       return {
         tone: "red",
         title: t("Death reported by a member"),
         body: deathText(p, t, "reported"),
+        href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
+      };
+    case "EDIR_DEATH_REPORT_CONFIRMED":
+      return {
+        tone: "green",
+        title: t("Death report confirmed"),
+        body: t("Your report for {name} was confirmed. The Tirumba notice has been sent.", { name: text(p.affectedPersonName) }),
+        href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
+      };
+    case "EDIR_DEATH_REPORT_REJECTED":
+      return {
+        tone: "red",
+        title: t("Death report not accepted"),
+        body: text(p.note)
+          ? t("Your report for {name} was not accepted: {note}", { name: text(p.affectedPersonName), note: text(p.note) })
+          : t("Your report for {name} was not accepted.", { name: text(p.affectedPersonName) }),
         href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
       };
     case "EDIR_SUPPORT_APPROVED":
@@ -366,7 +427,9 @@ function describe(item: Notification, t: Translate, tenantId: string) {
       return {
         tone: "green",
         title: t("Support delivered"),
-        body: p.amount
+        body: p.amount && Number(p.remainingAmount) > 0
+          ? t("Support of {amount} for {name} was paid. Remaining: {remaining}.", { amount: money(p.amount), name: text(p.affectedPersonName), remaining: money(p.remainingAmount) })
+          : p.amount
           ? t("Support of {amount} for {name} was delivered.", { amount: money(p.amount), name: text(p.affectedPersonName) })
           : t("Support for {name} was delivered.", { name: text(p.affectedPersonName) }),
         href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
@@ -439,10 +502,13 @@ function describePlatform(item: PlatformNotification, t: Translate) {
     }
     case "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED": {
       const isCapacity = p.requestType === "CAPACITY_ADDON";
+      const isRenewal = p.requestType === "RENEWAL";
       return {
         tone: "amber",
-        title: t(isCapacity ? "Capacity add-on request" : "Subscription plan request"),
-        body: isCapacity
+        title: t(isCapacity ? "Capacity add-on request" : isRenewal ? "Plan renewal request" : "Subscription plan request"),
+        body: isRenewal
+          ? t("{name} asked to renew {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` })
+          : isCapacity
           ? t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` })
           : t("{name} requested {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` }),
         href: productCode && text(p.requestId) ? `${page}?focusRequestId=${encodeURIComponent(text(p.requestId))}` : "/platform/overview",
@@ -479,6 +545,12 @@ function describePlatform(item: PlatformNotification, t: Translate) {
     }
     case "PLATFORM_WORKSPACE_DELETED":
       return { tone: "red", title: t("Organization deleted"), body: t("{name} was deleted by another administrator.", { name }), href: page };
+    case "PLATFORM_SUPPORT_ACCESS_APPROVED":
+      return { tone: "green", title: t("Support access approved"), body: t("{name} approved support access until {date}.", { name, date: dateLabel(text(p.expiresAt), t.locale, true) }), href: "/platform/support-access" };
+    case "PLATFORM_SUPPORT_ACCESS_REJECTED":
+      return { tone: "red", title: t("Support access rejected"), body: text(p.note) ? t("{name} rejected the support request: {note}", { name, note: text(p.note) }) : t("{name} rejected the support request.", { name }), href: "/platform/support-access" };
+    case "PLATFORM_SUPPORT_ACCESS_ENDED":
+      return { tone: "blue", title: t("Support access ended"), body: t("{name} ended your support access.", { name }), href: "/platform/support-access" };
   }
   return { tone: "blue", title: t("Notification"), body: "", href: page };
 }
@@ -487,8 +559,11 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
   const t = useT();
   const locale = useLocale();
   const pathname = usePathname();
-  const tenantId = tenantFromPath(pathname);
-  const showSoundToggle = scope === "tenant" && /^\/workspace\/[^/]+\/edir(?:\/|$)/.test(pathname ?? "");
+  // Short URLs (/edir/ED_0037/...) carry no organization ID, so the page frame provides it.
+  const workspaceLinks = useWorkspaceLinks();
+  const shortHref = useShortHref();
+  const tenantId = workspaceLinks.current?.tenantId ?? tenantFromPath(pathname);
+  const showSoundToggle = scope === "tenant" && (workspaceLinks.current ? workspaceLinks.current.product === "EDIR" : /^\/workspace\/[^/]+\/edir(?:\/|$)/.test(pathname ?? ""));
   const endpoint = scope === "platform" ? "/api/platform/notifications" : tenantId ? `/api/notifications/${encodeURIComponent(tenantId)}` : null;
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -625,11 +700,12 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
                   ? templateText
                   : templateText?.[locale];
                 const custom = customText && typeof customText === "object" ? customText as Record<string, unknown> : null;
-                const view = custom && typeof custom.title === "string" && typeof custom.body === "string"
+                // Placeholder template copy saved on older notifications is ignored: the specific message is shown.
+                const view = custom && typeof custom.title === "string" && typeof custom.body === "string" && !PLACEHOLDER_BODY.test(custom.body)
                   ? { ...described, title: custom.title, body: custom.body }
                   : described;
                 return <li key={item.notificationId} className={item.readAt ? "is-read" : "is-unread"}>
-                  <a href={view.href} onClick={() => { void markRead(item); setOpen(false); }}>
+                  <a href={shortHref(view.href)} onClick={() => { void markRead(item); setOpen(false); }}>
                     <span className={`notification-dot notification-dot--${view.tone}`} aria-hidden="true" />
                     <span className="notification-copy">
                       <strong>{view.title}</strong>

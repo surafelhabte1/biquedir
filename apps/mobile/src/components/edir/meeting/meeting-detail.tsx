@@ -24,12 +24,14 @@ function dateLabel(value: string | null) {
 export function MeetingDetail({
   meeting,
   data,
+  tenantId,
   canManage,
   saving,
   onSaveAttendance,
 }: {
   meeting: EdirMeeting;
   data: MeetingData;
+  tenantId: string;
   canManage: boolean;
   saving: boolean;
   onSaveAttendance: (
@@ -242,6 +244,7 @@ export function MeetingDetail({
       renderItem={({ item }) => (
         <MeetingAttendanceRow
           member={item}
+          tenantId={tenantId}
           disabled={!canEditAttendance}
           value={
             attendance[item.membershipId] ??

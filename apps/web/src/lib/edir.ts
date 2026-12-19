@@ -13,6 +13,9 @@ export type Operation =
   | "register"
   | "memberImport"
   | "updateMember"
+  | "deleteMember"
+  | "deactivateMember"
+  | "activateMember"
   | "family"
   | "familyRequests"
   | "familyRequestDecision"
@@ -45,12 +48,14 @@ export type Operation =
   | "advanceContributionPayment"
   | "createObligation"
   | "addObligationMembers"
+  | "removeObligationMember"
   | "recordContribution"
   | "reviewPaymentRequest"
   | "meetings"
   | "scheduleMeeting"
   | "meetingAttendance"
   | "closeMeeting"
+  | "addMeetingMembers"
   | "governance"
   | "governanceDecision"
   | "governanceCommittee"
@@ -62,10 +67,13 @@ export type Operation =
   | "benefitSupport"
   | "benefitAssistance"
   | "benefitDecision"
+  | "reviewDeathReport"
   | "benefitFulfillment";
+/** The phone number already belongs to another person record (the screen asks "same person?"). */
+export type PhoneOwnerConflict = { personId: string; personName: string; hasSignIn: boolean };
 export type ActionResult<T = unknown> =
   | { ok: true; value: T }
-  | { ok: false; message: string };
+  | { ok: false; message: string; phoneOwner?: PhoneOwnerConflict };
 // Used by server actions only. Route IDs are requests; the API supplies authority.
 export async function requestEdir(
   cookie: string,
@@ -107,6 +115,7 @@ export async function requestEdir(
     const financialRegisterInput = input as { direction?: "income" | "expenses" } | null;
     const financialCustomAmountInput = input as { group?: string; id?: string } | null;
     const obligationBatchInput = input as { batchId?: string; body?: unknown } | null;
+    const obligationRemoveInput = input as { obligationId?: string } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
     const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
     const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
@@ -124,12 +133,14 @@ export async function requestEdir(
       advanceContributionPayment: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/advance-payments`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
       addObligationMembers: { path: `${prefix}/${encodeURIComponent(workspace)}/obligation-batches/${encodeURIComponent(obligationBatchInput?.batchId ?? "")}/members`, method: "POST" },
+      removeObligationMember: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations/${encodeURIComponent(obligationRemoveInput?.obligationId ?? "")}`, method: "DELETE" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
       reviewPaymentRequest: { path: `${prefix}/${encodeURIComponent(workspace)}/payment-requests/${encodeURIComponent(paymentRequestInput?.requestId ?? "")}`, method: "PATCH" },
       meetings: { path: meetings, method: "GET" },
       scheduleMeeting: { path: meetings, method: "POST" },
       meetingAttendance: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/attendance`, method: "POST" },
       closeMeeting: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/close`, method: "PATCH" },
+      addMeetingMembers: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/members`, method: "POST" },
       governance: { path: governance, method: "GET" },
       governanceDecision: { path: `${governance}/decisions`, method: "POST" },
       governanceCommittee: { path: `${governance}/committees`, method: "POST" },
@@ -140,6 +151,7 @@ export async function requestEdir(
       reportDeathEvent: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events`, method: "POST" },
       benefitSupport: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/support`, method: "POST" },
       benefitAssistance: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/assistance`, method: "POST" },
+      reviewDeathReport: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/review`, method: "PATCH" },
       benefitDecision: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/decision`, method: "PATCH" },
       benefitFulfillment: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/fulfillments`, method: "POST" },
       customSettings: { path: settings, method: "GET" },
@@ -196,6 +208,18 @@ export async function requestEdir(
       updateMember: {
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
         method: "PATCH",
+      },
+      deleteMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/permanent`,
+        method: "DELETE",
+      },
+      deactivateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
+        method: "DELETE",
+      },
+      activateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/activate`,
+        method: "POST",
       },
       family: {
         path: `${family}?limit=20${familyInput?.after ? `&after=${encodeURIComponent(familyInput.after)}` : ""}`,
@@ -257,9 +281,9 @@ export async function requestEdir(
                     ? paymentRequestInput?.body
                   : operation === "scheduleMeeting"
                     ? input
-                  : ["meetingAttendance", "closeMeeting", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
+                  : ["meetingAttendance", "closeMeeting", "addMeetingMembers", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
                     ? governanceInput?.body
-                  : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment"].includes(operation)
+                  : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment", "reviewDeathReport"].includes(operation)
                     ? operation === "reportDeathEvent" ? input : benefitInput?.body
                   : operation === "familyCreate" || operation === "familyStatus" || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone" || operation === "familyEnd" || operation === "familyRequestDecision"
                     ? familyInput?.body
@@ -274,13 +298,18 @@ export async function requestEdir(
       },
     );
     if (response.ok) return { ok: true, value: await response.json() };
-    const responseBody = await response.json().catch(() => null) as { message?: unknown } | null;
+    const responseBody = await response.json().catch(() => null) as { message?: unknown; code?: unknown; personId?: unknown; personName?: unknown; hasSignIn?: unknown } | null;
+    const phoneOwner: PhoneOwnerConflict | undefined = response.status === 409 && responseBody?.code === "PHONE_BELONGS_TO_PERSON" && typeof responseBody.personId === "string"
+      ? { personId: responseBody.personId, personName: typeof responseBody.personName === "string" ? responseBody.personName : "", hasSignIn: responseBody.hasSignIn === true }
+      : undefined;
     const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
       ? responseBody.message
       : undefined;
     const conflict = ["configureContributionSchedule", "generateNextContribution", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry", "memberImport"].includes(operation) && validationMessage
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
+      ? validationMessage
+      : (operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && validationMessage
       ? validationMessage
       : operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone"
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
@@ -323,13 +352,15 @@ export async function requestEdir(
                 ? validationMessage
                 : operation === "memberImport" && validationMessage
                   ? validationMessage
+                : (operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && validationMessage
+                  ? validationMessage
                 : ["configureContributionSchedule", "generateNextContribution", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "establish" && validationMessage
                 ? validationMessage
-                : operation === "updateMember" && validationMessage
+                : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
-                : operation === "scheduleMeeting" && validationMessage
+                : (operation === "scheduleMeeting" || operation === "addMeetingMembers") && validationMessage
                   ? validationMessage
                 : "Check the required fields and dates."
               : response.status === 409
@@ -337,9 +368,9 @@ export async function requestEdir(
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
                   : operation === "reportDeathEvent" && validationMessage
                     ? validationMessage
-                : operation === "updateMember" && validationMessage
+                : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
-                : operation === "closeMeeting" && validationMessage
+                : (operation === "closeMeeting" || operation === "addMeetingMembers" || operation === "removeObligationMember") && validationMessage
                     ? validationMessage
                   : operation === "register" && validationMessage
                     ? validationMessage
@@ -347,7 +378,7 @@ export async function requestEdir(
                     ? validationMessage
                   : conflict
                 : "The service is unavailable. Please try again.";
-    return { ok: false, message };
+    return { ok: false, message, ...(phoneOwner ? { phoneOwner } : {}) };
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return {

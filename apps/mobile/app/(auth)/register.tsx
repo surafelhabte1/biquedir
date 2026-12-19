@@ -1,0 +1,390 @@
+import { useState } from "react";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+
+import {
+  RegistrationRequestSchema,
+  type RegistrationRequest,
+} from "../../../../packages/validation/src/platform/registration-request";
+import Button from "@/src/components/ui/button";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import { Text } from "@/src/components/ui/text";
+import {
+  PhoneNumberInput,
+  TextArea,
+  TextInput,
+  textInputMode,
+} from "@/src/components/ui/text-inputs";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { AuthScreen } from "@/src/components/auth/auth-screen";
+import {
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
+import { apiEndpoint } from "@/src/services/api";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+
+type Product = "EDIR" | "EQUB";
+type Values = { name: string; description: string; phone: string };
+type FieldName = keyof Values;
+type RegistrationResponse = { requestId: string; status: "PENDING" };
+
+const emptyValues: Values = { name: "", description: "", phone: "" };
+
+function isRegistrationResponse(value: unknown): value is RegistrationResponse {
+  if (typeof value !== "object" || value === null) return false;
+  return (
+    "requestId" in value &&
+    typeof value.requestId === "string" &&
+    "status" in value &&
+    value.status === "PENDING"
+  );
+}
+
+function responseError(payload: unknown, fallback: string) {
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("message" in payload)
+  ) {
+    return fallback;
+  }
+  const { message } = payload;
+  if (typeof message === "string" && message.trim()) return message;
+  if (
+    Array.isArray(message) &&
+    message.every((item) => typeof item === "string")
+  ) {
+    return message.join(" ");
+  }
+  return fallback;
+}
+
+export default function Register() {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const [product, setProduct] = useState<Product>("EDIR");
+  const [values, setValues] = useState<Values>(emptyValues);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<FieldName, string>>
+  >({});
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [phoneInputKey, setPhoneInputKey] = useState(0);
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
+
+  const update = (field: FieldName, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setError("");
+    setSubmitted(false);
+  };
+
+  const submitRequest = async (request: RegistrationRequest) => {
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch(`${apiEndpoint}/api/registration-requests`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(request),
+      });
+      if (!response.ok) {
+        let payload: unknown;
+        try {
+          payload = await response.json();
+        } catch {
+          payload = null;
+        }
+        throw new Error(
+          responseError(payload, t(translateKey(en.auth.registration.error))),
+        );
+      }
+      const result: unknown = await response.json();
+      if (!isRegistrationResponse(result)) {
+        throw new Error(t(translateKey(en.auth.registration.error)));
+      }
+      setSubmitted(true);
+      setValues(emptyValues);
+      setFieldErrors({});
+      setPhoneInputKey((current) => current + 1);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t(translateKey(en.auth.registration.error)),
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const requestConfirmation = () => {
+    if (pending) return;
+    const parsed = RegistrationRequestSchema.safeParse({
+      product,
+      name: values.name,
+      ...(values.description.trim() ? { description: values.description } : {}),
+      phone: values.phone,
+    });
+
+    if (!parsed.success) {
+      const nextErrors: Partial<Record<FieldName, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        if (field === "name") {
+          const trimmedName = values.name.trim();
+          nextErrors.name = !trimmedName
+            ? translateKey(en.auth.registration.validation.nameRequired)
+            : trimmedName.length < 2
+              ? translateKey(en.auth.registration.validation.nameMin)
+              : translateKey(en.auth.registration.validation.text);
+        } else if (field === "description") {
+          nextErrors.description = translateKey(
+            en.auth.registration.validation.text,
+          );
+        } else if (field === "phone") {
+          nextErrors.phone = translateKey(
+            en.auth.registration.validation.phone,
+          );
+        }
+      }
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    const request = parsed.data;
+    const requestProduct = t(request.product);
+    openConfirmationModal({
+      title: t(translateKey(en.common.confirmation)),
+      content: t(translateKey(en.auth.registration.confirmationMessage), {
+        product: requestProduct,
+        name: request.name,
+      }),
+      okButtonText: translateKey(en.auth.registration.confirmSubmit),
+      cancelButtonText: translateKey(en.common.cancel),
+      onOk: () => {
+        void submitRequest(request);
+      },
+      onCancel: () => {},
+    });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+    });
+  };
+
+  const productName = product === "EDIR" ? t("EDIR") : t("EQUB");
+
+  return (
+    <AuthScreen
+      eyebrow={translateKey(en.auth.registration.eyebrow)}
+      title={translateKey(en.auth.registration.title)}
+      description={translateKey(en.auth.registration.description)}
+    >
+      <View
+        accessibilityRole="tablist"
+        style={{
+          flexDirection: "row",
+          borderRadius: 8,
+          padding: 4,
+          marginBottom: 16,
+          backgroundColor: colors.surfaceVariant,
+        }}
+      >
+        {(["EDIR", "EQUB"] as const).map((option) => {
+          const selected = product === option;
+          return (
+            <TouchableOpacity
+              key={option}
+              onPress={() => {
+                setProduct(option);
+                setSubmitted(false);
+                setError("");
+              }}
+              disabled={pending}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={{
+                flex: 1,
+                alignItems: "center",
+                paddingVertical: 10,
+                borderRadius: 6,
+                backgroundColor: selected ? colors.surface : "transparent",
+              }}
+            >
+              <Text
+                style={{
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                  fontSize: scale(13),
+                }}
+              >
+                {option}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      <Text
+        style={{
+          color: colors.onSurfaceVariant,
+          fontSize: scale(13),
+          lineHeight: scale(19),
+          marginBottom: 16,
+        }}
+      >
+        {t(translateKey(en.auth.registration.requestDescription), {
+          product: productName,
+        })}
+      </Text>
+
+      {submitted && (
+        <View
+          accessibilityRole="alert"
+          style={{
+            borderRadius: 8,
+            padding: 12,
+            marginBottom: 16,
+            backgroundColor: colors.primaryContainer,
+          }}
+        >
+          <Text
+            style={{ color: colors.onPrimaryContainer, fontSize: scale(13) }}
+          >
+            {t(translateKey(en.auth.registration.success), {
+              product: productName,
+              role: t(translateKey(en.auth.registration.chairperson)),
+            })}
+          </Text>
+        </View>
+      )}
+      {!!error && (
+        <View
+          accessibilityRole="alert"
+          style={{
+            borderRadius: 8,
+            padding: 12,
+            marginBottom: 16,
+            backgroundColor: colors.errorContainer,
+          }}
+        >
+          <Text style={{ color: colors.onErrorContainer, fontSize: scale(13) }}>
+            {error}
+          </Text>
+        </View>
+      )}
+
+      <TextInput
+        value={values.name}
+        onChangeText={(value) => update("name", value)}
+        label={t(translateKey(en.auth.registration.organizationName), {
+          product: productName,
+        })}
+        maxLength={200}
+        error={!!fieldErrors.name}
+        errorMessage={fieldErrors.name}
+        mode={textInputMode.OUTLINE}
+        outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
+        style={{ marginTop: 0, marginBottom: 0 }}
+      />
+      <TextArea
+        value={values.description}
+        onChangeText={(value) => update("description", value)}
+        label={t(translateKey(en.auth.registration.organizationDescription))}
+        maxLength={1000}
+        error={!!fieldErrors.description}
+        errorMessage={fieldErrors.description}
+        mode={textInputMode.OUTLINE}
+        outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
+        style={{ marginTop: 0, marginBottom: 0 }}
+      />
+      <PhoneNumberInput
+        key={phoneInputKey}
+        value={values.phone}
+        onChangeText={(value) => update("phone", value)}
+        label={t(translateKey(en.auth.registration.chairpersonPhone))}
+        includeCountryCode
+        error={!!fieldErrors.phone}
+        errorMessage={fieldErrors.phone}
+        mode={textInputMode.OUTLINE}
+        outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
+        style={{ marginTop: 0, marginBottom: 0 }}
+      />
+      <Text
+        style={{
+          color: colors.onSurfaceVariant,
+          fontSize: scale(11),
+          lineHeight: scale(16),
+          marginTop: 2,
+          marginBottom: 12,
+        }}
+      >
+        {translateKey(en.auth.registration.phoneHint)}
+      </Text>
+
+      <Button
+        title={
+          pending
+            ? translateKey(en.auth.registration.submitting)
+            : t(translateKey(en.auth.registration.submit), {
+                product: productName,
+              })
+        }
+        onPress={requestConfirmation}
+        loading={pending}
+        disabled={pending}
+        style={{
+          marginTop: 8,
+          marginBottom: 0,
+          borderRadius: 7,
+          backgroundColor: colors.primary,
+        }}
+        contentStyle={{ height: 48 }}
+        labelStyle={{
+          lineHeight: scale(21),
+          fontSize: scale(15),
+          fontFamily: "PlusJakartaSansSemiBold",
+        }}
+      />
+
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "center",
+          alignItems: "center",
+          marginTop: 18,
+        }}
+      >
+        <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(13) }}>
+          {translateKey(en.auth.registration.alreadyRegistered)}{" "}
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.replace("/(auth)/login")}
+          accessibilityRole="link"
+        >
+          <Text
+            style={{
+              color: colors.primary,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
+          >
+            {translateKey(en.auth.registration.signIn)}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </AuthScreen>
+  );
+}

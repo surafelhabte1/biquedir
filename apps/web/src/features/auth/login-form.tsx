@@ -4,8 +4,9 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth/client";
 import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
-import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.js";
+import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.ts";
 import { useT } from "../../i18n/client";
+import { FRESH_SIGN_IN_KEY } from "../edir/amount-setup-reminder";
 
 export function LoginForm() {
   const t = useT();
@@ -40,7 +41,14 @@ export function LoginForm() {
         : await authClient.signIn.username({ username: loginIdentifier, password });
       if (result.error) {
         let message = t("Unable to sign in. Check your email or phone number and password, then try again.");
-        if (!loginIdentifier.includes("@")) {
+        if (result.error.code === "FORMER_HOUSEHOLD_HEAD") {
+          // Falls through to setPending(false) below so the button is usable again.
+          message = t("This household now has a new head. Sign in with the successor's account.");
+        } else if (result.error.code === "SUCCESSOR_VERIFICATION_REQUIRED") {
+          router.push(`/setup-password?reason=successor&phone=${encodeURIComponent(loginIdentifier)}`);
+          return;
+        }
+        if (result.error.code !== "FORMER_HOUSEHOLD_HEAD" && !loginIdentifier.includes("@")) {
           try {
             const statusResponse = await fetch("/api/registration-requests/login-status", {
               method: "POST",
@@ -58,6 +66,8 @@ export function LoginForm() {
         }
         setError(message);
       } else {
+        // The first EDIR page after sign-in may remind officers about unfinished Amount settings.
+        try { sessionStorage.setItem(FRESH_SIGN_IN_KEY, "1"); } catch { /* storage unavailable */ }
         router.replace("/welcome");
         return;
       }

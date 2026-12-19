@@ -11,10 +11,16 @@ import type { EdirContracts } from "@biquedir/contracts";
 import {
   edirOperation,
   ownedWorkspace,
+  requireEdirChairperson,
   audit,
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
+import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
+import { ensureTenantAccess, findPersonByPhone, resolvePhoneOwner, samePersonName } from "../../platform/accounts/person-by-phone.js";
+import { ensureEdirMemberWorkspaceAccess, setOfficerRole } from "../../platform/roles/officer-roles.js";
+import { memberAvatarUris } from "../../platform/files/member-avatar.js";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -37,6 +43,7 @@ const fields = {
 const date = (value: Date) => value.toISOString().slice(0, 10);
 function dto(
   row: Prisma.EdirRelationshipGetPayload<{ select: typeof fields }>,
+  avatarUri?: string | null,
 ): EdirContracts.FamilyRelationship {
   return {
     relationshipId: row.edirRelationshipId,
@@ -47,7 +54,7 @@ function dto(
     effectiveTo: row.effectiveTo ? date(row.effectiveTo) : null,
     status: row.status,
     lifeStatus: row.lifeStatus as "ALIVE" | "DECEASED",
-    person: row.relatedUserRef,
+    person: { ...row.relatedUserRef, avatarUri },
   };
 }
 async function member(
@@ -72,12 +79,131 @@ async function member(
   if (!row) throw new NotFoundException();
   return { ws, row };
 }
-function inputDate(value: string, now: Date) {
-  const result = new Date(`${value}T00:00:00.000Z`);
-  if (result > now)
-    throw new BadRequestException("Future effective dates are not supported.");
-  return result;
+/**
+ * A household successor signs in with their own account. Decides which person
+ * record carries the successor's number and makes sure that person can sign in
+ * to this EDIR:
+ * - the number is new: it becomes the successor's number and sign-in number
+ *   (they verify it by SMS code when they first set a password);
+ * - the number is already the successor's: nothing changes;
+ * - the number belongs to another person record and the administrator confirmed
+ *   it is the same person (confirmedPersonId): that existing person, with the
+ *   account they already have, becomes the successor.
+ * The deceased head's own account is never changed here: it keeps its original
+ * numbers and can only view the household.
+ */
+async function successorSignIn(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspace: string,
+  actor: string,
+  membershipId: string,
+  successorUserId: string,
+  phone: string,
+  confirmedPersonId?: string | null,
+) {
+  // A former head's number stays with that head's account (kept for the household's
+  // history); the successor needs a number of their own.
+  const owner = await findPersonByPhone(tx, tenantId, phone);
+  if (owner && owner.userId !== successorUserId) {
+    const household = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: membershipId }, select: { userId: true } });
+    const formerHead = owner.userId === household?.userId || await tx.edirHouseholdHeadSuccession.findFirst({
+      where: { tenantId, edirMembershipId: membershipId, previousHeadUserId: owner.userId },
+      select: { successionId: true },
+    });
+    if (formerHead)
+      throw new ConflictException(`This phone number belongs to ${owner.name || "a former head of this household"}. Enter the successor's own phone number.`);
+  }
+  const decision = await resolvePhoneOwner(tx, tenantId, phone, successorUserId, confirmedPersonId);
+  const personId = decision.action === "LINK" ? decision.owner.userId : successorUserId;
+  if (decision.action === "LINK" && !decision.owner.inTenant) await ensureTenantAccess(tx, tenantId, personId, actor);
+  const person = await tx.platformUserAccount.findUnique({
+    where: { userId: personId },
+    select: { authUserId: true, phone: true, loginIdentifier: true, accountStatus: true },
+  });
+  if (!person) throw new NotFoundException();
+  if (person.accountStatus !== "ACTIVE") throw new ConflictException("The selected successor's account is inactive.");
+  let verificationRequired = false;
+  if (decision.action === "FREE") {
+    if (person.authUserId) {
+      // Already signs in with another number: the new number replaces it and must be verified.
+      verificationRequired = (await changeSignInPhone(tx, tenantId, personId, phone)).verificationRequired;
+      await tx.platformUserAccount.update({ where: { userId: personId }, data: { phone } });
+    } else {
+      await tx.platformUserAccount.update({ where: { userId: personId }, data: { phone, loginIdentifier: phone } });
+    }
+  } else if (!person.authUserId && !person.loginIdentifier) {
+    await tx.platformUserAccount.update({ where: { userId: personId }, data: { loginIdentifier: phone, ...(person.phone ? {} : { phone }) } });
+  }
+  await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, personId);
+  return { personId, linked: decision.action === "LINK", hasSignIn: Boolean(person.authUserId), verificationRequired };
 }
+
+/**
+ * Ends every office a former household head held: their officer role assignments
+ * (which give admin access and officer notifications) and their open entries in
+ * this EDIR's office-holder register.
+ */
+export async function endFormerHeadOffice(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspace: string,
+  actor: string,
+  formerHeadUserId: string,
+  now: Date,
+) {
+  // The former head's account no longer signs in (platform.is_former_household_head):
+  // end its open sessions and any pending "verify by SMS" step that could reset its password.
+  const formerHead = await tx.platformUserAccount.findUnique({ where: { userId: formerHeadUserId }, select: { authUserId: true } });
+  if (formerHead?.authUserId) {
+    await tx.authSession.deleteMany({ where: { userId: formerHead.authUserId } });
+    await tx.authVerification.deleteMany({ where: { identifier: `successor-verification:${formerHead.authUserId}` } });
+  }
+  if (formerHeadUserId !== actor) await setOfficerRole(tx, tenantId, actor, formerHeadUserId, "MEMBER", { allowPeerChanges: true });
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  await tx.edirOfficeHolderAssignment.updateMany({
+    where: { tenantId, edirWorkspaceId: workspace, userId: formerHeadUserId, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
+    data: { effectiveTo: today },
+  });
+}
+
+function inputDate(value: string, now: Date) {
+  if (value > addisCalendarDate(now))
+    throw new BadRequestException("Future effective dates are not supported.");
+  return new Date(`${value}T00:00:00.000Z`);
+}
+/**
+ * The person record for a family member. With a phone, the number is looked up
+ * across the platform first: if another person already has it, the administrator
+ * confirms they are the same person (confirmedPersonId) and that record is used.
+ * linkSameName (spreadsheet import) links without asking when the names match.
+ */
+export async function personForFamilyMember(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspace: string,
+  actor: string,
+  name: string,
+  now: Date,
+  context: TenantContext.AuthenticatedTenantContext,
+  phone?: string | null,
+  confirmedPersonId?: string | null,
+  options: { linkSameName?: boolean } = {},
+) {
+  if (!phone) return personForFamilyName(tx, tenantId, workspace, actor, name, now, context);
+  const owner = await findPersonByPhone(tx, tenantId, phone);
+  if (owner) {
+    const confirmed = owner.matchedOn !== "HOUSEHOLD_NUMBER" && options.linkSameName && samePersonName(owner.name, name) ? owner.userId : confirmedPersonId;
+    const decision = await resolvePhoneOwner(tx, tenantId, phone, null, confirmed);
+    if (decision.action !== "LINK") throw new ConflictException("This phone number is already in use.");
+    await ensureTenantAccess(tx, tenantId, owner.userId, actor);
+    const person = await tx.platformUserAccount.findUnique({ where: { userId: owner.userId } });
+    if (!person) throw new NotFoundException();
+    return person;
+  }
+  return personForFamilyName(tx, tenantId, workspace, actor, name, now, context, phone);
+}
+
 export async function personForFamilyName(
   tx: TenantTransaction,
   tenantId: string,
@@ -86,6 +212,7 @@ export async function personForFamilyName(
   name: string,
   now: Date,
   context: TenantContext.AuthenticatedTenantContext,
+  phone?: string | null,
 ) {
   const normalized = name.trim().replace(/\s+/g, " ");
   await Authorization.authorizeTenantOperation(
@@ -101,6 +228,8 @@ export async function personForFamilyName(
     tx,
   );
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_FAMILY_PERSON:${tenantId}:${normalized.toLocaleLowerCase()}`}, 0))::text`;
+  // With a phone, only a same-name person who has no phone yet can be this person;
+  // anyone else with the name is a different person (the phone was checked as unused).
   const matches = await tx.$queryRaw<{ user_id: string; status: string }[]>`
     SELECT ua.user_id, ua.account_status AS status
     FROM platform.user_account ua
@@ -109,11 +238,12 @@ export async function personForFamilyName(
      AND ta.tenant_id = ${tenantId}::uuid
      AND ta.access_status = 'ACTIVE'
     WHERE lower(regexp_replace(btrim(concat_ws(' ', ua.given_name, ua.father_name, ua.grandfather_name)), '[[:space:]]+', ' ', 'g')) = lower(${normalized})
+      AND (${phone ?? null}::text IS NULL OR ua.phone IS NULL)
     ORDER BY ua.created_at, ua.user_id
     LIMIT 2
     FOR UPDATE OF ua
   `;
-  if (matches.length > 1)
+  if (matches.length > 1 && !phone)
     throw new ConflictException("More than one person has this name. Ask your administrator to resolve the matching records.");
   if (matches.length === 1) {
     if (matches[0]!.status !== "ACTIVE")
@@ -125,6 +255,7 @@ export async function personForFamilyName(
       },
     });
     if (!existing) throw new NotFoundException();
+    if (phone) return tx.platformUserAccount.update({ where: { userId: existing.userId }, data: { phone } });
     return existing;
   }
 
@@ -139,6 +270,7 @@ export async function personForFamilyName(
       givenName,
       fatherName,
       grandfatherName,
+      ...(phone ? { phone } : {}),
       accountStatus: "ACTIVE",
     },
   });
@@ -217,13 +349,11 @@ export class EdirFamilyService {
           orderBy: [{ recordedAt: "desc" }, { successionId: "desc" }],
           select: { successionId: true, previousHeadUserId: true, successorUserId: true, previousHeadName: true, successorName: true, previousPhone: true, successorPhone: true, effectiveAt: true, recordedAt: true },
         });
-        const supersededHeadIds = successionHistory.map((entry) => entry.successorUserId);
         const rows = await tx.edirRelationship.findMany({
           where: {
             tenantId,
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
-            ...(supersededHeadIds.length ? { relatedUserId: { notIn: supersededHeadIds } } : {}),
             ...(parsed.data.after
               ? { edirRelationshipId: { gt: parsed.data.after } }
               : {}),
@@ -238,7 +368,6 @@ export class EdirFamilyService {
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
             status: { in: ["ACTIVE", "SUSPENDED"] },
-            ...(supersededHeadIds.length ? { relatedUserId: { notIn: supersededHeadIds } } : {}),
           },
           distinct: ["relatedUserId"],
           select: { relatedUserId: true },
@@ -249,18 +378,22 @@ export class EdirFamilyService {
           select: { userId: true, givenName: true, fatherName: true, grandfatherName: true, phone: true, alternatePhone: true },
         });
         if (!currentHead) throw new NotFoundException();
-        const householdAccount = await tx.platformUserAccount.findUnique({
-          where: { userId: owner.userId },
-          select: { phone: true, alternatePhone: true },
-        });
-        const relationships = rows.slice(0, parsed.data.limit).map(dto);
+        const pageRows = rows.slice(0, parsed.data.limit);
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenantId,
+          [...pageRows.map((row) => row.relatedUserId), currentHead.userId],
+        );
+        const relationships = pageRows.map((row) =>
+          dto(row, avatarUris.get(row.relatedUserId) ?? null),
+        );
         return {
           relationships,
           headLifeStatus: owner.headLifeStatus as "ALIVE" | "DECEASED",
           currentHead: {
             userId: currentHead.userId,
-            person: { givenName: currentHead.givenName, fatherName: currentHead.fatherName, grandfatherName: currentHead.grandfatherName, phone: householdAccount?.phone ?? currentHead.phone, alternatePhone: householdAccount?.alternatePhone ?? currentHead.alternatePhone },
-            phone: householdAccount?.phone ?? currentHead.phone,
+            person: { givenName: currentHead.givenName, fatherName: currentHead.fatherName, grandfatherName: currentHead.grandfatherName, phone: currentHead.phone, alternatePhone: currentHead.alternatePhone, avatarUri: avatarUris.get(currentHead.userId) ?? null },
+            phone: currentHead.phone,
           },
           successionHistory: successionHistory.map((entry) => ({ ...entry, effectiveAt: entry.effectiveAt.toISOString(), recordedAt: entry.recordedAt.toISOString() })),
           totalFamilyMembers: activeFamily.length + 1,
@@ -281,7 +414,8 @@ export class EdirFamilyService {
     membership: string,
     body: unknown,
   ) {
-    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.FamilyHeadSuccession.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
       const { ws, row: household } = await member(tx, tenantId, workspace, membership, true);
@@ -306,114 +440,81 @@ export class EdirFamilyService {
       if (successorUserId === previousHeadUserId) throw new BadRequestException("The current head cannot succeed themselves.");
       if (relationship.relatedUserRef.accountStatus !== "ACTIVE") throw new ConflictException("The selected successor's account is inactive.");
 
-      const phone = parsed.data.phone;
-      const newUsername = phone?.replace(/\D/g, "");
-      const currentAccount = await tx.platformUserAccount.findUnique({
-        where: { userId: household.userId },
-        select: { userId: true, authUserId: true, loginIdentifier: true, phone: true, alternatePhone: true },
-      });
       const previousHead = await tx.platformUserAccount.findUnique({
         where: { userId: previousHeadUserId },
-        select: { givenName: true, fatherName: true, grandfatherName: true },
+        select: { givenName: true, fatherName: true, grandfatherName: true, phone: true, alternatePhone: true, loginIdentifier: true },
       });
-      if (!currentAccount || !previousHead) throw new NotFoundException();
-
-      if (phone && newUsername) {
-        const occupiedLogin = await tx.platformUserAccount.findFirst({
-          where: { loginIdentifier: phone, userId: { not: household.userId } },
-          select: { userId: true },
-        });
-        if (occupiedLogin) throw new ConflictException("That phone number is already used to sign in to another account.");
-        const occupiedUsername = await tx.authUser.findFirst({ where: { username: newUsername, ...(currentAccount.authUserId ? { id: { not: currentAccount.authUserId } } : {}) }, select: { id: true } });
-        if (occupiedUsername) throw new ConflictException("That phone number is already used to sign in to another account.");
-        const occupiedAlias = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${newUsername}`;
-        if (occupiedAlias[0] && occupiedAlias[0].authUserId !== currentAccount.authUserId)
-          throw new ConflictException("That phone number is already used to sign in to another account.");
-        if (relationship.relatedUserRef.authUserId && relationship.relatedUserRef.authUserId !== currentAccount.authUserId)
-          throw new ConflictException("The selected family member already has a separate sign-in account. Choose a phone number that is not assigned to another sign-in account.");
-      }
+      if (!previousHead) throw new NotFoundException();
 
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_HOUSEHOLD_SUCCESSION:${tenantId}:${membership}`}, 0))::text`;
-      if (phone && newUsername && currentAccount.authUserId) {
-        const aliases = new Set([currentAccount.loginIdentifier, currentAccount.phone, currentAccount.alternatePhone]
-          .filter((value): value is string => typeof value === "string" && /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(value))
-          .map((value) => value.replace(/\D/g, "").replace(/^0/, "251")));
-        for (const aliasUsername of aliases) {
-          if (aliasUsername === newUsername) continue;
-          const existingAlias = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} FOR UPDATE`;
-          if (existingAlias[0] && existingAlias[0].authUserId !== currentAccount.authUserId)
-            throw new ConflictException("One of this household's previous phone numbers belongs to another sign-in account.");
-          await tx.$executeRaw`INSERT INTO auth.login_identifier_alias (alias_username, auth_user_id) VALUES (${aliasUsername}, ${currentAccount.authUserId}::uuid) ON CONFLICT (alias_username) DO NOTHING`;
-        }
-        await tx.authUser.update({ where: { id: currentAccount.authUserId }, data: { username: newUsername, displayUsername: phone } });
-      }
-
-      if (phone) {
-        const phoneOwners = await tx.platformUserAccount.findMany({
-          where: { userId: { not: household.userId }, OR: [{ phone }, { alternatePhone: phone }] },
-          select: { userId: true, phone: true, alternatePhone: true, authUserId: true },
-        });
-        if (phoneOwners.some((owner) => owner.userId !== successorUserId))
-          throw new ConflictException("That phone number is already recorded for another person in the EDIR.");
-        const existingPhoneOwner = phoneOwners.find((owner) => owner.userId === successorUserId);
-        if (existingPhoneOwner && existingPhoneOwner.authUserId && existingPhoneOwner.authUserId !== currentAccount.authUserId)
-          throw new ConflictException("The selected family member already has a separate sign-in account. Choose a phone number that is not assigned to another sign-in account.");
-        if (existingPhoneOwner?.phone === phone) {
-          await tx.platformUserAccount.update({ where: { userId: existingPhoneOwner.userId }, data: { phone: null, alternatePhone: existingPhoneOwner.alternatePhone ?? phone } });
-        }
-        await tx.platformUserAccount.update({
-          where: { userId: household.userId },
-          data: { loginIdentifier: phone, phone, alternatePhone: currentAccount.phone ?? currentAccount.alternatePhone },
-        });
-      }
+      // The successor signs in with their own account. Without a number they cannot
+      // sign in yet; an administrator can add it later.
+      const phone = parsed.data.phone ?? relationship.relatedUserRef.phone ?? undefined;
+      const signIn = phone
+        ? await successorSignIn(tx, tenantId, workspace, actor, membership, successorUserId, phone, parsed.data.confirmedPersonId)
+        : null;
+      const headUserId = signIn?.personId ?? successorUserId;
+      if (headUserId === previousHeadUserId) throw new BadRequestException("The current head cannot succeed themselves.");
+      const headPerson = signIn?.linked
+        ? await tx.platformUserAccount.findUnique({ where: { userId: headUserId }, select: { givenName: true, fatherName: true, grandfatherName: true } })
+        : relationship.relatedUserRef;
+      if (!headPerson) throw new NotFoundException();
       const previousHeadName = [previousHead.givenName, previousHead.fatherName, previousHead.grandfatherName].filter(Boolean).join(" ");
-      const successorName = [relationship.relatedUserRef.givenName, relationship.relatedUserRef.fatherName, relationship.relatedUserRef.grandfatherName].filter(Boolean).join(" ");
+      const successorName = [headPerson.givenName, headPerson.fatherName, headPerson.grandfatherName].filter(Boolean).join(" ");
       const succession = await tx.edirHouseholdHeadSuccession.create({
         data: {
           tenantId,
           edirWorkspaceId: workspace,
           edirMembershipId: membership,
           previousHeadUserId,
-          successorUserId,
+          successorUserId: headUserId,
           actorUserId: actor,
           previousHeadName,
           successorName,
-          previousPhone: currentAccount.phone ?? currentAccount.alternatePhone,
+          previousPhone: previousHead.phone ?? previousHead.alternatePhone ?? previousHead.loginIdentifier,
           successorPhone: phone ?? null,
           effectiveAt: now,
         },
         select: { successionId: true, recordedAt: true },
       });
-      await tx.edirRelationshipHistory.create({
-        data: {
-          tenantId,
-          edirWorkspaceId: workspace,
-          edirRelationshipId: parsed.data.relationshipId,
-          status: relationship.status,
-          effectiveFrom: relationship.effectiveFrom,
-          effectiveTo: relationship.effectiveTo,
-          actorUserId: actor,
-        },
-      });
-      await tx.edirRelationship.update({
-        where: { edirRelationshipId: parsed.data.relationshipId },
-        data: { status: "ENDED", effectiveTo: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) },
-      });
+      if (signIn?.linked) {
+        await tx.edirRelationshipHistory.create({
+          data: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirRelationshipId: parsed.data.relationshipId,
+            status: relationship.status,
+            effectiveFrom: relationship.effectiveFrom,
+            effectiveTo: relationship.effectiveTo,
+            actorUserId: actor,
+          },
+        });
+        await tx.edirRelationship.update({
+          where: { edirRelationshipId: parsed.data.relationshipId },
+          data: { relatedUserId: headUserId },
+        });
+      }
+      // An office belongs to the person who held it: the former head's office ends here,
+      // and the successor heads the household as a member (they can be appointed later).
+      const formerOffice = household.memberRole && household.memberRole !== "MEMBER" ? household.memberRole : null;
+      await endFormerHeadOffice(tx, tenantId, workspace, actor, previousHeadUserId, now);
       await tx.edirMembership.update({
         where: { edirMembershipId: membership },
-        data: { currentHeadUserId: successorUserId, headLifeStatus: "ALIVE" },
+        data: { currentHeadUserId: headUserId, headLifeStatus: "ALIVE", ...(formerOffice ? { memberRole: "MEMBER" } : {}) },
       });
-      const householdPhone = phone ?? currentAccount.phone ?? currentAccount.alternatePhone ?? currentAccount.loginIdentifier;
       await audit(tx, tenantId, actor, "EDIR_HOUSEHOLD_HEAD_SUCCESSION", succession.successionId, "EDIR_HOUSEHOLD_HEAD_SUCCESSOR_ASSIGNED", {
-        before: { "Head of the household": previousHeadName },
+        before: { "Head of the household": previousHeadName, ...(formerOffice ? { "Household role": formerOffice } : {}) },
         after: {
+          ...(formerOffice ? { "Household role": "MEMBER", "Office": `${previousHeadName}'s ${formerOffice.toLowerCase()} office ended` } : {}),
+          "Former head's account": "Can no longer sign in",
           "Head of the household": successorName,
-          "Sign-in and SMS phone": householdPhone ?? "-",
-          ...(phone ? {} : { "Phone change": "Not requested; existing household number retained" }),
+          "Sign-in and SMS phone": phone ?? "-",
+          ...(signIn?.linked ? { "Account": `Linked to ${successorName}'s existing account` } : {}),
+          ...(phone ? {} : { "Sign-in": "Not available until a phone number is added" }),
         },
         "Member index": household.memberNumber,
       });
-      return { successionId: succession.successionId, previousHeadName, successorName, phone: phone ?? null, recordedAt: succession.recordedAt.toISOString() };
+      return { successionId: succession.successionId, previousHeadName, successorName, phone: phone ?? null, recordedAt: succession.recordedAt.toISOString(), linked: signIn?.linked ?? false, hasSignIn: signIn?.hasSignIn ?? false, verificationRequired: signIn?.verificationRequired ?? false };
     });
   }
   updateHouseholdSuccessorPhone(
@@ -423,7 +524,8 @@ export class EdirFamilyService {
     membership: string,
     body: unknown,
   ) {
-    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId) => {
+    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.FamilySuccessorPhone.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
       const { row: household } = await member(tx, tenantId, workspace, membership, true);
@@ -436,60 +538,33 @@ export class EdirFamilyService {
       if (!history || history.successorUserId !== currentHeadUserId) throw new ConflictException("Assign a household successor before adding their phone number.");
 
       const phone = parsed.data.phone;
-      const newUsername = phone.replace(/\D/g, "");
-      const account = await tx.platformUserAccount.findUnique({
-        where: { userId: household.userId },
-        select: { userId: true, authUserId: true, loginIdentifier: true, phone: true, alternatePhone: true },
-      });
-      if (!account) throw new NotFoundException();
-      const owners = await tx.platformUserAccount.findMany({
-        where: { userId: { not: household.userId }, OR: [{ phone }, { alternatePhone: phone }, { loginIdentifier: phone }] },
-        select: { userId: true, phone: true, alternatePhone: true, authUserId: true },
-      });
-      if (owners.some((owner) => owner.userId !== currentHeadUserId)) throw new ConflictException("That phone number is already used by another account.");
-      const successorOwner = owners.find((owner) => owner.userId === currentHeadUserId);
-      if (successorOwner?.authUserId && successorOwner.authUserId !== account.authUserId) throw new ConflictException("The successor has a separate sign-in account. Use a phone number not linked to another account.");
-      const occupiedLogin = await tx.platformUserAccount.findFirst({ where: { loginIdentifier: phone, userId: { not: household.userId } }, select: { userId: true } });
-      if (occupiedLogin && occupiedLogin.userId !== currentHeadUserId) throw new ConflictException("That phone number is already used to sign in to another account.");
-      const occupiedUsername = await tx.authUser.findFirst({ where: { username: newUsername, ...(account.authUserId ? { id: { not: account.authUserId } } : {}) }, select: { id: true } });
-      if (occupiedUsername) throw new ConflictException("That phone number is already used to sign in to another account.");
-      const occupiedAlias = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${newUsername}`;
-      if (occupiedAlias[0] && occupiedAlias[0].authUserId !== account.authUserId) throw new ConflictException("That phone number is already used to sign in to another account.");
-
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_HOUSEHOLD_SUCCESSION:${tenantId}:${membership}`}, 0))::text`;
-      if (account.authUserId) {
-        const previousPhones = new Set([account.loginIdentifier, account.phone, account.alternatePhone]
-          .filter((value): value is string => typeof value === "string" && /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(value))
-          .map((value) => value.replace(/\D/g, "").replace(/^0/, "251")));
-        for (const aliasUsername of previousPhones) {
-          if (aliasUsername === newUsername) continue;
-          const existing = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} FOR UPDATE`;
-          if (existing[0] && existing[0].authUserId !== account.authUserId) throw new ConflictException("A previous household phone number belongs to another sign-in account.");
-          await tx.$executeRaw`INSERT INTO auth.login_identifier_alias (alias_username, auth_user_id) VALUES (${aliasUsername}, ${account.authUserId}::uuid) ON CONFLICT (alias_username) DO NOTHING`;
-        }
-        await tx.authUser.update({ where: { id: account.authUserId }, data: { username: newUsername, displayUsername: phone } });
+      const signIn = await successorSignIn(tx, tenantId, workspace, actor, membership, currentHeadUserId, phone, parsed.data.confirmedPersonId);
+      let successorName = history.successorName;
+      if (signIn.linked) {
+        // Confirmed as the same person: the household, its succession record and the
+        // successor's family record now point at their existing record and account.
+        const linked = await tx.platformUserAccount.findUnique({ where: { userId: signIn.personId }, select: { givenName: true, fatherName: true, grandfatherName: true } });
+        successorName = [linked?.givenName, linked?.fatherName, linked?.grandfatherName].filter(Boolean).join(" ") || successorName;
+        await tx.edirMembership.update({ where: { edirMembershipId: membership }, data: { currentHeadUserId: signIn.personId } });
+        await tx.edirRelationship.updateMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership, relatedUserId: currentHeadUserId }, data: { relatedUserId: signIn.personId } });
       }
-      if (successorOwner && (successorOwner.phone === phone || successorOwner.alternatePhone === phone)) {
-        await tx.platformUserAccount.update({
-          where: { userId: successorOwner.userId },
-          data: {
-            ...(successorOwner.phone === phone ? { phone: null } : {}),
-            ...(successorOwner.alternatePhone === phone ? { alternatePhone: null } : {}),
-          },
-        });
-      }
-      await tx.platformUserAccount.update({
-        where: { userId: household.userId },
-        data: { loginIdentifier: phone, phone, alternatePhone: account.phone ?? account.alternatePhone },
+      await tx.edirHouseholdHeadSuccession.update({
+        where: { successionId: history.successionId },
+        data: { successorPhone: phone, ...(signIn.linked ? { successorUserId: signIn.personId, successorName } : {}) },
       });
-      await tx.edirHouseholdHeadSuccession.update({ where: { successionId: history.successionId }, data: { successorPhone: phone } });
       await audit(tx, tenantId, actor, "EDIR_HOUSEHOLD_HEAD_SUCCESSION", history.successionId, "EDIR_HOUSEHOLD_SUCCESSOR_PHONE_UPDATED", {
-        before: { "Successor phone": history.successorPhone ?? "-" },
-        after: { "Successor phone": phone, "Sign-in phone": phone },
-        "Successor": history.successorName,
+        before: { "Successor phone": history.successorPhone ?? "-", ...(signIn.linked ? { Successor: history.successorName } : {}) },
+        after: {
+          "Successor phone": phone,
+          "Sign-in phone": phone,
+          ...(signIn.linked ? { Successor: successorName, Account: `Linked to ${successorName}'s existing account` } : {}),
+          ...(signIn.verificationRequired ? { "Phone verification": "Required before the successor signs in again" } : {}),
+        },
+        "Successor": successorName,
         "Member index": household.memberNumber,
       });
-      return { successionId: history.successionId, phone };
+      return { successionId: history.successionId, phone, linked: signIn.linked, hasSignIn: signIn.hasSignIn, verificationRequired: signIn.verificationRequired };
     });
   }
   retrieve(
@@ -552,6 +627,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyCreate.safeParse(body);
         if (!parsed.success) throw new BadRequestException();
         const { ws, row: owner } = await member(
@@ -579,9 +655,9 @@ export class EdirFamilyService {
                 platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
               },
             })
-          : await personForFamilyName(tx, tenantId, workspace, actor, parsed.data.relatedPersonName, now, context);
+          : await personForFamilyMember(tx, tenantId, workspace, actor, parsed.data.relatedPersonName, now, context, parsed.data.phone, parsed.data.confirmedPersonId);
         if (!person) throw new NotFoundException();
-        if (person.userId === owner.userId)
+        if (person.userId === owner.userId || person.userId === owner.currentHeadUserId)
           throw new BadRequestException(
             "A member cannot be related to themselves.",
           );
@@ -643,6 +719,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyUpdate.safeParse(body);
         if (
           !parsed.success ||
@@ -730,6 +807,42 @@ export class EdirFamilyService {
         const nameChanged =
           currentName.trim().replace(/\s+/g, " ").toLocaleLowerCase() !==
           normalizedName.toLocaleLowerCase();
+        let relatedUserId = row.relatedUserId;
+        if (parsed.data.phone || parsed.data.noPhone) {
+          await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${row.relatedUserId}::uuid FOR UPDATE`;
+        }
+        if (parsed.data.phone) {
+          const decision = await resolvePhoneOwner(
+            tx,
+            tenantId,
+            parsed.data.phone,
+            row.relatedUserId,
+            parsed.data.confirmedPersonId,
+          );
+          if (decision.action === "LINK") {
+            relatedUserId = decision.owner.userId;
+            await ensureTenantAccess(tx, tenantId, relatedUserId, actor);
+          } else if (
+            decision.action === "FREE" ||
+            row.relatedUserRef.phone !== parsed.data.phone
+          ) {
+            await changeSignInPhone(
+              tx,
+              tenantId,
+              row.relatedUserId,
+              parsed.data.phone,
+            );
+            await tx.platformUserAccount.update({
+              where: { userId: row.relatedUserId },
+              data: { phone: parsed.data.phone },
+            });
+          }
+        } else if (parsed.data.noPhone) {
+          await tx.platformUserAccount.update({
+            where: { userId: row.relatedUserId },
+            data: { phone: null },
+          });
+        }
         if (nameChanged) {
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_FAMILY_PERSON:${tenantId}:${normalizedName.toLocaleLowerCase()}`}, 0))::text`;
           const duplicate = await tx.$queryRaw<{ userId: string }[]>`
@@ -739,7 +852,7 @@ export class EdirFamilyService {
               ON ta.user_id = ua.user_id
              AND ta.tenant_id = ${tenantId}::uuid
              AND ta.access_status = 'ACTIVE'
-            WHERE ua.user_id <> ${row.relatedUserId}::uuid
+            WHERE ua.user_id <> ${relatedUserId}::uuid
               AND lower(regexp_replace(btrim(concat_ws(' ', ua.given_name, ua.father_name, ua.grandfather_name)), '[[:space:]]+', ' ', 'g')) = lower(${normalizedName})
             LIMIT 1
           `;
@@ -753,7 +866,7 @@ export class EdirFamilyService {
           where: {
             tenantId,
             edirMembershipId: membership,
-            relatedUserId: row.relatedUserId,
+            relatedUserId,
             relationshipType: parsed.data.relationshipType,
             edirRelationshipId: { not: relationship },
             OR: [
@@ -781,17 +894,21 @@ export class EdirFamilyService {
               name: currentName,
               relationshipType: row.relationshipType,
               effectiveFrom: date(row.effectiveFrom),
+              phone: row.relatedUserRef.phone,
             },
             after: {
               name: nextName,
               relationshipType: parsed.data.relationshipType,
               effectiveFrom: parsed.data.effectiveFrom,
+              phone: parsed.data.noPhone
+                ? null
+                : parsed.data.phone ?? row.relatedUserRef.phone,
             },
           },
         );
         if (nameChanged) {
           await tx.platformUserAccount.update({
-            where: { userId: row.relatedUserId },
+            where: { userId: relatedUserId },
             data: {
               givenName,
               fatherName: fatherName || null,
@@ -802,11 +919,48 @@ export class EdirFamilyService {
         const updated = await tx.edirRelationship.update({
           where: { edirRelationshipId: relationship },
           data: {
+            relatedUserId,
             relationshipType: parsed.data.relationshipType,
             effectiveFrom,
           },
           select: fields,
         });
+        if (
+          relatedUserId !== row.relatedUserId &&
+          row.relatedUserId === (owner.currentHeadUserId ?? owner.userId)
+        ) {
+          await tx.edirMembership.update({
+            where: { edirMembershipId: membership },
+            data: { currentHeadUserId: relatedUserId },
+          });
+          const succession = await tx.edirHouseholdHeadSuccession.findFirst({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirMembershipId: membership,
+              successorUserId: row.relatedUserId,
+            },
+            orderBy: [{ recordedAt: "desc" }, { successionId: "desc" }],
+            select: { successionId: true },
+          });
+          if (succession) {
+            const successorName = [
+              updated.relatedUserRef.givenName,
+              updated.relatedUserRef.fatherName,
+              updated.relatedUserRef.grandfatherName,
+            ]
+              .filter(Boolean)
+              .join(" ");
+            await tx.edirHouseholdHeadSuccession.update({
+              where: { successionId: succession.successionId },
+              data: {
+                successorUserId: relatedUserId,
+                successorName,
+                successorPhone: updated.relatedUserRef.phone,
+              },
+            });
+          }
+        }
         return dto(updated);
       },
     );
@@ -822,6 +976,7 @@ export class EdirFamilyService {
           edirMembershipId: true,
           requesterUserId: true,
           relatedPersonName: true,
+          relatedPersonPhone: true,
           relationshipType: true,
           effectiveFrom: true,
           status: true,
@@ -836,6 +991,7 @@ export class EdirFamilyService {
           membershipId: request.edirMembershipId,
           requesterUserId: request.requesterUserId,
           relatedPersonName: request.relatedPersonName,
+          relatedPersonPhone: request.relatedPersonPhone,
           relationshipType: request.relationshipType,
           effectiveFrom: date(request.effectiveFrom),
           status: request.status,
@@ -857,6 +1013,7 @@ export class EdirFamilyService {
     body: unknown,
   ) {
     return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
       const { ws, row: owner } = await member(tx, tenantId, workspace, membership, true);
@@ -867,8 +1024,8 @@ export class EdirFamilyService {
 
       if (parsed.data.decision === "APPROVED") {
         if (ws.status !== "ACTIVE" || owner.currentStatus !== "ACTIVE") throw new ConflictException("This EDIR membership is not active.");
-        const person = await personForFamilyName(tx, tenantId, workspace, actor, request.relatedPersonName, now, context);
-        if (person.userId === owner.userId) throw new BadRequestException("A member cannot be related to themselves.");
+        const person = await personForFamilyMember(tx, tenantId, workspace, actor, request.relatedPersonName, now, context, request.relatedPersonPhone, parsed.data.confirmedPersonId);
+        if (person.userId === owner.userId || person.userId === owner.currentHeadUserId) throw new BadRequestException("A member cannot be related to themselves.");
         if (person.accountStatus !== "ACTIVE") throw new ConflictException("The proposed family member is not active.");
         if (await tx.edirRelationship.findFirst({
           where: {
@@ -946,18 +1103,23 @@ export class EdirFamilyService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyStatus.safeParse(body);
         if (!parsed.success || !SharedValidation.UuidSchema.safeParse(relationship).success)
           throw new BadRequestException();
-        await member(tx, tenantId, workspace, membership, true);
+        const { row: owner } = await member(
+          tx,
+          tenantId,
+          workspace,
+          membership,
+          true,
+        );
         const row = await tx.edirRelationship.findFirst({
           where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership, edirRelationshipId: relationship },
           select: fields,
         });
         if (!row) throw new NotFoundException();
-        if (row.lifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
-          throw new ConflictException("A deceased family member cannot be marked alive again.");
         if (row.status === "ENDED" || row.effectiveTo)
           throw new ConflictException("An ended relationship cannot change status. Extend it to create a new period.");
         if (row.lifeStatus === parsed.data.status)
@@ -967,6 +1129,27 @@ export class EdirFamilyService {
           data: { lifeStatus: parsed.data.status },
           select: fields,
         });
+        if (
+          updated.relatedUserId === (owner.currentHeadUserId ?? owner.userId) &&
+          owner.headLifeStatus !== updated.lifeStatus
+        ) {
+          await tx.edirMembership.update({
+            where: { edirMembershipId: membership },
+            data: { headLifeStatus: updated.lifeStatus },
+          });
+          await audit(
+            tx,
+            tenantId,
+            actor,
+            "EDIR_MEMBERSHIP",
+            membership,
+            "EDIR_HOUSEHOLD_HEAD_LIFE_STATUS_SYNCED_FROM_FAMILY",
+            {
+              before: { "Head of the household life status": owner.headLifeStatus },
+              after: { "Head of the household life status": updated.lifeStatus },
+            },
+          );
+        }
         await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationship, "EDIR_FAMILY_LIFE_STATUS_UPDATED", {
           before: { "Life status": row.lifeStatus },
           after: { "Life status": updated.lifeStatus },
@@ -988,7 +1171,8 @@ export class EdirFamilyService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyEnd.safeParse(body);
         if (
           !parsed.success ||
