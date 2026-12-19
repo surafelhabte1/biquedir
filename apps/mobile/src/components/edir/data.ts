@@ -99,8 +99,11 @@ export async function loadEdirData(
   selectedWorkspaceId?: string,
 ): Promise<EdirData> {
   const base = `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces`;
+  const availableActionsUrl = selectedWorkspaceId
+    ? `${base}/available-actions?workspaceId=${encodeURIComponent(selectedWorkspaceId)}`
+    : `${base}/available-actions`;
   const availableActions = await apiRequest<AvailableActions>(
-    `${base}/available-actions`,
+    availableActionsUrl,
   );
   if (!availableActions.readWorkspaces) {
     return {
@@ -139,9 +142,12 @@ export async function loadEdirData(
     };
   }
 
-  const actions = await apiRequest<AvailableActions>(
-    `${base}/available-actions?workspaceId=${encodeURIComponent(workspace.workspaceId)}`,
-  );
+  const actions =
+    selectedWorkspaceId === workspace.workspaceId
+      ? availableActions
+      : await apiRequest<AvailableActions>(
+          `${base}/available-actions?workspaceId=${encodeURIComponent(workspace.workspaceId)}`,
+        );
   const members = actions.readMembers
     ? await loadMembershipDirectoryPage(
         tenantId,

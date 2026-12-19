@@ -1,5 +1,5 @@
 import { fetch } from "expo/fetch";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -92,12 +92,22 @@ type SetupStep = "phone" | "otp" | "password";
 export default function ForgetPassword() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const params = useLocalSearchParams<{
+    phone?: string | string[];
+    passwordSetupRequired?: string | string[];
+  }>();
+  const initialPhone = Array.isArray(params.phone)
+    ? params.phone[0]
+    : params.phone;
+  const passwordSetupRequired = Array.isArray(params.passwordSetupRequired)
+    ? params.passwordSetupRequired[0] === "true"
+    : params.passwordSetupRequired === "true";
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
   );
   const openModal = useModalStore((state) => state.openModal);
   const [step, setStep] = useState<SetupStep>("phone");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone ?? "");
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
   const [existingAccountResetToken, setExistingAccountResetToken] = useState<
@@ -206,7 +216,10 @@ export default function ForgetPassword() {
         setExistingAccountResetToken(error.token);
         showExistingAccountConfirmation(error.token);
       } else {
-        showError(error, translateKey(en.auth.forgotPassword.error.verifyAgain));
+        showError(
+          error,
+          translateKey(en.auth.forgotPassword.error.verifyAgain),
+        );
       }
     } finally {
       setPending(false);
@@ -291,7 +304,12 @@ export default function ForgetPassword() {
       )}
       description={
         step === "phone"
-          ? translateKey(en.auth.forgotPassword.description.phone)
+          ? passwordSetupRequired
+            ? translateKey(
+                en.auth.login.passwordSetupRequiredMessage,
+                "auth.login.passwordSetupRequiredMessage",
+              )
+            : translateKey(en.auth.forgotPassword.description.phone)
           : step === "otp"
             ? t(
                 translateKey(
@@ -337,7 +355,6 @@ export default function ForgetPassword() {
               borderRadius: 7,
               borderColor: colors.onSurfaceVariant,
             }}
-            autoFocus
           />
           <Button
             title={

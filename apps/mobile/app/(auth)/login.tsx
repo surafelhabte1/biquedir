@@ -6,11 +6,11 @@ import {
   TextInput,
   textInputMode,
 } from "@/src/components/ui/text-inputs";
-import { LoginForm, loginSchema } from "@/schema";
+import { LoginForm, LoginMethod, loginSchema } from "@/schema";
 import { EthiopianPhoneSchema } from "../../../../packages/validation/src/shared/workspace";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -18,6 +18,7 @@ import { useTheme } from "react-native-paper";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import {
   defaultModalProps,
+  useConfirmationModalStore,
   useModalStore,
   ModalPropsType,
 } from "@/src/store/modal.store";
@@ -30,17 +31,24 @@ import { AuthScreen } from "@/src/components/auth/auth-screen";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-
-const looksLikeEmail = (value: string) => /\S+@\S+\.\S+/.test(value);
+import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 
 export default function Index() {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
-  const [loginMode, setLoginMode] = useState<"email" | "phone">("email");
+  const [loginMode, setLoginMode] = useState<LoginMethod>("email");
   const { setUserData } = useUserStore((state) => state);
-  const { setModalProps } = useModalStore((state) => state);
+  const { openModal, setModalProps } = useModalStore((state) => state);
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
 
   const { colors } = useTheme();
+  const resolver = useMemo(
+    () => zodResolver(loginSchema(loginMode)),
+    [loginMode],
+  );
 
   const {
     control,
@@ -50,7 +58,7 @@ export default function Index() {
     setValue,
     formState: { errors },
   } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
+    resolver,
     defaultValues: {
       identifier: "tenantadmin@gmail.com",
       password: "Abcd@1234",
@@ -60,14 +68,6 @@ export default function Index() {
 
   const handlelogin = async (values: LoginForm) => {
     let identifier = values.identifier.trim();
-    if (loginMode === "email" && !looksLikeEmail(identifier)) {
-      setError("identifier", {
-        type: "validate",
-        message: translateKey(en.common.invalidEmailAddress),
-      });
-      return;
-    }
-
     if (loginMode === "phone") {
       const parsedPhone = EthiopianPhoneSchema.safeParse(identifier);
       if (!parsedPhone.success) {
@@ -85,6 +85,40 @@ export default function Index() {
         setLoading(true);
       },
       onError: (ctx: any) => {
+        if (
+          loginMode === "phone" &&
+          ctx.error?.code === "PASSWORD_SETUP_REQUIRED"
+        ) {
+          openConfirmationModal({
+            title: translateKey(
+              en.auth.login.passwordSetupRequiredTitle,
+              "auth.login.passwordSetupRequiredTitle",
+            ),
+            content: translateKey(
+              en.auth.login.passwordSetupRequiredMessage,
+              "auth.login.passwordSetupRequiredMessage",
+            ),
+            okButtonText: translateKey(en.auth.login.setup, "auth.login.setup"),
+            cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+            onOk: () =>
+              router.replace({
+                pathname: "/(auth)/forget-password",
+                params: {
+                  phone: identifier,
+                  passwordSetupRequired: "true",
+                },
+              }),
+            onCancel: () => {},
+          });
+          openModal({
+            content: <ConfirmationModal />,
+            showLoadingSpin: false,
+            widthPercent: 90,
+          });
+          setLoading(false);
+          return;
+        }
+
         Toast.show({
           type: "error",
           text1: translateKey(
@@ -170,6 +204,26 @@ export default function Index() {
         "auth.login.description",
       )}
     >
+      <View style={{ marginBottom: 16 }}>
+        <SegmentedButtons<LoginMethod>
+          value={loginMode}
+          onValueChange={(method) => {
+            setLoginMode(method);
+            setValue("identifier", "", { shouldDirty: false });
+            clearErrors("identifier");
+          }}
+          buttons={[
+            {
+              value: "email",
+              label: t(translateKey(en.auth.login.email, "auth.login.email")),
+            },
+            {
+              value: "phone",
+              label: t(translateKey(en.auth.login.phone, "auth.login.phone")),
+            },
+          ]}
+        />
+      </View>
       <Controller
         control={control}
         name="identifier"
@@ -177,7 +231,6 @@ export default function Index() {
           loginMode === "phone" ? (
             <PhoneNumberInput
               includeCountryCode
-              autoFocus
               value={field.value}
               onChangeText={(value) => {
                 field.onChange(value);
@@ -191,7 +244,7 @@ export default function Index() {
                 borderRadius: 7,
                 borderColor: colors.onSurfaceVariant,
               }}
-              style={{ marginTop: 0, marginBottom: 0 }}
+              style={{ marginTop: 0, marginBottom: 10 }}
             />
           ) : (
             <TextInput
@@ -209,44 +262,11 @@ export default function Index() {
                 borderRadius: 7,
                 borderColor: colors.onSurfaceVariant,
               }}
-              style={{ marginTop: 0, marginBottom: 0 }}
+              style={{ marginTop: 0, marginBottom: 10 }}
             />
           )
         }
       />
-      <View
-        style={{
-          alignItems: "flex-start",
-          marginBottom: 16,
-        }}
-      >
-        <TouchableOpacity
-          onPress={() => {
-            setLoginMode(loginMode === "email" ? "phone" : "email");
-            setValue("identifier", "", { shouldDirty: false });
-            clearErrors("identifier");
-          }}
-        >
-          <Text
-            style={{
-              color: colors.primary,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(11),
-            }}
-          >
-            {t(
-              translateKey(
-                loginMode === "email"
-                  ? en.auth.login.switchToPhone
-                  : en.auth.login.switchToEmail,
-                loginMode === "email"
-                  ? "auth.login.switchToPhone"
-                  : "auth.login.switchToEmail",
-              ),
-            )}
-          </Text>
-        </TouchableOpacity>
-      </View>
       <Controller
         control={control}
         name="password"
@@ -324,12 +344,7 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            {t(
-              translateKey(
-                en.auth.login.register,
-                "auth.login.register",
-              ),
-            )}
+            {t(translateKey(en.auth.login.register, "auth.login.register"))}
           </Text>
         </TouchableOpacity>
       </View>

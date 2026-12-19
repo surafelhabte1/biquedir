@@ -12,10 +12,9 @@ import {
 import { Controller, FieldPath, FieldValues, useForm } from "react-hook-form";
 import { isAxiosError } from "axios";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
-import { ActivityIndicator, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Index as AppHeader } from "@/src/components/common/header";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 
 import {
   defaultModalProps,
@@ -69,6 +68,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   onValuesChange?: (values: T) => void;
   headerTitle: string | ReactElement;
   headerShown?: boolean;
+  /** @deprecated Form actions are always rendered in the footer. */
   submitButtonPosition?: "header" | "footer";
   keyboardAvoidingEnabled?: boolean;
   embedded?: boolean;
@@ -105,7 +105,6 @@ export const FormWrapper = forwardRef(function FormWrapper<
     onValuesChange,
     headerTitle,
     headerShown = true,
-    submitButtonPosition = "header",
     keyboardAvoidingEnabled = true,
     embedded = false,
     formatFieldError,
@@ -241,6 +240,51 @@ export const FormWrapper = forwardRef(function FormWrapper<
   }, [setModalProps]);
 
   const ContentContainer = embedded ? View : ScrollView;
+  const showSeparateActionRows = headerShown && Boolean(onCancel);
+  const backButton = headerShown ? (
+    <Button
+      title={translateKey(en.common.goBack)}
+      onPress={() => router.back()}
+      mode={buttonMode.OUTLINE}
+      tranparent
+      textColor={colors.primary}
+      style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+      labelStyle={{ fontSize: scale(12) }}
+    />
+  ) : null;
+  const cancelButton = onCancel ? (
+    <Button
+      title={
+        cancelButtonTitle ??
+        translateKey(en.common.cancel, "common.cancel")
+      }
+      onPress={onCancel}
+      mode={buttonMode.OUTLINE}
+      tranparent
+      textColor={colors.primary}
+      disabled={disabled || loading || isloading}
+      style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+      labelStyle={{ fontSize: scale(12) }}
+    />
+  ) : null;
+  const saveButton = (
+    <Button
+      title={buttonTitle}
+      labelStyle={{ ...buttonTitleStyle, fontSize: scale(12) }}
+      onPress={() => {
+        void handleSubmit(async (values) => {
+          await submit(values);
+        })();
+      }}
+      loading={loading || isloading}
+      disabled={disabled || loading || isloading}
+      style={
+        showSeparateActionRows
+          ? { width: "100%", marginBottom: 0 }
+          : { flex: 1, minWidth: 0, marginBottom: 0 }
+      }
+    />
+  );
 
   return (
     <KeyboardAvoidingView
@@ -252,146 +296,104 @@ export const FormWrapper = forwardRef(function FormWrapper<
       {headerShown && (
         <AppHeader
           title={headerTitle}
-          showBackIcon={true}
-          actions={
-            submitButtonPosition === "header"
-              ? [
-                  {
-                    icon: loading ? (
-                      <ActivityIndicator
-                        size={"small"}
-                        color={colors.onPrimary}
-                      />
-                    ) : (
-                      <TouchableOpacity
-                        onPress={() => {
-                          void handleSubmit(async (values) => {
-                            await submit(values);
-                          })();
-                        }}
-                        disabled={disabled}
-                        accessibilityRole="button"
-                        accessibilityLabel={buttonTitle}
-                        hitSlop={12}
-                      >
-                        <Text
-                          disableTranslation
-                          style={{
-                            fontSize: scale(13),
-                            fontFamily: "PlusJakartaSansSemiBold",
-                            letterSpacing: 0.6,
-                            color: colors.onPrimary,
-                            opacity: disabled ? 0.5 : 1,
-                          }}
-                        >
-                          {translateKey(en.common.save)}
-                        </Text>
-                      </TouchableOpacity>
-                    ),
-                    onPress: () => {},
-                    animated: false,
-                  },
-                ]
-              : []
-          }
+          showBackIcon={false}
           containerStyle={{
             paddingRight: 10,
           }}
         />
       )}
-      <ContentContainer
-        {...(embedded
-          ? { style: { gap: 16, paddingTop: 8 } }
-          : {
-              style: { flex: 1 },
-              contentContainerStyle: {
-                flexGrow: 1,
-                paddingHorizontal: 16,
-                paddingTop: 10,
-                paddingBottom: 0,
-                gap: 16,
-              },
-              keyboardShouldPersistTaps: "handled" as const,
-              showsVerticalScrollIndicator: false,
-            })}
-      >
-        {topElement ?? null}
-        <View
-          className={`grid gap-0 ${
-            columns === 2 ? "md:grid-cols-2" : "md:grid-cols-1"
-          }`}
+      <View style={{ flex: embedded ? undefined : 1 }}>
+        <ContentContainer
+          {...(embedded
+            ? { style: { gap: 16, paddingTop: 8 } }
+            : {
+                style: { flex: 1 },
+                contentContainerStyle: {
+                  flexGrow: 1,
+                  paddingHorizontal: 16,
+                  paddingTop: 10,
+                  paddingBottom: 16,
+                  gap: 16,
+                },
+                keyboardShouldPersistTaps: "handled" as const,
+                showsVerticalScrollIndicator: false,
+              })}
         >
-          {visibleFields.map((item: FieldConfig<T>, index: number) => {
-            const disabledValue = item.disabledDependsOn
-              ? watch(item.disabledDependsOn)
-              : undefined;
-            const dynamicallyDisabled =
-              item.disabledIf?.(disabledValue) ?? false;
-            return (
-              <View
-                key={index}
-                className={`${item.className ?? ""} ${
-                  item.className?.includes("w-full")
-                    ? `md:col-span-${columns}`
-                    : ""
-                }`}
-              >
-                <Controller
-                  key={item.name}
-                  control={control}
-                  name={item.name}
-                  render={({ field, fieldState }) => {
-                    const Field = item.element;
+          {topElement ?? null}
+          <View
+            className={`grid gap-0 ${
+              columns === 2 ? "md:grid-cols-2" : "md:grid-cols-1"
+            }`}
+          >
+            {visibleFields.map((item: FieldConfig<T>, index: number) => {
+              const disabledValue = item.disabledDependsOn
+                ? watch(item.disabledDependsOn)
+                : undefined;
+              const dynamicallyDisabled =
+                item.disabledIf?.(disabledValue) ?? false;
+              return (
+                <View
+                  key={index}
+                  className={`${item.className ?? ""} ${
+                    item.className?.includes("w-full")
+                      ? `md:col-span-${columns}`
+                      : ""
+                  }`}
+                >
+                  <Controller
+                    key={item.name}
+                    control={control}
+                    name={item.name}
+                    render={({ field, fieldState }) => {
+                      const Field = item.element;
 
-                    return (
-                      <Field
-                        {...item.props}
-                        {...(dynamicallyDisabled ? { disabled: true } : {})}
-                        value={field.value}
-                        onChangeText={field.onChange}
-                        error={!!fieldState.error}
-                        errorMessage={
-                          fieldState.error?.message
-                            ? (formatFieldError?.(fieldState.error.message) ??
-                              fieldState.error.message)
-                            : undefined
-                        }
-                      />
-                    );
-                  }}
-                />
-              </View>
-            );
-          })}
-        </View>
-        {bottomElement ?? null}
-        {submitButtonPosition === "footer" && (
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            {onCancel && (
-              <Button
-                title={cancelButtonTitle ?? "Cancel"}
-                onPress={onCancel}
-                mode={buttonMode.OUTLINE}
-                disabled={disabled || loading || isloading}
-                style={{ flex: 1 }}
-                labelStyle={{ color: colors.primary, fontSize: scale(12) }}
-              />
-            )}
-            <Button
-              title={buttonTitle}
-              labelStyle={{ ...buttonTitleStyle, fontSize: scale(12) }}
-              onPress={() => {
-                void handleSubmit(async (values) => {
-                  await submit(values);
-                })();
-              }}
-              loading={loading || isloading}
-              disabled={disabled || loading || isloading}
-              style={{ flex: 1 }}
-            />
+                      return (
+                        <Field
+                          {...item.props}
+                          {...(dynamicallyDisabled ? { disabled: true } : {})}
+                          value={field.value}
+                          onChangeText={field.onChange}
+                          error={!!fieldState.error}
+                          errorMessage={
+                            fieldState.error?.message
+                              ? (formatFieldError?.(fieldState.error.message) ??
+                                fieldState.error.message)
+                              : undefined
+                          }
+                        />
+                      );
+                    }}
+                  />
+                </View>
+              );
+            })}
           </View>
-        )}
-      </ContentContainer>
+          {bottomElement ?? null}
+        </ContentContainer>
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.outlineVariant,
+            backgroundColor: colors.surface,
+            paddingHorizontal: embedded ? 0 : 16,
+            paddingTop: 12,
+            paddingBottom: embedded ? 8 : 12,
+            gap: 8,
+          }}
+        >
+          {showSeparateActionRows ? (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {backButton}
+              {cancelButton}
+            </View>
+          ) : null}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {!showSeparateActionRows ? backButton : null}
+            {!showSeparateActionRows ? cancelButton : null}
+            {saveButton}
+          </View>
+        </View>
+      </View>
     </KeyboardAvoidingView>
   );
 }) as <T extends FieldValues>(

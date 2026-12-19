@@ -29,7 +29,6 @@ import { workspacePath } from "../workspace-data";
 import {
   formatMoney,
   LoadingWorkspace,
-  SectionTitle,
   styles,
   WorkspaceMessage,
 } from "../workspace-shared";
@@ -527,11 +526,6 @@ export function Collection({
       }}
       header={
         <View style={componentStyles.listHeader}>
-          <SectionTitle
-            eyebrow={translateKey(en.equb.equbCOLLECTION)}
-            title={translateKey(en.equb.collection.collectionRounds)}
-            description={cycle.name}
-          />
           {!memberUserId ? (
             <CollectionFilters
               search={search}

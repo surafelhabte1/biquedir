@@ -75,6 +75,11 @@ const items = [
   },
 ] as const;
 
+const memberRestrictedPaths = new Set([
+  "/edir/governance",
+  "/edir/audit-log",
+]);
+
 export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -85,10 +90,13 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
     workspace?.workspaceId,
   );
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const menuItems: MoreMenuItem[] = items.map(({ path, ...item }) => ({
-    ...item,
-    onPress: () => router.push(path),
-  }));
+  const isMember = tenant?.role?.toUpperCase() === "MEMBER";
+  const menuItems: MoreMenuItem[] = items
+    .filter(({ path }) => !isMember || !memberRestrictedPaths.has(path))
+    .map(({ path, ...item }) => ({
+      ...item,
+      onPress: () => router.push(path),
+    }));
 
   if (workspace) {
     if (isChairperson) {
@@ -107,43 +115,45 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
       });
     }
 
-    menuItems.push({
-      title: translateKey(en.more.registration.title),
-      description: translateKey(en.more.registration.description, "more.registration.description"),
-      icon: Settings,
-      onPress: () =>
-        openBottomSheet({
-          title: (
-            <View className="flex-1 gap-1">
-              <Text
-                className="text-sm"
-                style={{
-                  color: colors.onSurface,
-                  fontFamily: "PlusJakartaSansSemiBold",
-                }}
-              >
-                {translateKey(en.more.registration.title)}
-              </Text>
-              <Text
-                className="text-xs"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {translateKey(en.more.registration.description)}
-              </Text>
-            </View>
-          ),
-          children: (
-            <View className="mx-4">
-              <RegistrationSettingsDetails workspace={workspace} />
-            </View>
-          ),
-          snapPoints: ["50%"],
-          containerStyle: {
-            header: { paddingHorizontal: 10 },
-            body: { paddingHorizontal: 10 },
-          },
-        }),
-    });
+    if (!isMember) {
+      menuItems.push({
+        title: translateKey(en.more.registration.title),
+        description: translateKey(en.more.registration.description, "more.registration.description"),
+        icon: Settings,
+        onPress: () =>
+          openBottomSheet({
+            title: (
+              <View className="flex-1 gap-1">
+                <Text
+                  className="text-sm"
+                  style={{
+                    color: colors.onSurface,
+                    fontFamily: "PlusJakartaSansSemiBold",
+                  }}
+                >
+                  {translateKey(en.more.registration.title)}
+                </Text>
+                <Text
+                  className="text-xs"
+                  style={{ color: colors.onSurfaceVariant }}
+                >
+                  {translateKey(en.more.registration.description)}
+                </Text>
+              </View>
+            ),
+            children: (
+              <View className="mx-4">
+                <RegistrationSettingsDetails workspace={workspace} />
+              </View>
+            ),
+            snapPoints: ["50%"],
+            containerStyle: {
+              header: { paddingHorizontal: 10 },
+              body: { paddingHorizontal: 10 },
+            },
+          }),
+      });
+    }
   }
 
   return (

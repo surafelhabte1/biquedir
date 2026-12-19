@@ -99,11 +99,13 @@ export function MemberPaymentRequestForm({
   obligation,
   maxAmount,
   onDone,
+  bottomSheetMode = false,
 }: {
   tenantId: string;
   obligation: Obligation;
   maxAmount: number;
   onDone: () => void;
+  bottomSheetMode?: boolean;
 }) {
   const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
@@ -178,7 +180,6 @@ export function MemberPaymentRequestForm({
     const payload = {
       obligationId: obligation.obligationId,
       amount: values.amount.trim(),
-      currency: "ETB",
       paymentMethod: values.paymentMethod,
       paidAt,
       externalReference: isTransfer(values.paymentMethod)
@@ -240,11 +241,14 @@ export function MemberPaymentRequestForm({
       schema={requestSchema(maxAmount)}
       fields={fields}
       buttonTitle={translateKey(en.edir.contributions.submitPaymentRequest)}
+      onCancel={bottomSheetMode ? onDone : undefined}
       loading={saving}
       disabled={saving || uploading}
       onSubmit={(values) => void submit(values)}
       onSuccess={() => {}}
       onError={() => {}}
+      headerShown={!bottomSheetMode}
+      submitButtonPosition={bottomSheetMode ? "footer" : "header"}
       topElement={
         <View
           style={{

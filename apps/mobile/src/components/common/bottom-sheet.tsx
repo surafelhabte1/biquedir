@@ -4,6 +4,7 @@ import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetScrollView,
   BottomSheetView,
+  useBottomSheetSpringConfigs,
 } from "@gorhom/bottom-sheet";
 import React, {
   useCallback,
@@ -120,6 +121,12 @@ export const Index = () => {
   const { colors } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const autoSize = props.fitToContents === true || props.snapPoints === "auto";
+  const animationConfigs = useBottomSheetSpringConfigs({
+    damping: 24,
+    stiffness: 220,
+    mass: 0.8,
+    overshootClamping: true,
+  });
 
   const snapPoints = useMemo(() => {
     if (props.snapPoints === "auto") return undefined;
@@ -181,6 +188,7 @@ export const Index = () => {
         keyboardBehavior={props.keyboardBehavior ?? "interactive"}
         keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustResize"
+        animationConfigs={animationConfigs}
         // @gorhom/bottom-sheet v5 defaults enableDynamicSizing to true, so
         // passing `undefined` here (whenever a caller only sets snapPoints)
         // silently leaves dynamic sizing on and fights the fixed snap point,

@@ -1046,19 +1046,47 @@ export class MemberPortalService {
       const today = addisDayStart(now);
       const membershipsForScheduling = await tx.edirMembership.findMany({
         where: { tenantId, ...householdOf(context.userId!), currentStatus: "ACTIVE" },
-        select: { edirMembershipId: true, edirWorkspaceId: true, edirWorkspaceRef: { select: { name: true } } },
+        select: { edirMembershipId: true, edirWorkspaceId: true, edirWorkspaceRef: { select: { name: true, profileJson: true } } },
       });
       const membershipIds = membershipsForScheduling.map((membership) => membership.edirMembershipId);
-      const schedules: { workspaceId: string; workspaceName: string; version: number; amount: string; currency: string; interval: string; customIntervalDays: number | null; effectiveFrom: string; firstDueDate: string; collectionTime: string }[] = [];
-      const workspaceNames = new Map(membershipsForScheduling.map((membership) => [membership.edirWorkspaceId, membership.edirWorkspaceRef.name]));
-      for (const [workspaceId, workspaceName] of [...workspaceNames].sort(([left], [right]) => left.localeCompare(right))) {
+      const schedules: { workspaceId: string; workspaceName: string; version: number; amount: string; currency: string; interval: string; customIntervalDays: number | null; effectiveFrom: string; firstDueDate: string; nextContributionDate: string | null; collectionTime: string }[] = [];
+      const workspaces = new Map(membershipsForScheduling.map((membership) => [membership.edirWorkspaceId, membership.edirWorkspaceRef]));
+      const orderedWorkspaces = [...workspaces.entries()].sort(([left], [right]) => left.localeCompare(right));
+      const amountSettings = orderedWorkspaces.map(([workspaceId, workspace]) => ({
+        workspaceId,
+        settings: currentEdirFinancialAmountSettings(workspace.profileJson),
+      }));
+      for (const [workspaceId, workspace] of orderedWorkspaces) {
+        const workspaceName = workspace.name;
         await edirContributions.materialize(tx, tenantId, workspaceId, context.userId, now);
         const activeSchedule = await tx.edirContributionSchedule.findFirst({
           where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
           orderBy: { versionNo: "desc" },
         });
         const schedule = activeSchedule ?? await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { gt: today } }, orderBy: { effectiveFrom: "asc" } });
-        if (schedule) schedules.push({ workspaceId, workspaceName, version: schedule.versionNo, amount: schedule.amount.toString(), currency: "ETB", interval: schedule.interval, customIntervalDays: schedule.customIntervalDays, effectiveFrom: schedule.effectiveFrom.toISOString().slice(0, 10), firstDueDate: schedule.firstDueDate.toISOString().slice(0, 10), collectionTime: schedule.collectionTime });
+        if (schedule) {
+          const nextContributionDate =
+            await edirContributions.getNextContributionDate(
+              tx,
+              tenantId,
+              workspaceId,
+              schedule,
+              now,
+            );
+          schedules.push({
+            workspaceId,
+            workspaceName,
+            version: schedule.versionNo,
+            amount: schedule.amount.toString(),
+            currency: "ETB",
+            interval: schedule.interval,
+            customIntervalDays: schedule.customIntervalDays,
+            effectiveFrom: schedule.effectiveFrom.toISOString().slice(0, 10),
+            firstDueDate: schedule.firstDueDate.toISOString().slice(0, 10),
+            nextContributionDate,
+            collectionTime: schedule.collectionTime,
+          });
+        }
       }
       const portalPerson = await tx.platformUserAccount.findFirst({ where: { userId: context.userId! }, select: { givenName: true, fatherName: true, grandfatherName: true } });
       const personName = [portalPerson?.givenName, portalPerson?.fatherName, portalPerson?.grandfatherName].filter(Boolean).join(" ");
@@ -1165,7 +1193,7 @@ export class MemberPortalService {
           status: item.status,
         };
       });
-      return { personName, schedules, obligations, eventAssistance: eventAssistanceRows, paymentRequests: paymentRequests.map((request) => ({
+      return { personName, schedules, amountSettings, obligations, eventAssistance: eventAssistanceRows, paymentRequests: paymentRequests.map((request) => ({
         requestId: request.requestId, obligationId: request.edirObligationId, workspaceId: request.edirWorkspaceId,
         workspaceName: request.workspace.name, type: request.obligation.obligationType, amount: request.amount.toString(),
         currency: "ETB", paymentMethod: request.paymentMethod, paidAt: request.paidAt.toISOString(),
