@@ -196,7 +196,10 @@ const StyledFlashMessage = (props: MessageComponentProps) => {
     <Pressable
       onPressIn={pauseFlashMessageDismissal}
       onPressOut={resumeFlashMessageDismissal}
-      style={styles.flashMessageTouchArea}
+      style={[
+        styles.flashMessageTouchArea,
+        { marginTop: insets.top + 64 },
+      ]}
     >
       <DefaultFlash
         {...props}
@@ -214,7 +217,7 @@ const StyledFlashMessage = (props: MessageComponentProps) => {
         accessibilityLabel={i18n.t(translateKey(enMessages.common.close))}
         hitSlop={8}
         onPress={dismissFlashMessage}
-        style={[styles.flashCloseButton, { top: insets.top + scale(6) }]}
+        style={[styles.flashCloseButton, { top: scale(6) }]}
       >
         <X size={scale(18)} color="#fff" />
       </Pressable>
@@ -223,11 +226,10 @@ const StyledFlashMessage = (props: MessageComponentProps) => {
 };
 
 const PositionedFlashMessage = () => {
-  const insets = useSafeAreaInsets();
   return (
     <FlashMessage
       position="top"
-      statusBarHeight={insets.top}
+      statusBarHeight={0}
       autoHide={false}
       hideOnPress={false}
       icon="auto"
