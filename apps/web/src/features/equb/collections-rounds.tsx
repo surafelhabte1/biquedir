@@ -47,7 +47,8 @@ type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
 export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
-  path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string; bankAccounts?: EqubBankAccount[];
+  path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
+  bankAccounts?: EqubBankAccount[];
 }) { const t = useT();
   const pathname = usePathname();
   const [data, setData] = useState<EqubCollectionRounds>();
