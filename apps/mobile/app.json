@@ -7,6 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "biquedir",
     "userInterfaceStyle": "automatic",
+    "jsEngine": "hermes",
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.gs.biquedir",
@@ -16,9 +17,7 @@
       "icon": "./assets/images/icon.png",
       "package": "com.gs.biquedir",
       "predictiveBackGestureEnabled": false,
-      "enableProguardInReleaseBuilds": true,
-      "googleServicesFile": "./google-services.json",
-      "buildType": "app-bundle"
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server",
@@ -65,6 +64,8 @@
         "expo-build-properties",
         {
           "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
             "buildToolsVersion": "37.0.0",

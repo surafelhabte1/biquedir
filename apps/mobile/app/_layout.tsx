@@ -308,8 +308,6 @@ export default function RootLayout() {
     PlusJakartaSansSemiBold: require("../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
     PlusJakartaSansBold: require("../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
 
-    GeistMono: require("../assets/fonts/GeistMono-Regular.ttf"),
-    GeistMonoMedium: require("../assets/fonts/GeistMono-Medium.ttf"),
     GeistMonoBold: require("../assets/fonts/GeistMono-Bold.ttf"),
   });
 

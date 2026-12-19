@@ -1,5 +1,25 @@
 # Expo/React Native mobile application with offline-first SQLite store, durable sync queue and independent EDIR/EQUB feature areas.
 
+## Release size
+
+Install dependencies from the repository root using the workspace `pnpm-lock.yaml`.
+Android production builds use App Bundles (`eas.json`) and enable R8 minification
+and resource shrinking through `expo-build-properties` (`app.json`). These settings
+require a new native release build; a JavaScript update does not apply them. For
+local builds with an existing generated `android/` directory, run Expo prebuild
+to synchronize the configuration before building a release.
+
+Compare Play Console's per-device download sizes between production builds, rather
+than comparing a universal APK or development build with an App Bundle. Smoke-test
+authentication, navigation, notifications, file import/export, image uploads, and
+the draw animation on the release build after changing native dependencies or
+shrinking settings.
+
+Keep indirect runtime dependencies: Skia supports the confetti animation,
+`react-native-pager-view` supports Paper tabs, and `expo-network` and
+`expo-web-browser` support Better Auth. The unused regular and medium Geist Mono
+fonts are omitted; the bold font remains for the screens that use it.
+
 ## Push notifications
 
 The app reads the EAS project ID from `extra.eas.projectId` in `app.json`; `EXPO_PUBLIC_EAS_PROJECT_ID` is a fallback. Push registration requires an iOS or Android device, notification permission, and valid APNs/FCM credentials configured for the EAS project.

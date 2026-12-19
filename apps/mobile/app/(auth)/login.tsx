@@ -136,7 +136,6 @@ export default function Index() {
         setLoading(false);
       },
       onSuccess: async (context: any) => {
-        console.log("Login successful, context:", context);
         const accountEmail = context?.data?.user?.email;
         setUserData((prev: UserDataType) => ({
           ...prev,
