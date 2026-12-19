@@ -77,6 +77,7 @@ export interface EqubWorkspace {
     guarantorRequired?: boolean;
     consecutiveMissLimit?: number;
     bankAccountInfo?: string;
+    bankAccounts?: EqubBankAccount[];
     drawMode?: "PER_ROUND" | "UPFRONT";
   };
   allowedActions?: string[];
