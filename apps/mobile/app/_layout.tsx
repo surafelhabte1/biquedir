@@ -5,14 +5,15 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PaperProvider } from "react-native-paper";
-import { Pressable, StyleSheet } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import {
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { initializeLanguage } from "@/i18n";
+import * as SplashScreen from "expo-splash-screen";
 import { Index as BottomSheet } from "@/src/components/common/bottom-sheet";
 import { PushNotificationManager } from "@/src/components/common/push-notification-manager";
 import { NotificationWatcher } from "@/src/hooks/use-notification-watcher";
@@ -58,6 +59,8 @@ import {
   pauseFlashMessageDismissal,
   resumeFlashMessageDismissal,
 } from "@/src/utils/toast";
+
+void SplashScreen.preventAutoHideAsync();
 
 function paperDateTranslations(
   messages:
@@ -236,6 +239,11 @@ const PositionedFlashMessage = () => {
 };
 
 const styles = StyleSheet.create({
+  splashImage: {
+    ...StyleSheet.absoluteFill,
+    width: "100%",
+    height: "100%",
+  },
   flashMessageTouchArea: {
     width: "100%",
   },
@@ -275,6 +283,14 @@ export default function RootLayout() {
   const savedTheme = useThemePreferenceStore((state) => state.theme);
   const themeHydrated = useThemePreferenceStore((state) => state.isHydrated);
   const [languageReady, setLanguageReady] = useState(false);
+  const [minimumSplashTimeElapsed, setMinimumSplashTimeElapsed] =
+    useState(false);
+  const splashHidden = useRef(false);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setMinimumSplashTimeElapsed(true), 1200);
+    return () => clearTimeout(timeout);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -297,8 +313,25 @@ export default function RootLayout() {
     GeistMonoBold: require("../assets/fonts/GeistMono-Bold.ttf"),
   });
 
-  if (!fontsLoaded || !languageReady || !themeHydrated) {
-    return null;
+  const hideNativeSplash = useCallback(() => {
+    if (splashHidden.current) return;
+    splashHidden.current = true;
+    void SplashScreen.hideAsync();
+  }, []);
+
+  const appReady = fontsLoaded && languageReady && themeHydrated;
+  if (!appReady || !minimumSplashTimeElapsed) {
+    return (
+      <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+        <Image
+          source={require("../assets/images/splash-icon.png")}
+          resizeMode="cover"
+          onLoadEnd={hideNativeSplash}
+          style={styles.splashImage}
+        />
+        <StatusBar style="dark" />
+      </View>
+    );
   }
 
   const theme = savedTheme === "Dark" ? darkTheme : lightTheme;
@@ -317,9 +350,7 @@ export default function RootLayout() {
               style={{ backgroundColor: theme.colors.background }}
               // edges={["top", "left", "right", "bottom"]}
             >
-              <StatusBar
-                style={theme.dark ? "light" : "dark"}
-              />
+              <StatusBar style={theme.dark ? "light" : "dark"} />
               <Stack
                 screenOptions={{
                   headerShown: false,

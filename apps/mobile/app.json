@@ -17,7 +17,8 @@
       "package": "com.gs.biquedir",
       "predictiveBackGestureEnabled": false,
       "enableProguardInReleaseBuilds": true,
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "buildType": "app-bundle"
     },
     "web": {
       "output": "server",
