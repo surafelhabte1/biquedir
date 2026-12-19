@@ -46,9 +46,8 @@ function memberStatus(member: EqubRoundMemberRow) {
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
-export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
+export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId }: {
   path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
-  bankAccounts?: EqubBankAccount[];
 }) { const t = useT();
   const pathname = usePathname();
   const [data, setData] = useState<EqubCollectionRounds>();
@@ -508,7 +507,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const [penaltySel, setPenaltySel] = useState<string>("");
   const defaultMethod = methods.find(value => paymentMethodOptions.some(option => option.value === value)) ?? "CASH";
   const [method, setMethod] = useState(defaultMethod);
-  const [bankAccountId, setBankAccountId] = useState("");
   const [evidenceFileId, setEvidenceFileId] = useState<string>();
   // One combined amount for the round: it covers the saving first, then the additional saving.
   const [roundAmount, setRoundAmount] = useState(

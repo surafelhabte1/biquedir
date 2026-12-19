@@ -1693,7 +1693,7 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_PARTICIPATION_READ",
       workspaceId,
-      async (tx, tenant, actor, context) => {
+      async (tx, tenant, _actor, context) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
         if (participationId) {
