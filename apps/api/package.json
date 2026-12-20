@@ -12,6 +12,7 @@
     "build": "node esbuild.config.mjs"
   },
   "dependencies": {
+    "@better-auth/expo": "1.7.14",
     "@biquedir/auth": "workspace:*",
     "@biquedir/contracts": "workspace:*",
     "@biquedir/database": "workspace:*",
@@ -22,6 +23,7 @@
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "better-auth": "1.7.14",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
     "twilio": "^6.3.0",

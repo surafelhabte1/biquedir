@@ -3,6 +3,10 @@
 ## Release size
 
 Install dependencies from the repository root using the workspace `pnpm-lock.yaml`.
+Keep only that workspace lockfile: a root `package-lock.json` makes EAS select npm
+instead of pnpm, which leaves the mobile workspace dependencies uninstalled.
+Run local production APK builds from `apps/mobile` with
+`pnpm dlx eas-cli build --platform android --profile production-apk --local`.
 Android production builds use App Bundles (`eas.json`) and enable R8 minification
 and resource shrinking through `expo-build-properties` (`app.json`). These settings
 require a new native release build; a JavaScript update does not apply them. For

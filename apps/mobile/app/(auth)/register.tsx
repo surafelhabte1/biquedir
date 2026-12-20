@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { TouchableRipple, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -196,8 +196,10 @@ export default function Register() {
         accessibilityRole="tablist"
         style={{
           flexDirection: "row",
-          borderRadius: 8,
+          borderRadius: 50,
+          overflow: "hidden",
           padding: 4,
+          gap: 4,
           marginBottom: 16,
           backgroundColor: colors.surfaceVariant,
         }}
@@ -205,7 +207,7 @@ export default function Register() {
         {(["EDIR", "EQUB"] as const).map((option) => {
           const selected = product === option;
           return (
-            <TouchableOpacity
+            <TouchableRipple
               key={option}
               onPress={() => {
                 setProduct(option);
@@ -218,8 +220,9 @@ export default function Register() {
               style={{
                 flex: 1,
                 alignItems: "center",
+                justifyContent: "center",
                 paddingVertical: 10,
-                borderRadius: 6,
+                borderRadius: 50,
                 backgroundColor: selected ? colors.surface : "transparent",
               }}
             >
@@ -232,7 +235,7 @@ export default function Register() {
               >
                 {option}
               </Text>
-            </TouchableOpacity>
+            </TouchableRipple>
           );
         })}
       </View>
