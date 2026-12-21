@@ -13,9 +13,15 @@ import {
   type AmountSettingsScope,
 } from "./amount-settings-data";
 import { ContributionScheduleCard } from "./contribution-schedule-card";
-import { amountSectionOrder, type AmountSettingsFormSection } from "./types";
+import {
+  amountSectionOrder,
+  type AmountSettingsFormSection,
+  type ContributionSchedule,
+  type FixedAmountSettings,
+} from "./types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import { useMemberContributions } from "../contributions/member-contribution-data";
 
 function openForm(section: AmountSettingsFormSection) {
   router.push({
@@ -24,22 +30,65 @@ function openForm(section: AmountSettingsFormSection) {
   } as Href);
 }
 
+function AmountSettingsContent({
+  settings,
+  schedule,
+  scheduleLoadError,
+  canManage,
+  refreshing,
+  onRefresh,
+}: {
+  settings: FixedAmountSettings;
+  schedule: ContributionSchedule | null;
+  scheduleLoadError: boolean;
+  canManage: boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
+      <ContributionScheduleCard
+        schedule={schedule}
+        loadError={scheduleLoadError}
+        onEdit={
+          canManage && !scheduleLoadError ? () => openForm("schedule") : undefined
+        }
+      />
+      {amountSectionOrder.map((section) => (
+        <AmountSectionCard
+          key={section}
+          section={section}
+          settings={settings}
+          onEdit={canManage ? () => openForm(section) : undefined}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
 export function AmountSettingsScreen({
   scope,
   canRead,
   canManage,
+  isMember,
 }: {
   scope: AmountSettingsScope;
   canRead: boolean;
   canManage: boolean;
+  isMember: boolean;
 }) {
   const { colors } = useTheme();
-  const amounts = useFixedAmountSettings(scope, canRead);
-  const schedule = useContributionSchedule(scope, canRead);
-  const refreshing =
-    (amounts.isRefetching || schedule.isRefetching) && !amounts.isLoading;
+  const memberContributions = useMemberContributions(scope.tenantId, isMember);
+  const amounts = useFixedAmountSettings(scope, canRead && !isMember);
+  const schedule = useContributionSchedule(scope, canRead && !isMember);
 
-  if (!canRead) {
+  if (!canRead && !isMember) {
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
@@ -50,6 +99,73 @@ export function AmountSettingsScreen({
       />
     );
   }
+
+  if (isMember) {
+    if (memberContributions.isLoading) {
+      return (
+        <WorkspaceLoading
+          label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
+        />
+      );
+    }
+
+    if (memberContributions.error || !memberContributions.data) {
+      return (
+        <WorkspaceMessage
+          title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
+          description={translateKey(
+            en.edir.weCouldnTLoadEdirAmountSettingsCheckYourConnectionAndTryAgain,
+          )}
+          action={
+            <Button
+              title={translateKey(en.common.tryAgain)}
+              onPress={() => void memberContributions.refetch()}
+              loading={memberContributions.isFetching}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+            />
+          }
+        />
+      );
+    }
+
+    const memberSettings = memberContributions.data.amountSettings.find(
+      (item) => item.workspaceId === scope.workspaceId,
+    );
+    if (!memberSettings) {
+      return (
+        <WorkspaceMessage
+          title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
+          description={translateKey(
+            en.edir.amountsettings
+              .youDoNotHavePermissionToViewThisOrganizationsAmountSettings,
+          )}
+        />
+      );
+    }
+
+    const memberSchedule =
+      memberContributions.data.schedules.find(
+        (item) => item.workspaceId === scope.workspaceId,
+      ) ?? null;
+
+    return (
+      <AmountSettingsContent
+        settings={memberSettings.settings}
+        schedule={memberSchedule}
+        scheduleLoadError={false}
+        canManage={false}
+        refreshing={
+          memberContributions.isRefetching && !memberContributions.isLoading
+        }
+        onRefresh={() => void memberContributions.refetch()}
+      />
+    );
+  }
+
+  const refreshing =
+    (amounts.isRefetching || schedule.isRefetching) && !amounts.isLoading;
 
   if (amounts.isLoading || schedule.isLoading) {
     return (
@@ -81,35 +197,17 @@ export function AmountSettingsScreen({
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => {
-            void amounts.refetch();
-            void schedule.refetch();
-          }}
-        />
-      }
-    >
-      <ContributionScheduleCard
-        schedule={schedule.data ?? null}
-        loadError={Boolean(schedule.error)}
-        onEdit={
-          canManage && !schedule.error ? () => openForm("schedule") : undefined
-        }
-      />
-      {amountSectionOrder.map((section) => (
-        <AmountSectionCard
-          key={section}
-          section={section}
-          settings={amounts.data}
-          onEdit={canManage ? () => openForm(section) : undefined}
-        />
-      ))}
-    </ScrollView>
+    <AmountSettingsContent
+      settings={amounts.data}
+      schedule={schedule.data ?? null}
+      scheduleLoadError={Boolean(schedule.error)}
+      canManage={canManage}
+      refreshing={refreshing}
+      onRefresh={() => {
+        void amounts.refetch();
+        void schedule.refetch();
+      }}
+    />
   );
 }
 

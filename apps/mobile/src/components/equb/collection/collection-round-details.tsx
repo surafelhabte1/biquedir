@@ -218,17 +218,17 @@ const componentStyles = StyleSheet.create({
     borderRadius: 999,
   },
   currentBadgeText: {
-    fontSize: 10,
+    fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   progressTrack: {
-    height: 6,
-    borderRadius: 999,
+    height: scale(6),
+    borderRadius: scale(999),
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
-    borderRadius: 999,
+    borderRadius: scale(999),
   },
   memberHeading: {
     flexDirection: "row",

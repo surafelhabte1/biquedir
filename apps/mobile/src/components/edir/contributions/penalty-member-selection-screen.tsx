@@ -10,6 +10,7 @@ import { Checkbox, useTheme } from "react-native-paper";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import i18n from "@/i18n";
+import { scale } from "react-native-size-matters";
 
 type SelectionItem = {
   id: string;
@@ -28,6 +29,7 @@ type MemberSelectionSheetOptions = {
   members: SelectableContributionMember[];
   selectedMembershipIds: string[];
   onConfirm: (membershipIds: string[]) => void;
+  confirmButtonLabel?: string;
   onCancel: () => void;
   onClose?: () => void;
   containerStyle?: bottomSheetContainerStyleType;
@@ -42,6 +44,7 @@ type MemberSelectionListOptions = {
   error?: string;
   onRetry?: () => void;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
   onSearch?: (search: string) => void;
 };
 
@@ -49,6 +52,7 @@ export function openMemberSelectionSheet({
   members,
   selectedMembershipIds,
   onConfirm,
+  confirmButtonLabel,
   onCancel,
   onClose,
   containerStyle,
@@ -62,6 +66,7 @@ export function openMemberSelectionSheet({
         members={members}
         selectedMembershipIds={selectedMembershipIds}
         onConfirm={onConfirm}
+        confirmButtonLabel={confirmButtonLabel}
         onCancel={onCancel}
       />
     ),
@@ -77,20 +82,28 @@ export const openPenaltyMemberSelectionSheet = openMemberSelectionSheet;
 
 export function PenaltyMemberSelectionScreen({
   members,
+  pinnedMembers = [],
   selectedMembershipIds,
   onSelectionChange,
   onConfirm,
+  confirmButtonLabel,
   onCancel,
   singleSelect = false,
+  showSelectionActions = true,
   listOptions,
+  embedded = false,
 }: {
   members: SelectableContributionMember[];
+  pinnedMembers?: SelectableContributionMember[];
   selectedMembershipIds: string[];
   onSelectionChange?: (membershipIds: string[]) => void;
   onConfirm?: (membershipIds: string[]) => void;
+  confirmButtonLabel?: string;
   onCancel?: () => void;
   singleSelect?: boolean;
+  showSelectionActions?: boolean;
   listOptions?: MemberSelectionListOptions;
+  embedded?: boolean;
 }) {
   const { colors } = useTheme();
   const [page, setPage] = useState(1);
@@ -102,13 +115,23 @@ export function PenaltyMemberSelectionScreen({
   );
   const selectedMembershipIdsRef = useRef(selectedMembershipIds);
   const selectionIds = onConfirm ? selectionDraft : selectedMembershipIds;
+  const confirmButtonText = i18n.t(confirmButtonLabel ?? "common.add");
   const selectedIds = useMemo(() => new Set(selectionIds), [selectionIds]);
+  const availableMembers = useMemo(() => {
+    const membersById = new Map(
+      pinnedMembers.map((member) => [member.membershipId, member]),
+    );
+    for (const member of members) {
+      membersById.set(member.membershipId, member);
+    }
+    return [...membersById.values()];
+  }, [members, pinnedMembers]);
   const allMembersSelected =
-    members.length > 0 &&
-    members.every((member) => selectedIds.has(member.membershipId));
+    availableMembers.length > 0 &&
+    availableMembers.every((member) => selectedIds.has(member.membershipId));
   const items = useMemo<SelectionItem[]>(
     () =>
-      [...members]
+      [...availableMembers]
         .sort((left, right) =>
           left.memberNumber.localeCompare(right.memberNumber, undefined, {
             numeric: true,
@@ -124,7 +147,7 @@ export function PenaltyMemberSelectionScreen({
           memberNumber: member.memberNumber,
           caption: member.caption,
         })),
-    [members, selectedIds],
+    [availableMembers, selectedIds],
   );
   const filteredItems = useMemo(
     () =>
@@ -136,10 +159,10 @@ export function PenaltyMemberSelectionScreen({
 
   useEffect(() => {
     const unchanged =
-      selectedMembershipIdsRef.current.length === selectedMembershipIds.length &&
+      selectedMembershipIdsRef.current.length ===
+        selectedMembershipIds.length &&
       selectedMembershipIdsRef.current.every(
-        (membershipId, index) =>
-          membershipId === selectedMembershipIds[index],
+        (membershipId, index) => membershipId === selectedMembershipIds[index],
       );
     if (unchanged) return;
 
@@ -195,15 +218,17 @@ export function PenaltyMemberSelectionScreen({
   ];
 
   return (
-    <View style={styles.screen}>
-      {members.length > 0 && !singleSelect ? (
+    <View style={!embedded && styles.screen}>
+      {showSelectionActions && availableMembers.length > 0 && !singleSelect ? (
         <>
           <View style={styles.selectionActions}>
             {!allMembersSelected ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() =>
-                  updateSelection(members.map((member) => member.membershipId))
+                  updateSelection(
+                    availableMembers.map((member) => member.membershipId),
+                  )
                 }
               >
                 <Text
@@ -261,7 +286,7 @@ export function PenaltyMemberSelectionScreen({
                     style={{
                       color: active ? colors.primary : colors.onSurfaceVariant,
                       fontFamily: "PlusJakartaSansSemiBold",
-                      fontSize: 12,
+                      fontSize: scale(12),
                     }}
                   >
                     {option.label}
@@ -273,14 +298,19 @@ export function PenaltyMemberSelectionScreen({
         </>
       ) : null}
       <SearchableFilterListScreen<SelectionItem>
+        embedded={embedded}
         items={filteredItems}
-        totalCount={listOptions?.totalCount ?? filteredItems.length}
+        totalCount={
+          listOptions?.totalCount ??
+          Math.max(filteredItems.length, items.length)
+        }
         page={listOptions?.page ?? page}
         pageSize={listOptions?.pageSize ?? pageSize}
         onPageChange={listOptions?.onPageChange ?? setPage}
         onPageSizeChange={(size) => {
           setPageSize(size);
           setPage(1);
+          listOptions?.onPageSizeChange?.(size);
         }}
         defaultPageSize={listOptions?.pageSize ?? defaultPageSize}
         clientSidePagination={listOptions?.clientSidePagination ?? true}
@@ -351,7 +381,7 @@ export function PenaltyMemberSelectionScreen({
       {onConfirm ? (
         <View style={styles.confirmActions}>
           <Button
-            title={`${i18n.t("common.add")} (${selectionIds.length})`}
+            title={`${confirmButtonText} (${selectionIds.length})`}
             onPress={() => onConfirm(selectionIds)}
             mode={buttonMode.CONTAINED}
             disabled={singleSelect && selectionIds.length !== 1}

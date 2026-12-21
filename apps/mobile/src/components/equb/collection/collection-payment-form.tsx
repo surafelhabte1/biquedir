@@ -8,6 +8,7 @@ import { EvidenceUploadField } from "@/src/components/common/evidence-upload-fie
 import { DateField as BaseDateField } from "@/src/components/edir/date-field";
 import { CheckboxField } from "@/src/components/edir/checkbox-field";
 import Button, { buttonMode } from "@/src/components/ui/button";
+import { CollapsibleAccordion } from "@/src/components/ui/collapsible-accordion";
 import {
   textInputMode,
   TextArea,
@@ -632,15 +633,22 @@ export function CollectionPaymentForm({
         )}
         fields={fields}
         topElement={
-          <View
-            style={{
-              gap: 6,
-              backgroundColor: colors.surfaceVariant,
-              borderColor: colors.outlineVariant,
+          <CollapsibleAccordion
+            title={translateKey(en.equb.collection.outstandingAmount)}
+            containerStyle={{
+              borderTopWidth: 0,
               borderWidth: 1,
-              paddingHorizontal: 12,
-              paddingVertical: 10,
+              borderColor: colors.outlineVariant,
               borderRadius: 12,
+              overflow: "hidden",
+              backgroundColor: colors.surfaceVariant,
+            }}
+            headerStyle={{ minHeight: 48, paddingHorizontal: 12 }}
+            contentStyle={{
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingTop: 2,
+              paddingBottom: 10,
             }}
           >
             <Text
@@ -906,7 +914,7 @@ export function CollectionPaymentForm({
                 ) : null}
               </View>
             ) : null}
-          </View>
+          </CollapsibleAccordion>
         }
         buttonTitle={translateKey(en.edir.contributions.recordPayment)}
         cancelButtonTitle={translateKey(

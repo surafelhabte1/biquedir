@@ -38,7 +38,7 @@ import type {
 } from "../../../../../packages/contracts/src/edir";
 import * as EdirValidation from "../../../../../packages/validation/src/edir/index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
@@ -1852,7 +1852,7 @@ function MemberDetails({
   );
 }
 
-export default function MemberDetail() {
+function MemberDetailContent() {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const openModal = useModalStore((state) => state.openModal);
@@ -2973,3 +2973,15 @@ const styles = StyleSheet.create({
     fontSize: scale(11),
   },
 });
+
+export default function MemberDetail() {
+  const role = useTenantStore((state) => state.tenant?.role);
+  const isHydrated = useTenantStore((state) => state.isHydrated);
+
+  if (!isHydrated) return null;
+  if (role?.toUpperCase() === "MEMBER") {
+    return <Redirect href="/edir/(tabs)/more" />;
+  }
+
+  return <MemberDetailContent />;
+}

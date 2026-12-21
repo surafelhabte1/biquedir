@@ -63,6 +63,7 @@ export interface TextInputPropsType extends FlexStyle {
   disabled?: boolean;
   label?: string;
   multiline?: boolean;
+  numberOfLines?: number;
   dense?: boolean;
   placeholderTextColor?: string;
   onContentSizeChange?: (event: TextInputContentSizeChangeEvent) => void;
@@ -367,6 +368,8 @@ export const TextArea = (props: TextInputPropsType) => {
         value={value}
         maxLength={maxLength}
         multiline
+        // Let content-size measurement control height instead of reserving rows.
+        // numberOfLines={undefined}
         outlineStyle={{
           ...(StyleSheet.flatten(props.outlineStyle) || {}),
           height: outlineHeight,

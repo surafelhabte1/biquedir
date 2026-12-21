@@ -210,17 +210,10 @@ export function evidenceHint(method: string) {
 }
 
 function ethiopianMonthName(value: string) {
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
-  if (!Number.isFinite(date.getTime())) return "";
-  const locale =
-    language() === "am"
-      ? "am-ET-u-ca-ethiopic"
-      : "en-ET-u-ca-ethiopic";
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: dateOnly ? "UTC" : ADDIS_TIME_ZONE,
-    month: "long",
-  }).format(date);
+  const parts = ethiopianDateParts(value);
+  if (!parts) return "";
+  const months = ethiopianMonths[language()];
+  return months[parts.month - 1] ?? String(parts.month);
 }
 
 const intervalLabels: Record<ContributionInterval, string> = {
@@ -265,7 +258,34 @@ export function formatDate(value?: string | null) {
     : `${month} ${parts.day}, ${parts.year}`;
 }
 
+export function formatWeekdayDate(value?: string | null) {
+  if (!value) return "-";
+  const parts = ethiopianDateParts(value);
+  if (!parts) return value;
+  const locale = language();
+  const month = ethiopianMonthName(value);
+  const date =
+    locale === "am"
+      ? `${month} ${parts.day}፣ ${parts.year}`
+      : `${month} ${parts.day}, ${parts.year}`;
+  const weekday = ethiopianWeekdays[locale][parts.weekday];
+  return locale === "am"
+    ? `${weekday}፣ ${date}`
+    : `${weekday}, ${date}`;
+}
+
 export function formatDateTime(value?: string | null) {
+  return formatDateTimeValue(value, false);
+}
+
+export function formatWeekdayDateTime(value?: string | null) {
+  return formatDateTimeValue(value, true);
+}
+
+function formatDateTimeValue(
+  value: string | null | undefined,
+  withWeekday: boolean,
+) {
   if (!value) return "-";
   const parts = ethiopianDateParts(value);
   if (!parts || parts.hour === null || parts.minute === null) {
@@ -277,14 +297,58 @@ export function formatDateTime(value?: string | null) {
     locale === "am"
       ? `${month} ${parts.day}፣ ${parts.year}`
       : `${month} ${parts.day}, ${parts.year}`;
+  const weekday = withWeekday
+    ? ethiopianWeekdays[locale][parts.weekday]
+    : undefined;
+  const weekdayDate = weekday
+    ? `${weekday}${locale === "am" ? "፣" : ","} ${date}`
+    : date;
   const hour = ((parts.hour + 6) % 12) || 12;
   const clock = `${hour}:${String(parts.minute).padStart(2, "0")}`;
   const period = i18n.t(clockPeriods[Math.floor(parts.hour / 6)]);
   const time = locale === "am" ? `${period} ${clock}` : `${clock} ${period}`;
-  return locale === "am" ? `${date} ${time}` : `${date}, ${time}`;
+  return locale === "am"
+    ? `${weekdayDate} ${time}`
+    : `${weekdayDate}, ${time}`;
 }
 
 const ADDIS_TIME_ZONE = "Africa/Addis_Ababa";
+const ethiopianMonths = {
+  am: [
+    "መስከረም",
+    "ጥቅምት",
+    "ኅዳር",
+    "ታኅሣሥ",
+    "ጥር",
+    "የካቲት",
+    "መጋቢት",
+    "ሚያዝያ",
+    "ግንቦት",
+    "ሰኔ",
+    "ሐምሌ",
+    "ነሐሴ",
+    "ጳጉሜ",
+  ],
+  en: [
+    "Meskerem",
+    "Tikimt",
+    "Hidar",
+    "Tahsas",
+    "Tir",
+    "Yekatit",
+    "Megabit",
+    "Miyazya",
+    "Ginbot",
+    "Sene",
+    "Hamle",
+    "Nehase",
+    "Pagume",
+  ],
+};
+const ethiopianWeekdays = {
+  am: ["እሑድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ"],
+  en: ["Ehud", "Segno", "Maksegno", "Rebue", "Hamus", "Arb", "Kidame"],
+};
 const clockPeriods = [
   translateKey(en.edir.contributions.clockNight),
   translateKey(en.edir.contributions.clockMorning),
@@ -311,15 +375,26 @@ function ethiopianDateParts(value: string) {
     hour: "numeric",
     minute: "2-digit",
     hourCycle: "h23",
+    weekday: "short",
   }).formatToParts(date);
   const read = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value);
+    parts.find((part) => part.type === type)?.value ?? "";
+  const weekdayIndex: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
   return {
-    year: read("year"),
-    month: read("month"),
-    day: read("day"),
-    hour: dateOnly ? null : read("hour") % 24,
-    minute: dateOnly ? null : read("minute"),
+    year: Number(read("year")),
+    month: Number(read("month")),
+    day: Number(read("day")),
+    weekday: weekdayIndex[read("weekday")] ?? 0,
+    hour: dateOnly ? null : Number(read("hour")) % 24,
+    minute: dateOnly ? null : Number(read("minute")),
   };
 }
 

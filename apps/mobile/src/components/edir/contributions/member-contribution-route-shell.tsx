@@ -14,6 +14,9 @@ import { useMemberContributions } from "./member-contribution-data";
 export type MemberContributionRouteContext = {
   tenantId: string;
   data: NonNullable<ReturnType<typeof useMemberContributions>["data"]>;
+  loading: boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
 };
 
 export function MemberContributionRouteShell({
@@ -73,7 +76,13 @@ export function MemberContributionRouteShell({
       />
     );
   } else {
-    content = children({ tenantId, data: contributions.data });
+    content = children({
+      tenantId,
+      data: contributions.data,
+      loading: contributions.isLoading,
+      refreshing: contributions.isRefetching,
+      onRefresh: () => void contributions.refetch(),
+    });
   }
 
   if (ready && formHeader) return <>{content}</>;

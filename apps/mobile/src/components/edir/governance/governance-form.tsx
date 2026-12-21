@@ -18,7 +18,11 @@ export function GovernanceFormScreen() {
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
   const selectedWorkspaceId = tenant?.workspaceId;
-  const { form } = useLocalSearchParams<{ form: string }>();
+  const { form, committeeId, assignmentId } = useLocalSearchParams<{
+    form: string;
+    committeeId?: string;
+    assignmentId?: string;
+  }>();
   const { data, isLoading, error } = useQuery({
     queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
     queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
@@ -73,7 +77,11 @@ export function GovernanceFormScreen() {
   }
   if (kind === "committee") {
     return (
-      <GovernanceCommitteeForm tenantId={tenantId} workspaceId={workspaceId} />
+      <GovernanceCommitteeForm
+        tenantId={tenantId}
+        workspaceId={workspaceId}
+        committeeId={committeeId}
+      />
     );
   }
   if (kind === "office") {
@@ -83,6 +91,7 @@ export function GovernanceFormScreen() {
         workspaceId={workspaceId}
         canReadMembers={data.actions.readMembers}
         canReadGovernance={data.actions.readGovernance}
+        assignmentId={assignmentId}
       />
     );
   }

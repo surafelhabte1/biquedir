@@ -6,6 +6,7 @@ import type {
   Obligation,
   PaymentRequest,
 } from "./types";
+import type { FixedAmountSettings } from "../amount-settings/types";
 
 type MemberContributionResponse = {
   personName: string;
@@ -19,7 +20,12 @@ type MemberContributionResponse = {
     customIntervalDays: number | null;
     effectiveFrom: string;
     firstDueDate: string;
+    nextContributionDate: string | null;
     collectionTime: string;
+  }[];
+  amountSettings: {
+    workspaceId: string;
+    settings: FixedAmountSettings;
   }[];
   obligations: (Omit<Obligation, "allocatedAmount"> & {
     allocatedAmount?: string;
@@ -31,6 +37,7 @@ type MemberContributionResponse = {
 export type MemberContributionData = {
   personName: string;
   schedules: MemberContributionResponse["schedules"];
+  amountSettings: MemberContributionResponse["amountSettings"];
   obligations: Obligation[];
   paymentRequests: PaymentRequest[];
 };

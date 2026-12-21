@@ -94,7 +94,9 @@ export function getWorkspaceHeaderActions({
         icon: <PlusCircle size={25} color={color} />,
         onPress: onRecordFinancialEntry,
         animated: false,
-        accessibilityLabel: translateKey(en.workspace.recordIncomeOrExpense),
+        accessibilityLabel: translateKey(
+          en.edir.financialregister.recordIncomeOrExpense,
+        ),
       },
     ];
   }

@@ -272,6 +272,11 @@ export type EdirGovernanceDecision = Prisma.EdirGovernanceDecisionModel
  */
 export type EdirCommittee = Prisma.EdirCommitteeModel
 /**
+ * Model EdirCommitteeMember
+ * 
+ */
+export type EdirCommitteeMember = Prisma.EdirCommitteeMemberModel
+/**
  * Model EdirOfficeHolderAssignment
  * 
  */

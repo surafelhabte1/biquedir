@@ -13,6 +13,7 @@ import {
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
+import { scale } from "react-native-size-matters";
 
 export const Index = () => {
   const { colors } = useTheme();
@@ -50,7 +51,7 @@ export const Index = () => {
           className="flex-1"
           style={{
             fontFamily: "PlusJakartaSansBold",
-            fontSize: 17,
+            fontSize: scale(17),
             color: colors.onSurface,
           }}
           disableTranslation={true}

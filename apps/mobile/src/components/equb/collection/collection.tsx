@@ -29,7 +29,6 @@ import { workspacePath } from "../workspace-data";
 import {
   formatMoney,
   LoadingWorkspace,
-  SectionTitle,
   styles,
   WorkspaceMessage,
 } from "../workspace-shared";
@@ -37,6 +36,7 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { CollectionFilters } from "./collection-filters";
 import { CollectionSubscriptionInstallmentForm } from "./collection-subscription-installment-form";
+import { scale } from "react-native-size-matters";
 
 export type CollectionAddRoundAction = {
   onPress: () => void;
@@ -186,6 +186,39 @@ export function Collection({
                 { number: installment.installmentNo },
               )
       : translateKey(en.equb.equbworkspacetsx.addRound);
+  const addRoundHint = !isPerRoundBilling
+    ? data && data.rounds.length >= data.positionCount
+      ? translateKey(en.equb.collection.allRoundsAreOpen)
+      : latestRound && !latestRound.drawn
+        ? translateKey(en.equb.collection.drawCurrentRoundBeforeOpeningAnother)
+        : latestRound && latestRound.paidPositionCount === 0
+          ? translateKey(
+              en.equb.collection.recordAtLeastOnePaymentBeforeOpeningAnother,
+            )
+          : undefined
+    : !installment
+      ? translateKey(en.equb.collection.subscriptionPaymentScheduleUnavailable)
+      : installment.status === "SUBMITTED"
+        ? translateKey(en.equb.collection.subscriptionPaymentAwaitingReview)
+        : !installmentSettled
+          ? translateKey(
+              installment.status === "REJECTED"
+                ? en.equb.collection
+                    .subscriptionPaymentRejectedResubmitToContinue
+                : en.equb.collection.submitSubscriptionPaymentToContinue,
+            )
+          : data && data.rounds.length >= data.positionCount
+            ? translateKey(en.equb.collection.allRoundsAreOpen)
+            : latestRound && !latestRound.drawn
+              ? translateKey(
+                  en.equb.collection.drawCurrentRoundBeforeOpeningAnother,
+                )
+              : latestRound && latestRound.paidPositionCount === 0
+                ? translateKey(
+                    en.equb.collection
+                      .recordAtLeastOnePaymentBeforeOpeningAnother,
+                  )
+                : undefined;
 
   const runRoundAction = useCallback(() => {
     if (isPerRoundBilling && !installmentSettled) {
@@ -230,6 +263,18 @@ export function Collection({
     tenantId,
     workspaceId,
   ]);
+  const handleRoundActionPress = useCallback(() => {
+    if (roundActionDisabled) {
+      Toast.show({
+        type: "error",
+        text1:
+          addRoundHint ??
+          translateKey(en.equb.collection.couldNotOpenRound),
+      });
+      return;
+    }
+    runRoundAction();
+  }, [addRoundHint, roundActionDisabled, runRoundAction]);
 
   function confirmRemoveRound(roundNo: number) {
     openConfirmationModal({
@@ -254,9 +299,9 @@ export function Collection({
     onAddRoundActionChange(
       cycle && data && canRead && canRecord
         ? {
-            onPress: runRoundAction,
+            onPress: handleRoundActionPress,
             title: roundActionTitle,
-            disabled: roundActionDisabled,
+            disabled: addRoundMutation.isPending || isFetching,
             loading: addRoundMutation.isPending,
           }
         : null,
@@ -267,11 +312,10 @@ export function Collection({
     canRecord,
     cycle,
     data,
+    handleRoundActionPress,
     isFetching,
     onAddRoundActionChange,
-    roundActionDisabled,
     roundActionTitle,
-    runRoundAction,
   ]);
   useEffect(() => () => onAddRoundActionChange(null), [onAddRoundActionChange]);
 
@@ -353,39 +397,6 @@ export function Collection({
       round.label.toLocaleLowerCase().includes(normalizedSearch);
     return matchingMember || matchingLabel;
   });
-  const addRoundHint = !isPerRoundBilling
-    ? data && data.rounds.length >= data.positionCount
-      ? translateKey(en.equb.collection.allRoundsAreOpen)
-      : latestRound && !latestRound.drawn
-        ? translateKey(en.equb.collection.drawCurrentRoundBeforeOpeningAnother)
-        : latestRound && latestRound.paidPositionCount === 0
-          ? translateKey(
-              en.equb.collection.recordAtLeastOnePaymentBeforeOpeningAnother,
-            )
-          : undefined
-    : !installment
-      ? translateKey(en.equb.collection.subscriptionPaymentScheduleUnavailable)
-      : installment.status === "SUBMITTED"
-        ? translateKey(en.equb.collection.subscriptionPaymentAwaitingReview)
-        : !installmentSettled
-          ? translateKey(
-              installment.status === "REJECTED"
-                ? en.equb.collection
-                    .subscriptionPaymentRejectedResubmitToContinue
-                : en.equb.collection.submitSubscriptionPaymentToContinue,
-            )
-          : data && data.rounds.length >= data.positionCount
-            ? translateKey(en.equb.collection.allRoundsAreOpen)
-            : latestRound && !latestRound.drawn
-              ? translateKey(
-                  en.equb.collection.drawCurrentRoundBeforeOpeningAnother,
-                )
-              : latestRound && latestRound.paidPositionCount === 0
-                ? translateKey(
-                    en.equb.collection
-                      .recordAtLeastOnePaymentBeforeOpeningAnother,
-                  )
-                : undefined;
   return (
     <FlatList<EqubRoundGroup>
       data={filteredRounds}
@@ -526,11 +537,6 @@ export function Collection({
       }}
       header={
         <View style={componentStyles.listHeader}>
-          <SectionTitle
-            eyebrow={translateKey(en.equb.equbCOLLECTION)}
-            title={translateKey(en.equb.collection.collectionRounds)}
-            description={cycle.name}
-          />
           {!memberUserId ? (
             <CollectionFilters
               search={search}
@@ -600,7 +606,7 @@ const componentStyles = StyleSheet.create({
     borderRadius: 999,
   },
   currentBadgeText: {
-    fontSize: 10,
+    fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   progressSummary: {

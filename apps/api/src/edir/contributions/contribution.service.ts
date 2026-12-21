@@ -67,22 +67,21 @@ export class EdirContributionService {
       const schedule = upcomingSchedule ? { ...scheduleValue(upcomingSchedule), latestEffectiveFrom: dateText(latestSchedule?.effectiveFrom ?? null) } : null;
       let nextContributionDate: string | null = null;
       if (upcomingSchedule && upcomingSchedule.effectiveFrom <= currentDate && (!upcomingSchedule.effectiveTo || upcomingSchedule.effectiveTo > currentDate)) {
-        const generatedRows = await tx.edirContributionObligation.findMany({
-          where: { tenantId, edirWorkspaceId: workspace, edirContributionScheduleId: upcomingSchedule.scheduleId, obligationType: "REGULAR_CONTRIBUTION" },
-          select: { periodStart: true },
-        });
-        const generated = new Set(generatedRows.map((row) => dateText(row.periodStart)).filter((value): value is string => !!value));
-        const next = nextContributionPeriod(
-          utcDayStart(new Date(`${upcomingSchedule.firstDueDate.toISOString().slice(0, 10)}T00:00:00.000Z`)),
-          currentDate,
-          scheduleValue(upcomingSchedule),
-          upcomingSchedule.effectiveTo ? utcDayStart(upcomingSchedule.effectiveTo) : null,
-          generated,
+        nextContributionDate = await this.getNextContributionDate(
+          tx,
+          tenantId,
+          workspace,
+          upcomingSchedule,
+          now,
         );
-        nextContributionDate = next ? dateText(next.start) : null;
-        if (next) {
+        if (nextContributionDate) {
           const advances = await tx.edirContributionAdvancePayment.findMany({
-            where: { tenantId, edirWorkspaceId: workspace, scheduleId: upcomingSchedule.scheduleId, periodStart: next.start },
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              scheduleId: upcomingSchedule.scheduleId,
+              periodStart: new Date(`${nextContributionDate}T00:00:00.000Z`),
+            },
             select: { membershipId: true, amount: true, status: true, payment: { select: { paidAt: true, paymentMethod: true, status: true } } },
           });
           advancePayments = advances.filter((advance) => paymentCounts(advance.payment.status)).map((advance) => ({
@@ -318,6 +317,50 @@ export class EdirContributionService {
       await audit(tx, tenantId, actor, "EDIR_CONTRIBUTION_SCHEDULE", row.scheduleId, "EDIR_CONTRIBUTION_SCHEDULE_CONFIGURED");
       return { version: row.versionNo, amount: row.amount.toString(), currency: "ETB", interval: row.interval, customIntervalDays: row.customIntervalDays, effectiveFrom: dateText(row.effectiveFrom)!, latestEffectiveFrom: dateText(row.effectiveFrom)!, firstDueDate: dateText(row.firstDueDate)!, collectionTime: row.collectionTime };
     });
+  }
+
+  async getNextContributionDate(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    workspace: string,
+    scheduleRow: {
+      scheduleId: string;
+      amount: Prisma.Decimal;
+      currency: string;
+      interval: string;
+      customIntervalDays: number | null;
+      firstDueDate: Date;
+      collectionTime: string;
+      effectiveTo: Date | null;
+    },
+    now: Date,
+  ) {
+    const today = addisDayStart(now);
+    const generatedRows = await tx.edirContributionObligation.findMany({
+      where: {
+        tenantId,
+        edirWorkspaceId: workspace,
+        edirContributionScheduleId: scheduleRow.scheduleId,
+        obligationType: "REGULAR_CONTRIBUTION",
+      },
+      select: { periodStart: true },
+    });
+    const generated = new Set(
+      generatedRows
+        .map((row) => dateText(row.periodStart))
+        .filter((value): value is string => !!value),
+    );
+    const schedule = scheduleValue(scheduleRow);
+    const next = nextContributionPeriod(
+      utcDayStart(new Date(`${schedule.firstDueDate}T00:00:00.000Z`)),
+      today,
+      schedule,
+      scheduleRow.effectiveTo
+        ? utcDayStart(scheduleRow.effectiveTo)
+        : null,
+      generated,
+    );
+    return next ? dateText(next.start) : null;
   }
 
   generateNext(headers: Headers, tenant: string, workspace: string) {

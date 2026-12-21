@@ -10,12 +10,22 @@ import { useTheme } from "react-native-paper";
 import type { MeetingMember } from "../data";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { scale } from "react-native-size-matters";
 
 const attendanceOptions = [
   { value: "", label: translateKey(en.common.notRecorded) },
-  { value: "PRESENT", label: translateKey(en.edir.meeting.present, "edir.meeting.present") },
-  { value: "ABSENT", label: translateKey(en.edir.meeting.absent, "edir.meeting.absent") },
-  { value: "EXCUSED", label: translateKey(en.edir.meeting.excused, "edir.meeting.excused") },
+  {
+    value: "PRESENT",
+    label: translateKey(en.edir.meeting.present, "edir.meeting.present"),
+  },
+  {
+    value: "ABSENT",
+    label: translateKey(en.edir.meeting.absent, "edir.meeting.absent"),
+  },
+  {
+    value: "EXCUSED",
+    label: translateKey(en.edir.meeting.excused, "edir.meeting.excused"),
+  },
 ];
 
 export function MeetingAttendanceRow({
@@ -52,8 +62,12 @@ export function MeetingAttendanceRow({
   return (
     <ContextMenu
       items={menuItems}
-      headerTitle={translateKey(en.edir.meeting.attendance, "edir.meeting.attendance")}
-      trigger="longPress"
+      headerTitle={translateKey(
+        en.edir.meeting.attendance,
+        "edir.meeting.attendance",
+      )}
+      showCloseIcon
+      trigger="press"
       disabled={disabled}
       style={styles.menuTrigger}
       icon={
@@ -84,7 +98,8 @@ export function MeetingAttendanceRow({
               disableTranslation
               style={[styles.memberNumber, { color: colors.onSurfaceVariant }]}
             >
-              {translateKey(en.edir.memberstsx.member)}{member.memberNumber}
+              {translateKey(en.edir.memberstsx.member)}
+              {member.memberNumber}
             </Text>
           </View>
           <View
@@ -121,10 +136,10 @@ const styles = StyleSheet.create({
   },
   member: { flex: 1, gap: 3 },
   memberName: {
-    fontSize: 14,
+    fontSize: scale(14),
     fontFamily: "PlusJakartaSansSemiBold",
   },
-  memberNumber: { fontSize: 12 },
+  memberNumber: { fontSize: scale(12) },
   status: {
     flexDirection: "row",
     alignItems: "center",
@@ -134,6 +149,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontSize: 12, fontWeight: "600" },
+  statusText: { fontSize: scale(12), fontWeight: "600" },
   menuHint: { marginLeft: -4 },
 });

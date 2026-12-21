@@ -111,7 +111,7 @@ export const defaultModalProps: ModalPropsType = {
     title: undefined,
     showCloseIcon: false,
   },
-  animationType: "none",
+  animationType: "fade",
 };
 
 type ModalStore = {

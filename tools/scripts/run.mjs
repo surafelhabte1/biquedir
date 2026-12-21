@@ -2,14 +2,21 @@ async function runDev(target) {
   if (target === 'all' || target === 'both') {
     const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
     const api = spawn(pnpmCmd, ['--filter', '@biquedir/api', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
-    const web = spawn(pnpmCmd, ['--filter', '@biquedir/web', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
+    let web;
     const kill = () => {
       try { api.kill(); } catch {}
-      try { web.kill(); } catch {}
+      try { web?.kill(); } catch {}
     };
     process.on('SIGINT', () => { kill(); process.exit(0); });
     process.on('SIGTERM', () => { kill(); process.exit(0); });
     process.on('exit', kill);
+    try {
+      await waitForApi(api, `${process.env.API_ORIGIN}/api/auth/get-session`);
+    } catch (error) {
+      kill();
+      throw error;
+    }
+    web = spawn(pnpmCmd, ['--filter', '@biquedir/web', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
     await new Promise(() => {});
     return;
   }
@@ -193,4 +200,16 @@ function readPort(name) {
     throw Error(`${name} must be an integer between 1 and 65535.`);
   }
   return String(port);
+}
+
+async function waitForApi(api, url) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (api.exitCode !== null) throw Error('The API exited before its authentication endpoint became ready.');
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1_000) });
+      if (response.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  throw Error(`API startup timed out: ${url}`);
 }

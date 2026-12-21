@@ -10,6 +10,7 @@ import { useTheme } from "react-native-paper";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { scale } from "react-native-size-matters";
 const statusOptions = [
   {
     value: "ALL",
@@ -147,15 +148,15 @@ const componentStyles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 13,
+    fontSize: scale(13),
     fontFamily: "PlusJakartaSansMedium",
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: scale(11),
   },
   content: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    padding: 10,
+    padding: scale(10),
     gap: 8,
   },
   clearButton: {

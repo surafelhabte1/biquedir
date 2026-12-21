@@ -3,6 +3,7 @@ import { Text } from "@/src/components/ui/text";
 import { MenuItemtype, MenuSearchConfig } from "@/src/components/common/menu";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
 
 export type StaticSelectOption = { value: string; label: string };
 
@@ -56,7 +57,13 @@ export const StaticSelect = ({
         disabled={disabled}
       />
       {hint ? (
-        <Text style={{ color: colors.onSurfaceVariant, fontSize: 11, marginTop: -8 }}>
+        <Text
+          style={{
+            color: colors.onSurfaceVariant,
+            fontSize: scale(11),
+            marginTop: -8,
+          }}
+        >
           {hint}
         </Text>
       ) : null}

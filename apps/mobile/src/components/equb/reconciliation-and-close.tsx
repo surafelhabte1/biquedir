@@ -276,10 +276,23 @@ export function EqubReconciliationAndClose({
             throw new Error("Device storage is unavailable.");
           }
           const Print = await import("expo-print");
-          const printed = await Print.printToFileAsync({ html });
+          const printed = await Print.printToFileAsync({
+            html,
+            base64: true,
+          });
+          if (!printed.base64) {
+            throw new Error("Could not read the generated PDF.");
+          }
           const uri = `${FileSystem.cacheDirectory}${filename}`;
-          await FileSystem.moveAsync({ from: printed.uri, to: uri });
-          await shareExportFile(uri, filename, "application/pdf", "com.adobe.pdf");
+          await FileSystem.writeAsStringAsync(uri, printed.base64, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+          await shareExportFile(
+            uri,
+            filename,
+            "application/pdf",
+            "com.adobe.pdf",
+          );
         }
       }
 
@@ -408,7 +421,7 @@ export function EqubReconciliationAndClose({
           ? "Ready"
           : "Review";
   const canDistribute =
-    canManage && state.reconciled && netIncome > 0 && !state.distributed;
+    canManage && state.comparisonChecked && netIncome > 0 && !state.distributed;
   const canFinish = canManage && progress.canFinish;
   const nextStepDescription = closeoutStepDescription(progress, state.currency);
   const moneyCheckDescription = !state.canReconcile
@@ -565,7 +578,7 @@ export function EqubReconciliationAndClose({
               .reconcileCollectedSavingsAndPayouts,
           )}
           description={moneyCheckDescription}
-          done={state.reconciled}
+          done={state.comparisonChecked}
           status={reconciliationStatus}
           colors={colors}
         />
@@ -703,11 +716,11 @@ export function EqubReconciliationAndClose({
             style={styles.button}
           />
         ) : null}
-        {canFinish ? (
+        {canManage ? (
           <Button
             title={translateKey(en.equb.reconciliationandclosetsx.finishEqub)}
             onPress={() => confirmFinish(state)}
-            disabled={Boolean(pendingAction || exporting)}
+            disabled={!canFinish || Boolean(pendingAction || exporting)}
             mode={buttonMode.CONTAINED}
             style={styles.button}
           />

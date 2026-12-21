@@ -33,6 +33,7 @@ import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react-native";
 import { Checkbox, useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
 
 type SourceListItem = {
   id: string;
@@ -181,7 +182,7 @@ function ImportSourceAccordion({
               <Text
                 style={{
                   color: colors.onSurfaceVariant,
-                  fontSize: 12,
+                  fontSize: scale(12),
                   textAlign: "center",
                 }}
               >
@@ -223,7 +224,7 @@ function ImportSourceAccordion({
                           color: selected
                             ? colors.primary
                             : colors.onSurfaceVariant,
-                          fontSize: 12,
+                          fontSize: scale(12),
                         }}
                       >
                         {filter.label}

@@ -208,6 +208,7 @@ export type EdirCommitteeWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"EdirCommittee"> | Date | string
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   edirWorkspaceRef?: Prisma.XOR<Prisma.EdirWorkspaceScalarRelationFilter, Prisma.EdirWorkspaceWhereInput>
+  committeeMembers?: Prisma.EdirCommitteeMemberListRelationFilter
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentListRelationFilter
 }
 
@@ -222,6 +223,7 @@ export type EdirCommitteeOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   tenantRef?: Prisma.PlatformTenantOrderByWithRelationInput
   edirWorkspaceRef?: Prisma.EdirWorkspaceOrderByWithRelationInput
+  committeeMembers?: Prisma.EdirCommitteeMemberOrderByRelationAggregateInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentOrderByRelationAggregateInput
 }
 
@@ -239,6 +241,7 @@ export type EdirCommitteeWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"EdirCommittee"> | Date | string
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   edirWorkspaceRef?: Prisma.XOR<Prisma.EdirWorkspaceScalarRelationFilter, Prisma.EdirWorkspaceWhereInput>
+  committeeMembers?: Prisma.EdirCommitteeMemberListRelationFilter
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentListRelationFilter
 }, "committeeId">
 
@@ -279,6 +282,7 @@ export type EdirCommitteeCreateInput = {
   createdAt?: Date | string
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEdircommitteeByTenantIdInput
   edirWorkspaceRef: Prisma.EdirWorkspaceCreateNestedOneWithoutEdircommitteeByEdirWorkspaceIdInput
+  committeeMembers?: Prisma.EdirCommitteeMemberCreateNestedManyWithoutCommitteeRefInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutCommitteeRefInput
 }
 
@@ -291,6 +295,7 @@ export type EdirCommitteeUncheckedCreateInput = {
   effectiveFrom?: Date | string | null
   effectiveTo?: Date | string | null
   createdAt?: Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedCreateNestedManyWithoutCommitteeRefInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutCommitteeRefInput
 }
 
@@ -303,6 +308,7 @@ export type EdirCommitteeUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEdircommitteeByTenantIdNestedInput
   edirWorkspaceRef?: Prisma.EdirWorkspaceUpdateOneRequiredWithoutEdircommitteeByEdirWorkspaceIdNestedInput
+  committeeMembers?: Prisma.EdirCommitteeMemberUpdateManyWithoutCommitteeRefNestedInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutCommitteeRefNestedInput
 }
 
@@ -315,6 +321,7 @@ export type EdirCommitteeUncheckedUpdateInput = {
   effectiveFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedUpdateManyWithoutCommitteeRefNestedInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutCommitteeRefNestedInput
 }
 
@@ -390,6 +397,11 @@ export type EdirCommitteeMinOrderByAggregateInput = {
   effectiveFrom?: Prisma.SortOrder
   effectiveTo?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type EdirCommitteeScalarRelationFilter = {
+  is?: Prisma.EdirCommitteeWhereInput
+  isNot?: Prisma.EdirCommitteeWhereInput
 }
 
 export type EdirCommitteeNullableScalarRelationFilter = {
@@ -481,6 +493,20 @@ export type EdirCommitteeUncheckedUpdateManyWithoutEdirWorkspaceRefNestedInput =
   deleteMany?: Prisma.EdirCommitteeScalarWhereInput | Prisma.EdirCommitteeScalarWhereInput[]
 }
 
+export type EdirCommitteeCreateNestedOneWithoutCommitteeMembersInput = {
+  create?: Prisma.XOR<Prisma.EdirCommitteeCreateWithoutCommitteeMembersInput, Prisma.EdirCommitteeUncheckedCreateWithoutCommitteeMembersInput>
+  connectOrCreate?: Prisma.EdirCommitteeCreateOrConnectWithoutCommitteeMembersInput
+  connect?: Prisma.EdirCommitteeWhereUniqueInput
+}
+
+export type EdirCommitteeUpdateOneRequiredWithoutCommitteeMembersNestedInput = {
+  create?: Prisma.XOR<Prisma.EdirCommitteeCreateWithoutCommitteeMembersInput, Prisma.EdirCommitteeUncheckedCreateWithoutCommitteeMembersInput>
+  connectOrCreate?: Prisma.EdirCommitteeCreateOrConnectWithoutCommitteeMembersInput
+  upsert?: Prisma.EdirCommitteeUpsertWithoutCommitteeMembersInput
+  connect?: Prisma.EdirCommitteeWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.EdirCommitteeUpdateToOneWithWhereWithoutCommitteeMembersInput, Prisma.EdirCommitteeUpdateWithoutCommitteeMembersInput>, Prisma.EdirCommitteeUncheckedUpdateWithoutCommitteeMembersInput>
+}
+
 export type EdirCommitteeCreateNestedOneWithoutEdirofficeholderassignmentByCommitteeIdInput = {
   create?: Prisma.XOR<Prisma.EdirCommitteeCreateWithoutEdirofficeholderassignmentByCommitteeIdInput, Prisma.EdirCommitteeUncheckedCreateWithoutEdirofficeholderassignmentByCommitteeIdInput>
   connectOrCreate?: Prisma.EdirCommitteeCreateOrConnectWithoutEdirofficeholderassignmentByCommitteeIdInput
@@ -505,6 +531,7 @@ export type EdirCommitteeCreateWithoutTenantRefInput = {
   effectiveTo?: Date | string | null
   createdAt?: Date | string
   edirWorkspaceRef: Prisma.EdirWorkspaceCreateNestedOneWithoutEdircommitteeByEdirWorkspaceIdInput
+  committeeMembers?: Prisma.EdirCommitteeMemberCreateNestedManyWithoutCommitteeRefInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutCommitteeRefInput
 }
 
@@ -516,6 +543,7 @@ export type EdirCommitteeUncheckedCreateWithoutTenantRefInput = {
   effectiveFrom?: Date | string | null
   effectiveTo?: Date | string | null
   createdAt?: Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedCreateNestedManyWithoutCommitteeRefInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutCommitteeRefInput
 }
 
@@ -567,6 +595,7 @@ export type EdirCommitteeCreateWithoutEdirWorkspaceRefInput = {
   effectiveTo?: Date | string | null
   createdAt?: Date | string
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEdircommitteeByTenantIdInput
+  committeeMembers?: Prisma.EdirCommitteeMemberCreateNestedManyWithoutCommitteeRefInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutCommitteeRefInput
 }
 
@@ -578,6 +607,7 @@ export type EdirCommitteeUncheckedCreateWithoutEdirWorkspaceRefInput = {
   effectiveFrom?: Date | string | null
   effectiveTo?: Date | string | null
   createdAt?: Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedCreateNestedManyWithoutCommitteeRefInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutCommitteeRefInput
 }
 
@@ -607,6 +637,70 @@ export type EdirCommitteeUpdateManyWithWhereWithoutEdirWorkspaceRefInput = {
   data: Prisma.XOR<Prisma.EdirCommitteeUpdateManyMutationInput, Prisma.EdirCommitteeUncheckedUpdateManyWithoutEdirWorkspaceRefInput>
 }
 
+export type EdirCommitteeCreateWithoutCommitteeMembersInput = {
+  committeeId?: string
+  name: string
+  status: string
+  effectiveFrom?: Date | string | null
+  effectiveTo?: Date | string | null
+  createdAt?: Date | string
+  tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEdircommitteeByTenantIdInput
+  edirWorkspaceRef: Prisma.EdirWorkspaceCreateNestedOneWithoutEdircommitteeByEdirWorkspaceIdInput
+  edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutCommitteeRefInput
+}
+
+export type EdirCommitteeUncheckedCreateWithoutCommitteeMembersInput = {
+  committeeId?: string
+  tenantId: string
+  edirWorkspaceId: string
+  name: string
+  status: string
+  effectiveFrom?: Date | string | null
+  effectiveTo?: Date | string | null
+  createdAt?: Date | string
+  edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutCommitteeRefInput
+}
+
+export type EdirCommitteeCreateOrConnectWithoutCommitteeMembersInput = {
+  where: Prisma.EdirCommitteeWhereUniqueInput
+  create: Prisma.XOR<Prisma.EdirCommitteeCreateWithoutCommitteeMembersInput, Prisma.EdirCommitteeUncheckedCreateWithoutCommitteeMembersInput>
+}
+
+export type EdirCommitteeUpsertWithoutCommitteeMembersInput = {
+  update: Prisma.XOR<Prisma.EdirCommitteeUpdateWithoutCommitteeMembersInput, Prisma.EdirCommitteeUncheckedUpdateWithoutCommitteeMembersInput>
+  create: Prisma.XOR<Prisma.EdirCommitteeCreateWithoutCommitteeMembersInput, Prisma.EdirCommitteeUncheckedCreateWithoutCommitteeMembersInput>
+  where?: Prisma.EdirCommitteeWhereInput
+}
+
+export type EdirCommitteeUpdateToOneWithWhereWithoutCommitteeMembersInput = {
+  where?: Prisma.EdirCommitteeWhereInput
+  data: Prisma.XOR<Prisma.EdirCommitteeUpdateWithoutCommitteeMembersInput, Prisma.EdirCommitteeUncheckedUpdateWithoutCommitteeMembersInput>
+}
+
+export type EdirCommitteeUpdateWithoutCommitteeMembersInput = {
+  committeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  effectiveFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEdircommitteeByTenantIdNestedInput
+  edirWorkspaceRef?: Prisma.EdirWorkspaceUpdateOneRequiredWithoutEdircommitteeByEdirWorkspaceIdNestedInput
+  edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutCommitteeRefNestedInput
+}
+
+export type EdirCommitteeUncheckedUpdateWithoutCommitteeMembersInput = {
+  committeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.StringFieldUpdateOperationsInput | string
+  edirWorkspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  effectiveFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutCommitteeRefNestedInput
+}
+
 export type EdirCommitteeCreateWithoutEdirofficeholderassignmentByCommitteeIdInput = {
   committeeId?: string
   name: string
@@ -616,6 +710,7 @@ export type EdirCommitteeCreateWithoutEdirofficeholderassignmentByCommitteeIdInp
   createdAt?: Date | string
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEdircommitteeByTenantIdInput
   edirWorkspaceRef: Prisma.EdirWorkspaceCreateNestedOneWithoutEdircommitteeByEdirWorkspaceIdInput
+  committeeMembers?: Prisma.EdirCommitteeMemberCreateNestedManyWithoutCommitteeRefInput
 }
 
 export type EdirCommitteeUncheckedCreateWithoutEdirofficeholderassignmentByCommitteeIdInput = {
@@ -627,6 +722,7 @@ export type EdirCommitteeUncheckedCreateWithoutEdirofficeholderassignmentByCommi
   effectiveFrom?: Date | string | null
   effectiveTo?: Date | string | null
   createdAt?: Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedCreateNestedManyWithoutCommitteeRefInput
 }
 
 export type EdirCommitteeCreateOrConnectWithoutEdirofficeholderassignmentByCommitteeIdInput = {
@@ -654,6 +750,7 @@ export type EdirCommitteeUpdateWithoutEdirofficeholderassignmentByCommitteeIdInp
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEdircommitteeByTenantIdNestedInput
   edirWorkspaceRef?: Prisma.EdirWorkspaceUpdateOneRequiredWithoutEdircommitteeByEdirWorkspaceIdNestedInput
+  committeeMembers?: Prisma.EdirCommitteeMemberUpdateManyWithoutCommitteeRefNestedInput
 }
 
 export type EdirCommitteeUncheckedUpdateWithoutEdirofficeholderassignmentByCommitteeIdInput = {
@@ -665,6 +762,7 @@ export type EdirCommitteeUncheckedUpdateWithoutEdirofficeholderassignmentByCommi
   effectiveFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedUpdateManyWithoutCommitteeRefNestedInput
 }
 
 export type EdirCommitteeCreateManyTenantRefInput = {
@@ -685,6 +783,7 @@ export type EdirCommitteeUpdateWithoutTenantRefInput = {
   effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   edirWorkspaceRef?: Prisma.EdirWorkspaceUpdateOneRequiredWithoutEdircommitteeByEdirWorkspaceIdNestedInput
+  committeeMembers?: Prisma.EdirCommitteeMemberUpdateManyWithoutCommitteeRefNestedInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutCommitteeRefNestedInput
 }
 
@@ -696,6 +795,7 @@ export type EdirCommitteeUncheckedUpdateWithoutTenantRefInput = {
   effectiveFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedUpdateManyWithoutCommitteeRefNestedInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutCommitteeRefNestedInput
 }
 
@@ -727,6 +827,7 @@ export type EdirCommitteeUpdateWithoutEdirWorkspaceRefInput = {
   effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEdircommitteeByTenantIdNestedInput
+  committeeMembers?: Prisma.EdirCommitteeMemberUpdateManyWithoutCommitteeRefNestedInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutCommitteeRefNestedInput
 }
 
@@ -738,6 +839,7 @@ export type EdirCommitteeUncheckedUpdateWithoutEdirWorkspaceRefInput = {
   effectiveFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   effectiveTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  committeeMembers?: Prisma.EdirCommitteeMemberUncheckedUpdateManyWithoutCommitteeRefNestedInput
   edirofficeholderassignmentByCommitteeId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutCommitteeRefNestedInput
 }
 
@@ -757,10 +859,12 @@ export type EdirCommitteeUncheckedUpdateManyWithoutEdirWorkspaceRefInput = {
  */
 
 export type EdirCommitteeCountOutputType = {
+  committeeMembers: number
   edirofficeholderassignmentByCommitteeId: number
 }
 
 export type EdirCommitteeCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  committeeMembers?: boolean | EdirCommitteeCountOutputTypeCountCommitteeMembersArgs
   edirofficeholderassignmentByCommitteeId?: boolean | EdirCommitteeCountOutputTypeCountEdirofficeholderassignmentByCommitteeIdArgs
 }
 
@@ -772,6 +876,13 @@ export type EdirCommitteeCountOutputTypeDefaultArgs<ExtArgs extends runtime.Type
    * Select specific fields to fetch from the EdirCommitteeCountOutputType
    */
   select?: Prisma.EdirCommitteeCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * EdirCommitteeCountOutputType without action
+ */
+export type EdirCommitteeCountOutputTypeCountCommitteeMembersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.EdirCommitteeMemberWhereInput
 }
 
 /**
@@ -793,6 +904,7 @@ export type EdirCommitteeSelect<ExtArgs extends runtime.Types.Extensions.Interna
   createdAt?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   edirWorkspaceRef?: boolean | Prisma.EdirWorkspaceDefaultArgs<ExtArgs>
+  committeeMembers?: boolean | Prisma.EdirCommittee$committeeMembersArgs<ExtArgs>
   edirofficeholderassignmentByCommitteeId?: boolean | Prisma.EdirCommittee$edirofficeholderassignmentByCommitteeIdArgs<ExtArgs>
   _count?: boolean | Prisma.EdirCommitteeCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["edirCommittee"]>
@@ -838,6 +950,7 @@ export type EdirCommitteeOmit<ExtArgs extends runtime.Types.Extensions.InternalA
 export type EdirCommitteeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   edirWorkspaceRef?: boolean | Prisma.EdirWorkspaceDefaultArgs<ExtArgs>
+  committeeMembers?: boolean | Prisma.EdirCommittee$committeeMembersArgs<ExtArgs>
   edirofficeholderassignmentByCommitteeId?: boolean | Prisma.EdirCommittee$edirofficeholderassignmentByCommitteeIdArgs<ExtArgs>
   _count?: boolean | Prisma.EdirCommitteeCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -855,6 +968,7 @@ export type $EdirCommitteePayload<ExtArgs extends runtime.Types.Extensions.Inter
   objects: {
     tenantRef: Prisma.$PlatformTenantPayload<ExtArgs>
     edirWorkspaceRef: Prisma.$EdirWorkspacePayload<ExtArgs>
+    committeeMembers: Prisma.$EdirCommitteeMemberPayload<ExtArgs>[]
     edirofficeholderassignmentByCommitteeId: Prisma.$EdirOfficeHolderAssignmentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -1262,6 +1376,7 @@ export interface Prisma__EdirCommitteeClient<T, Null = never, ExtArgs extends ru
   readonly [Symbol.toStringTag]: "PrismaPromise"
   tenantRef<T extends Prisma.PlatformTenantDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformTenantDefaultArgs<ExtArgs>>): Prisma.Prisma__PlatformTenantClient<runtime.Types.Result.GetResult<Prisma.$PlatformTenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   edirWorkspaceRef<T extends Prisma.EdirWorkspaceDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EdirWorkspaceDefaultArgs<ExtArgs>>): Prisma.Prisma__EdirWorkspaceClient<runtime.Types.Result.GetResult<Prisma.$EdirWorkspacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  committeeMembers<T extends Prisma.EdirCommittee$committeeMembersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EdirCommittee$committeeMembersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EdirCommitteeMemberPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   edirofficeholderassignmentByCommitteeId<T extends Prisma.EdirCommittee$edirofficeholderassignmentByCommitteeIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EdirCommittee$edirofficeholderassignmentByCommitteeIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EdirOfficeHolderAssignmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1698,6 +1813,30 @@ export type EdirCommitteeDeleteManyArgs<ExtArgs extends runtime.Types.Extensions
    * Limit how many EdirCommittees to delete.
    */
   limit?: number
+}
+
+/**
+ * EdirCommittee.committeeMembers
+ */
+export type EdirCommittee$committeeMembersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the EdirCommitteeMember
+   */
+  select?: Prisma.EdirCommitteeMemberSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the EdirCommitteeMember
+   */
+  omit?: Prisma.EdirCommitteeMemberOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.EdirCommitteeMemberInclude<ExtArgs> | null
+  where?: Prisma.EdirCommitteeMemberWhereInput
+  orderBy?: Prisma.EdirCommitteeMemberOrderByWithRelationInput | Prisma.EdirCommitteeMemberOrderByWithRelationInput[]
+  cursor?: Prisma.EdirCommitteeMemberWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.EdirCommitteeMemberScalarFieldEnum | Prisma.EdirCommitteeMemberScalarFieldEnum[]
 }
 
 /**

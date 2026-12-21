@@ -121,7 +121,7 @@ export function InfoRow({
   rightAccessory,
 }: {
   label: string | ReactElement;
-  value: string;
+  value: string | ReactElement | (() => ReactElement);
   rightAccessory?: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -148,7 +148,7 @@ export function InfoRow({
               { color: colors.onSurface },
             ]}
           >
-            {value}
+            {typeof value === "function" ? value() : value}
           </Text>
           {rightAccessory}
         </View>
@@ -157,7 +157,7 @@ export function InfoRow({
           disableTranslation
           style={[styles.infoValue, { color: colors.onSurface }]}
         >
-          {value}
+          {typeof value === "function" ? value() : value}
         </Text>
       )}
     </View>

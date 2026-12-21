@@ -13,6 +13,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { segmentColor, type EligiblePosition } from "./types";
+import { scale } from "react-native-size-matters";
 
 export type HubState =
   | { kind: "spin"; label: string }
@@ -230,16 +231,16 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   hubAction: {
-    fontSize: 18,
+    fontSize: scale(18),
     fontFamily: "PlusJakartaSansBold",
     letterSpacing: 1,
   },
   hubCaption: {
-    fontSize: 10,
+    fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   hubRound: {
-    fontSize: 24,
+    fontSize: scale(24),
     fontFamily: "PlusJakartaSansBold",
   },
 });
