@@ -41,7 +41,6 @@ export async function EdirFinancePage({ params, searchParams, view, standalonePa
   let initial: FinancePage = { schedule: null, schedules: [], members: [], obligations: [], eventAssistance: [] };
   let loadError = false;
   let canRecordContributions = false;
-  let canConfigureContributionSchedule = false;
   if (memberView) {
     const response = await fetch(`${getApiOrigin()}/api/member-portal/${encodeURIComponent(context.value.tenantId)}/EDIR/contributions`, { headers: { cookie }, cache: "no-store" }).catch(() => null);
     if (!response?.ok) loadError = true;
@@ -58,9 +57,8 @@ export async function EdirFinancePage({ params, searchParams, view, standalonePa
     const actionsResponse = await fetch(`${prefix}/available-actions?workspaceId=${encodeURIComponent(context.value.workspaceId)}`, { headers: { cookie }, cache: "no-store" }).catch(() => null);
     if (!actionsResponse?.ok) loadError = true;
     else {
-      const actions = await actionsResponse.json() as { readContributions?: boolean; recordContributions?: boolean; configureContributionSchedule?: boolean };
+      const actions = await actionsResponse.json() as { readContributions?: boolean; recordContributions?: boolean };
       canRecordContributions = !!actions.recordContributions;
-      canConfigureContributionSchedule = !!actions.configureContributionSchedule;
       if (!actions.readContributions) loadError = true;
       else {
         const response = await fetch(`${prefix}/${encodeURIComponent(context.value.workspaceId)}/contributions`, { headers: { cookie }, cache: "no-store" }).catch(() => null);
@@ -71,6 +69,6 @@ export async function EdirFinancePage({ params, searchParams, view, standalonePa
   } else loadError = true;
   const title = standalonePage === "assigned-activities" ? "Duty Rotation" : view === "contributions" ? "Contributions" : "Penalty Fee";
   return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole} pageTitle={memberView && standalonePage !== "assigned-activities" ? `My ${title}` : title}>
-    <EdirContributions key={`${context.value.tenantId}:${context.value.workspaceId ?? "member"}:${view}:${standalonePage ?? "register"}`} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} canRecordContributions={canRecordContributions} canConfigureContributionSchedule={canConfigureContributionSchedule} initial={initial} loadError={loadError} view={view} focusPaymentRequestId={focusPaymentRequestId} focusObligationId={focusObligationId} standalonePage={standalonePage} />
+    <EdirContributions key={`${context.value.tenantId}:${context.value.workspaceId ?? "member"}:${view}:${standalonePage ?? "register"}`} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} canRecordContributions={canRecordContributions} initial={initial} loadError={loadError} view={view} focusPaymentRequestId={focusPaymentRequestId} focusObligationId={focusObligationId} standalonePage={standalonePage} />
   </ContextLanding>;
 }

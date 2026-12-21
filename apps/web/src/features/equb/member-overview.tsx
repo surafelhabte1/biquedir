@@ -62,14 +62,17 @@ export function MemberOverview({ cycles, selectedCycleId, tenantId, workspaceId 
     { label: t("Total remaining"), value: money(String(totalRemaining), selectedCycle.currency), hint: t("Remaining across all rounds"), tone: "amber" },
   ];
 
-  const dueRounds = new Map<number, { outstanding: number }>();
+  const dueRounds = new Map<number, { outstanding: number; status: string }>();
   for (const position of positions) for (const round of position.rounds) {
     if (round.roundNo === null) continue;
-    const current = dueRounds.get(round.roundNo) ?? { outstanding: 0 };
+    const current = dueRounds.get(round.roundNo) ?? { outstanding: 0, status: "UNPAID" };
     const share = position.myShare ?? 1;
     current.outstanding += (Number(round.outstandingAmount)
       + Number(round.additionalOutstandingAmount ?? 0)
       + Number(round.penaltyOutstandingAmount ?? 0)) * share;
+    if (round.status === "IN_REVIEW" || (current.status !== "IN_REVIEW" && round.status === "PARTIALLY_PAID")) {
+      current.status = round.status;
+    }
     dueRounds.set(round.roundNo, current);
   }
   const unpaidRounds = [...dueRounds.entries()]
@@ -105,11 +108,13 @@ export function MemberOverview({ cycles, selectedCycleId, tenantId, workspaceId 
       <SectionCard title={t("Due payments")}>
         {unpaidRounds.length ? <>
           <ul className="member-due-rounds">
-            {unpaidRounds.map(([roundNo, round]) => <li key={roundNo}>
-              <span>{t("Round {number}", { number: roundNo })}</span>
-              <strong>{money(String(round.outstanding), selectedCycle.currency)}</strong>
-              <StatusBadge status="UNPAID" />
-            </li>)}
+            {unpaidRounds.map(([roundNo, round]) => {
+              return <li key={roundNo}>
+                <span>{t("Round {number}", { number: roundNo })}</span>
+                <strong>{money(String(round.outstanding), selectedCycle.currency)}</strong>
+                <StatusBadge status={round.status} label={round.status === "PARTIALLY_PAID" ? t("Partially paid") : undefined} />
+              </li>;
+            })}
           </ul>
           <a className="ui-button ui-button--primary member-open-collections" href={equbPath(tenantId, "savings", workspaceId, selectedCycle.cycleId)}>{t("Open collections")}</a>
         </> : <p className="ui-muted member-no-payment-needed">{t("No opened rounds have an unpaid balance.")}</p>}

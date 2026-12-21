@@ -290,6 +290,10 @@ export const UpdateParticipantProfileSchema = z.strictObject({
   identityType: IdentifierTypeSchema.or(z.literal("")).nullable().optional(),
   identityValue: z.string().trim().max(200).or(z.literal("")).nullable().optional(),
   role: z.string().trim().max(50).nullable().optional(),
+  /** A photo uploaded for the member (file purpose "profile-photo"); null removes the current one. */
+  profilePhotoFileId: z.uuid().nullable().optional(),
+  /** Registration: use the photo only if the person has none yet. */
+  keepExistingPhoto: z.boolean().optional(),
 }).superRefine((value, context) => {
   // An identifier is one fact in two boxes, so neither stands alone.
   const type = value.identityType ? String(value.identityType) : "";

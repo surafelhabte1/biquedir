@@ -102,6 +102,43 @@ export async function preparePhoto(file: File, t: (text: string) => string): Pro
 }
 
 /**
+ * The photo a person already has, shown when adding them to another EDIR or EQUB.
+ * Fetched through the phone lookup, since the officer may not share an organization
+ * with them yet. One photo per person, so nothing is asked for here.
+ */
+export function ExistingProfilePhoto({ id, tenantId, product, phone, scopeId, name }: {
+  id: string;
+  tenantId: string;
+  product: "EDIR" | "EQUB";
+  phone: string;
+  scopeId: string;
+  name?: string | null;
+}) {
+  const t = useT();
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    let live = true, url: string | undefined;
+    fetch(`/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/${product.toLowerCase()}/photo`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, scopeId }),
+    })
+      .then((response) => (response.ok ? response.blob() : null))
+      .then((blob) => { if (blob && live) { url = URL.createObjectURL(blob); setSrc(url); } })
+      .catch(() => undefined);
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [tenantId, product, phone, scopeId]);
+  return <Field id={id} label={t("Profile photo")} hint={t("They already have a profile photo, so it is used here. Photo changes go through their profile.")}>
+    <div className="ui-photo-picker">
+      <span className="ui-avatar ui-photo-picker__preview" aria-hidden="true">
+        {src ? <img src={src} alt="" /> : <span>{initials(name)}</span>}
+      </span>
+    </div>
+  </Field>;
+}
+
+/**
  * Optional profile photo in a registration form. The photo is uploaded to the
  * organization right away and the form submits its file id.
  */

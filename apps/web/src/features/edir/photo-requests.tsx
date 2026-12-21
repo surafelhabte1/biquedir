@@ -9,8 +9,8 @@ import { formatEthiopian } from "../../i18n/ethiopian.ts";
 type PhotoRequest = {
   requestId: string;
   userId: string;
-  membershipId: string;
-  memberNumber: string;
+  membershipId?: string;
+  memberNumber?: string;
   memberName: string;
   /** Asked by the successor now heading the household. */
   successor?: boolean;
@@ -25,12 +25,14 @@ async function message(response: Response, fallback: string) {
 }
 
 /**
- * Members' requests for a new profile photo, for the EDIR's officers to approve or reject.
- * Shows nothing when no request is waiting.
+ * Members' requests for a new profile photo, for the officers of an EDIR or an EQUB to
+ * approve or reject. Shows nothing when no request is waiting.
  */
-export function PhotoRequests({ tenantId, workspaceId, onDecided }: { tenantId: string; workspaceId: string; onDecided?: () => void }) {
+export function PhotoRequests({ tenantId, workspaceId, onDecided, product = "EDIR" }: { tenantId: string; workspaceId: string; onDecided?: () => void; product?: "EDIR" | "EQUB" }) {
   const t = useT();
-  const base = `/api/profile-photos/tenants/${encodeURIComponent(tenantId)}/edir/${encodeURIComponent(workspaceId)}/requests`;
+  const base = product === "EQUB"
+    ? `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/photo-requests`
+    : `/api/profile-photos/tenants/${encodeURIComponent(tenantId)}/edir/${encodeURIComponent(workspaceId)}/requests`;
   const [requests, setRequests] = useState<PhotoRequest[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -78,7 +80,7 @@ export function PhotoRequests({ tenantId, workspaceId, onDecided }: { tenantId: 
           </div>
           <div className="edir-photo-requests__who">
             <strong>{request.memberName}</strong>
-            <small>{t("Member number")} {request.memberNumber}{request.successor ? ` · ${t("Household successor")}` : ""} · {formatEthiopian(request.submittedAt, locale, "dateTime")}</small>
+            <small>{request.memberNumber ? <>{t("Member number")} {request.memberNumber}{request.successor ? ` · ${t("Household successor")}` : ""} · </> : null}{formatEthiopian(request.submittedAt, locale, "dateTime")}</small>
           </div>
           <div className="edir-photo-requests__actions">
             {request.ownRequest

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  BadRequestException, ForbiddenException, UnauthorizedException,
+  BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException,
 } from "@nestjs/common";
 import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
 import { withTenantTransaction } from "@biquedir/database";
@@ -8,6 +8,7 @@ import { SharedValidation } from "@biquedir/validation";
 import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../identity-access/authenticated-request.js";
+import { photoPath } from "../profile-photos/profile-photo.service.js";
 
 /** What the number turned out to be. */
 export type MemberResolution = {
@@ -28,6 +29,8 @@ export type MemberResolution = {
     phone: string | null;
     alternatePhone: string | null;
     email: string | null;
+    /** When their approved profile photo last changed; null when they have none. */
+    profilePhotoUpdatedAt: string | null;
   };
 };
 
@@ -40,6 +43,9 @@ type Row = {
   phone: string | null;
   alternate_phone: string | null;
   email: string | null;
+  profile_photo_key: string | null;
+  profile_photo_media_type: string | null;
+  profile_photo_updated_at: Date | null;
 };
 
 /**
@@ -49,6 +55,43 @@ type Row = {
  * "this number already exists" and nowhere to go.
  */
 export class MemberResolveService {
+  /**
+   * The approved profile photo of the person a number belongs to, for the officer
+   * adding them, who may not share an organization with them yet. Same permission
+   * as the lookup itself; the lookup that showed the photo exists was recorded.
+   */
+  async photo(headers: Headers, tenantId: string, product: "EDIR" | "EQUB", input: unknown) {
+    const body = input as { phone?: unknown; scopeId?: unknown };
+    const scopeId = typeof body?.scopeId === "string" && SharedValidation.UuidSchema.safeParse(body.scopeId).success ? body.scopeId : undefined;
+    if (product === "EDIR" && !scopeId) throw new BadRequestException("Choose an EDIR workspace before checking a member phone number.");
+    const parsed = SharedValidation.EthiopianPhoneSchema.safeParse(body?.phone);
+    if (!parsed.success) throw new BadRequestException("Enter a valid Ethiopian mobile number.");
+    const request = {
+      permissionCode: product === "EDIR" ? "EDIR_MEMBERSHIP_CREATE" : "EQUB_PARTICIPATION_CREATE",
+      domainScope: product,
+      productCode: product,
+      resourceType: `${product}_WORKSPACE`,
+      ...(product === "EDIR" && scopeId ? { resourceId: scopeId } : {}),
+    } as const;
+    const now = new Date();
+    try {
+      const resolved = await resolveAuthorizedRequest(headers, tenantId, request, now);
+      const row = await withTenantTransaction(resolved.tenant.tenantId, async (tx) => {
+        await Authorization.authorizeTenantOperation(resolved.tenant, request, now, tx);
+        const rows = await tx.$queryRaw<Row[]>`
+          SELECT * FROM platform.resolve_member_by_phone(${parsed.data}, ${resolved.tenant.tenantId}::uuid)`;
+        return rows[0];
+      });
+      if (!row?.profile_photo_key) throw new NotFoundException();
+      return { path: await photoPath(row.profile_photo_key), mediaType: row.profile_photo_media_type ?? "image/jpeg" };
+    } catch (error) {
+      if (error instanceof AuthenticationRequiredError) throw new UnauthorizedException();
+      if (error instanceof Permissions.AuthorizationDeniedError || error instanceof TenantContext.TenantContextResolutionError)
+        throw new ForbiddenException();
+      throw error;
+    }
+  }
+
   resolve(headers: Headers, tenantId: string, product: "EDIR" | "EQUB", input: unknown) {
     const now = new Date();
     const body = input as { phone?: unknown; scopeId?: unknown };
@@ -86,6 +129,7 @@ export class MemberResolveService {
             phone: row.phone,
             alternatePhone: row.alternate_phone,
             email: row.email,
+            profilePhotoUpdatedAt: row.profile_photo_key ? row.profile_photo_updated_at?.toISOString() ?? null : null,
           };
 
           // Reading someone's identity is worth a record of its own, since the

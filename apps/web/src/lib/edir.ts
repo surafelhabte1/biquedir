@@ -323,7 +323,7 @@ export async function requestEdir(
           ? "A person with this identifier is already recorded. Search existing people before creating another."
           : operation === "register"
             ? "This person may already have a membership in this Edir. Check the register and confirm registration is open."
-            : "This Edir is already configured or is no longer in setup. Refresh to see its current status.";
+            : validationMessage ?? "This Edir is already configured or is no longer in setup. Refresh to see its current status.";
     const message =
       response.status === 401
         ? "Your session has ended. Sign in again."

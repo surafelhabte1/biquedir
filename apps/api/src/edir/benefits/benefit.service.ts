@@ -2,13 +2,14 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { addisCalendarDate, addisDayStart } from "../../bootstrap/time.js";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { EdirValidation } from "@biquedir/validation";
-import { edirOperation, ownedWorkspace, audit, isEdirChairperson, requireEdirChairperson } from "../workspace/edir-operation.js";
+import { edirOperation, ownedWorkspace, audit, isEdirOfficer, requireEdirOfficer } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { validateInstallment } from "../../finance/payment-recording.js";
 import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications, membershipUserId } from "../../platform/notifications/in-app.js";
 import { queueSms, renderSmsTemplate } from "../../comms/emit-sms.js";
 import { householdAccountId, householdHeadContacts } from "../household-access.js";
+import { endHouseholdHeadOffice } from "../household-office.js";
 import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
 
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
@@ -48,7 +49,7 @@ async function markSupportedFamilyMemberDeceased(
     await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid AND edir_membership_id=${membershipId}::uuid FOR UPDATE`;
     const membership = await tx.edirMembership.findFirst({
       where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: membershipId },
-      select: { headLifeStatus: true, userId: true, currentHeadUserId: true },
+      select: { headLifeStatus: true, userId: true, currentHeadUserId: true, memberRole: true },
     });
     if (!membership || membership.headLifeStatus === "DECEASED") return;
     // headLifeStatus describes the current head. A death recorded for a head who
@@ -57,13 +58,19 @@ async function markSupportedFamilyMemberDeceased(
       ? await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: benefitCase.deathEventId }, select: { subjectUserId: true } })
       : null;
     if (event?.subjectUserId && event.subjectUserId !== (membership.currentHeadUserId ?? membership.userId)) return;
+    // The head's office ends with them; the household stays a member household.
+    const endedOffices = await endHouseholdHeadOffice(tx, tenantId, workspaceId, membership.currentHeadUserId ?? membership.userId, new Date());
+    const formerOffice = membership.memberRole !== "MEMBER" ? membership.memberRole : null;
     await tx.edirMembership.update({
       where: { edirMembershipId: membershipId },
-      data: { headLifeStatus: "DECEASED" },
+      data: { headLifeStatus: "DECEASED", ...(formerOffice ? { memberRole: "MEMBER" } : {}) },
     });
     await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", membershipId, "EDIR_HOUSEHOLD_HEAD_MARKED_DECEASED_BY_SUPPORT", {
-      before: { "Head of the household life status": membership.headLifeStatus },
-      after: { "Head of the household life status": "DECEASED" },
+      before: { "Head of the household life status": membership.headLifeStatus, ...(formerOffice ? { "Household role": formerOffice } : {}) },
+      after: {
+        "Head of the household life status": "DECEASED",
+        ...(formerOffice || endedOffices.length ? { "Household role": "MEMBER", "Office": `${(formerOffice ?? endedOffices[0]).toLowerCase()} office ended on the head's death` } : {}),
+      },
       ...(benefitCase.deathEventId ? { deathEventId: benefitCase.deathEventId } : {}),
     });
     return;
@@ -468,7 +475,7 @@ export class EdirBenefitService {
       ]);
       return {
         serverDate: addisCalendarDate(now),
-        permissions: { canCancelReports: await isEdirChairperson(tx, context, workspace, now) },
+        permissions: { canCancelReports: await isEdirOfficer(tx, context, workspace, now) },
         amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         memberships: memberships.map((member) => {
           const reported = new Set(events.filter((event) => event.subjectMembershipId === member.edirMembershipId && event.status !== DEATH_REPORT_REJECTED).map((event) => event.subjectUserId));
@@ -528,7 +535,7 @@ export class EdirBenefitService {
 
   removeOrCancelReport(headers: Headers, tenant: string, workspace: string, eventId: string, input: unknown) {
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       return removeOrCancelDeathReport(tx, tenantId, actor, eventId, input, now, { workspaceId: workspace });
     });
@@ -676,7 +683,7 @@ export class EdirBenefitService {
         data: {
           ...(data.activityType !== undefined ? { activityType: data.activityType as string } : {}),
           ...(scheduledDate ? { scheduledDate } : {}),
-          ...(data.note !== undefined ? { note: data.note.trim() || null } : {}),
+          ...(data.note !== undefined ? { note: typeof data.note === "string" ? data.note.trim() || null : null } : {}),
           ...(data.role !== undefined ? { assignmentRole: data.role as "COORDINATOR" | "MEMBER" } : {}),
         },
       });

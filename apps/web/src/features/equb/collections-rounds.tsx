@@ -1,7 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
-import { addisCalendarDate } from "../../i18n/ethiopian.ts";
+import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";
 import type {
   EqubBankAccount, EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
   EqubCollectionCellDetail, EqubSavingPenalty,
@@ -10,12 +10,245 @@ import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
   Field, Input, Select, EvidenceUpload, DirectoryToolbar, ConfirmationDialog,
 } from "../../components/ui";
+import { ExportMenu, type ExportTranslate } from "../../components/ui/export-menu";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { evidenceHint, isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
 import { equbRequest } from "./request";
 
 const ROUNDS_PER_PAGE = 5;
+
+const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+function exportStem(name: string) {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa" }).format(new Date());
+  const safe = name.normalize("NFKC").replaceAll(/[\\/:*?"<>|]+/g, " ").replaceAll(/\s+/g, "-").replaceAll(/^-+|-+$/g, "") || "equb-collections";
+  return `${safe}-${date}`;
+}
+
+function downloadExport(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportStatus(status: string, t: ExportTranslate) {
+  if (status === "PAID") return t("Paid");
+  if (status === "PARTIALLY_PAID") return t("Partially paid");
+  if (status === "IN_REVIEW") return t("In review");
+  return t("Unpaid");
+}
+
+function exportMoney(value: number, currency: string) {
+  return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+}
+
+type OfficerNames = Partial<Record<"CHAIRPERSON" | "SECRETARY" | "COLLECTOR", string>>;
+
+function exportRows(round: EqubRoundGroup, t: ExportTranslate) {
+  return round.members.map(member => {
+    const expected = Number(member.expectedAmount) + Number(member.additionalExpectedAmount || 0) + Number(member.penaltyChargedAmount || 0);
+    const paid = Number(member.paidAmount) + Number(member.additionalPaidAmount || 0) + Number(member.penaltyPaidAmount || 0);
+    const remaining = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) + Number(member.penaltyOutstanding || 0);
+    const status = memberStatus(member).status;
+    return {
+      name: member.personName ?? t("Name unavailable"),
+      positions: member.positions.join(", "),
+      expected,
+      paid,
+      remaining,
+      paymentDate: member.paymentDate ?? "",
+      status: exportStatus(status, t),
+      currency: member.currency,
+    };
+  });
+}
+
+async function downloadCollectionPdf(rounds: EqubRoundGroup[], workspaceName: string, fileStem: string, officers: OfficerNames, t: ExportTranslate) {
+  const now = formatEthiopian(new Date().toISOString(), t.locale, "dateTime");
+  const cell = (value: string) => escapeHtml(value).replaceAll("\n", "<br>");
+  const roundSections = rounds.map(round => {
+    const rows = exportRows(round, t);
+    const dueDate = round.dueDate ? formatEthiopian(round.dueDate, t.locale, "date") : "—";
+    return `<section class="eq-report-round">
+      <div class="eq-report-round-head"><h2>${cell(t("Round {number}", { number: round.roundNo }))}</h2><span>${cell(round.label)} · ${cell(dueDate)}</span></div>
+      <table><thead><tr><th>${cell(t("Name"))}</th><th>${cell(t("Position"))}</th><th>${cell(t("Expected"))}</th><th>${cell(t("Paid"))}</th><th>${cell(t("Remaining"))}</th><th>${cell(t("Payment date"))}</th><th>${cell(t("Status"))}</th></tr></thead>
+      <tbody>${rows.map(row => `<tr><td>${cell(row.name)}</td><td>${cell(row.positions)}</td><td>${cell(exportMoney(row.expected, row.currency))}</td><td>${cell(exportMoney(row.paid, row.currency))}</td><td>${cell(exportMoney(row.remaining, row.currency))}</td><td>${cell(row.paymentDate ? formatEthiopian(row.paymentDate, t.locale, "date") : "—")}</td><td>${cell(row.status)}</td></tr>`).join("")}</tbody></table>
+    </section>`;
+  }).join("");
+  const title = t("Collections");
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:fixed;left:0;top:0;width:1040px;height:0;overflow:hidden;pointer-events:none;z-index:-1;";
+  const report = document.createElement("div");
+  report.className = "eq-collection-report";
+  report.style.cssText = "width:1040px;background:#fff;";
+  report.innerHTML = `<style>
+    .eq-collection-report,.eq-collection-report *{box-sizing:border-box}
+    .eq-collection-report{font:9pt/1.35 "Segoe UI","Nyala","Noto Sans Ethiopic",Arial,sans-serif;color:#10202e;margin:0;padding:0}
+    .eq-collection-report .eq-report-header{display:flex;justify-content:space-between;align-items:end;border-bottom:3px solid #0f4c5c;padding-bottom:8px;margin-bottom:14px}
+    .eq-collection-report .eq-report-header h1{color:#0f4c5c;font-size:17pt;margin:2px 0 0;font-weight:700}
+    .eq-collection-report .eq-report-brand{font-size:8pt;font-weight:700;letter-spacing:.08em;color:#0f4c5c}
+    .eq-collection-report .eq-report-header p{margin:0;text-align:right;color:#526170}
+    .eq-collection-report .eq-report-header p strong{color:#10202e}
+    .eq-collection-report .eq-report-round{margin-bottom:16px}
+    .eq-collection-report .eq-report-round-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 8px;break-after:avoid}
+    .eq-collection-report .eq-report-round-head h2{font-size:13pt;margin:0;color:#0f4c5c;font-weight:700}
+    .eq-collection-report .eq-report-round-head span{color:#526170}
+    .eq-collection-report table{width:100%;border-collapse:collapse;table-layout:fixed}
+    .eq-collection-report thead{display:table-header-group}
+    .eq-collection-report th{background:#0f4c5c;color:#fff;text-align:left;font-size:8pt;font-weight:700;padding:6px;border:1px solid #0f4c5c}
+    .eq-collection-report td{border:1px solid #dbe3ea;padding:6px;vertical-align:top;overflow-wrap:anywhere}
+    .eq-collection-report tbody tr:nth-child(even) td{background:#f4f7fa}
+    .eq-collection-report tr{break-inside:avoid}
+    .eq-collection-report th:nth-child(1){width:23%}
+    .eq-collection-report th:nth-child(2){width:9%}
+    .eq-collection-report th:nth-child(3),.eq-collection-report th:nth-child(4),.eq-collection-report th:nth-child(5){width:13%}
+    .eq-collection-report th:nth-child(6){width:14%}
+    .eq-collection-report th:nth-child(7){width:12%}
+    .eq-collection-report .eq-report-signatures{margin-top:18px;break-inside:avoid}
+    .eq-collection-report .eq-report-signatures h2{font-size:11pt;color:#0f4c5c;margin:0 0 10px;font-weight:700}
+    .eq-collection-report .eq-report-sign-row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+    .eq-collection-report .eq-report-sign{display:grid;gap:6px}
+    .eq-collection-report .eq-report-sign strong{font-size:9pt}
+    .eq-collection-report .eq-report-sign-name{font-size:8.5pt;color:#526170;min-height:12px}
+    .eq-collection-report .eq-report-sign-field{display:flex;align-items:end;gap:7px}
+    .eq-collection-report .eq-report-sign-field small{flex:0 0 auto;color:#526170;font-size:7.5pt}
+    .eq-collection-report .eq-report-line{display:block;flex:1;border-bottom:1px solid #253746;height:14px}
+  </style>
+  <div class="eq-report-header"><div><div class="eq-report-brand">BIQUEDIR</div><h1>${escapeHtml(workspaceName)} · ${escapeHtml(title)}</h1></div><p>${escapeHtml(t("Generated"))}<br><strong>${escapeHtml(now)}</strong></p></div>
+  ${roundSections}
+  <section class="eq-report-signatures"><h2>${escapeHtml(t("Signatures"))}</h2><div class="eq-report-sign-row">${(["CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const).map(role => `<div class="eq-report-sign"><strong>${escapeHtml(t(role[0] + role.slice(1).toLowerCase()))}</strong><span class="eq-report-sign-name">${escapeHtml(officers[role] ?? "")}</span><div class="eq-report-sign-field"><small>${escapeHtml(t("Signature"))}</small><span class="eq-report-line"></span></div><div class="eq-report-sign-field"><small>${escapeHtml(t("Date"))}</small><span class="eq-report-line"></span></div></div>`).join("")}</div></section>`;
+  host.appendChild(report);
+  document.body.appendChild(host);
+  try {
+    const html2pdf = (await import("html2pdf.js")).default;
+    const pdf = await html2pdf().set({
+      filename: `${fileStem}.pdf`,
+      margin: [10, 8, 12, 8],
+      image: { type: "jpeg", quality: 0.98 },
+      enableLinks: false,
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        windowWidth: 1120,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: (clonedDoc: Document) => {
+          clonedDoc.querySelectorAll("head style, head link[rel='stylesheet']").forEach(el => el.remove());
+        },
+      },
+      jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+      // pagebreak is supported at runtime by html2pdf.js even though its .d.ts omits it.
+      pagebreak: { mode: ["css", "legacy"] },
+    } as Record<string, unknown> as never).from(report).toPdf().get("pdf");
+    const totalPages = pdf.internal.getNumberOfPages();
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    for (let i = 1; i <= totalPages; i++) {
+      pdf.setPage(i);
+      const pdfExt = pdf as typeof pdf & {
+        saveGraphicsState?: () => void;
+        restoreGraphicsState?: () => void;
+        setGState?: (gState: unknown) => void;
+        GState?: new (opts: { opacity: number }) => unknown;
+      };
+      if (pdfExt.saveGraphicsState && pdfExt.restoreGraphicsState && pdfExt.setGState && pdfExt.GState) {
+        pdfExt.saveGraphicsState();
+        pdfExt.setGState(new pdfExt.GState({ opacity: 0.07 }));
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(64);
+        pdf.setTextColor(15, 76, 92);
+        pdf.text("BIQUEDIR", pageWidth / 2, pageHeight / 2, { align: "center", baseline: "middle", angle: 35 });
+        pdfExt.restoreGraphicsState();
+      }
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.setTextColor(101, 116, 130);
+      pdf.text("BIQUEDIR", 8, pageHeight - 5);
+      pdf.text(`${i} / ${totalPages}`, pageWidth - 8, pageHeight - 5, { align: "right" });
+    }
+    pdf.save(`${fileStem}.pdf`);
+  } finally {
+    host.remove();
+  }
+}
+
+async function exportCollections(rounds: EqubRoundGroup[], workspaceName: string, format: "xlsx" | "pdf", officers: OfficerNames, t: ExportTranslate) {
+  const stem = exportStem(`${workspaceName}-collections`);
+  if (format === "pdf") return downloadCollectionPdf(rounds, workspaceName, stem, officers, t);
+  const ExcelJS = (await import("exceljs")).default;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "BIQUEDIR";
+  workbook.title = `${workspaceName} - ${t("Collections")}`;
+  workbook.created = new Date();
+  const brand = "FF0F4C5C";
+  const border = { style: "thin" as const, color: { argb: "FFC9D3DC" } };
+  const columns = [
+    { key: "name", header: t("Name"), width: 28 }, { key: "positions", header: t("Position"), width: 14 },
+    { key: "expected", header: t("Expected"), width: 16 }, { key: "paid", header: t("Paid"), width: 16 },
+    { key: "remaining", header: t("Remaining"), width: 16 }, { key: "paymentDate", header: t("Payment date"), width: 18 },
+    { key: "status", header: t("Status"), width: 18 },
+  ];
+  for (const round of rounds) {
+    const sheet = workbook.addWorksheet(t("Round {number}", { number: round.roundNo }).slice(0, 31), {
+      views: [{ state: "frozen", ySplit: 5, showGridLines: false }],
+      pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    });
+    sheet.columns = columns;
+    sheet.mergeCells(1, 1, 1, columns.length);
+    sheet.getCell(1, 1).value = workspaceName;
+    sheet.getCell(1, 1).font = { bold: true, size: 16, color: { argb: brand } };
+    sheet.mergeCells(2, 1, 2, columns.length);
+    sheet.getCell(2, 1).value = `${t("Collections")} · ${t("Round {number}", { number: round.roundNo })} · ${round.label}`;
+    sheet.getCell(2, 1).font = { bold: true, size: 12, color: { argb: brand } };
+    sheet.mergeCells(3, 1, 3, columns.length);
+    sheet.getCell(3, 1).value = `${t("Generated")}: ${formatEthiopian(new Date().toISOString(), t.locale, "dateTime")}`;
+    const header = sheet.getRow(5);
+    header.values = columns.map(column => column.header);
+    header.height = 28;
+    header.eachCell(cell => {
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: brand } };
+      cell.alignment = { vertical: "middle", wrapText: true };
+      cell.border = { top: border, left: border, bottom: border, right: border };
+    });
+    const records = exportRows(round, t);
+    records.forEach((record, index) => {
+      const row = sheet.addRow({
+        ...record,
+        paymentDate: record.paymentDate ? formatEthiopian(record.paymentDate, t.locale, "date") : "—",
+      });
+      row.eachCell({ includeEmpty: true }, cell => {
+        cell.alignment = { vertical: "top", wrapText: true };
+        cell.border = { top: border, left: border, bottom: border, right: border };
+        if (index % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7FA" } };
+      });
+      for (const key of ["expected", "paid", "remaining"]) row.getCell(key).numFmt = `"${record.currency}" #,##0.00`;
+    });
+    sheet.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: columns.length } };
+  }
+  const signatures = workbook.addWorksheet(t("Signatures").slice(0, 31), { views: [{ showGridLines: false }] });
+  signatures.columns = [{ width: 24 }, { width: 36 }, { width: 20 }];
+  signatures.mergeCells(1, 1, 1, 3);
+  signatures.getCell(1, 1).value = `${workspaceName} · ${t("Signatures")}`;
+  signatures.getCell(1, 1).font = { bold: true, size: 16, color: { argb: brand } };
+  signatures.addRow([]);
+  signatures.addRow([t("Role"), t("Signature"), t("Date")]);
+  for (const role of ["Chairperson", "Secretary", "Collector"] as const) {
+    const roleKey = role.toUpperCase() as keyof OfficerNames;
+    const row = signatures.addRow([`${t(role)}\n${officers[roleKey] ?? ""}`, "____________________________", "________________"]);
+    row.getCell(1).alignment = { vertical: "middle", wrapText: true };
+    row.height = 32;
+  }
+  signatures.getRow(3).eachCell(cell => { cell.font = { bold: true, color: { argb: "FFFFFFFF" } }; cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: brand } }; });
+  const output = await workbook.xlsx.writeBuffer();
+  downloadExport(new Blob([output as unknown as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${stem}.xlsx`);
+}
 
 // The penalty kinds configured on the setup page (equb-settings "Penalty amounts").
 const PENALTY_LABELS: Record<string, string> = {
@@ -27,27 +260,30 @@ const PENALTY_LABELS: Record<string, string> = {
 };
 
 /**
- * Three states a collector acts on: settled, still owed, or reported by the member
- * and waiting on a decision. Part payment and a missed round are both still owed,
- * so they read as Unpaid with the detail shown beside the badge.
+ * Payment settlement state stays distinct from member-submitted requests awaiting review.
  */
 function memberStatus(member: EqubRoundMemberRow) {
   if (member.hasPendingRequest) return { status: "IN_REVIEW", note: undefined as string | undefined };
-  if (Number(member.penaltyOutstanding) > 0
-    && Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) <= 0) {
+  const savingOutstanding = Number(member.outstandingAmount || 0)
+    + Number(member.additionalOutstandingAmount || 0);
+  const savingPaid = Number(member.paidAmount || 0)
+    + Number(member.additionalPaidAmount || 0);
+  if (Number(member.penaltyOutstanding) > 0 && savingOutstanding <= 0) {
     return { status: "UNPAID", note: "penalty due" };
   }
   if (member.status === "PAID") return { status: "PAID", note: undefined };
   if (member.status === "MISSED") return { status: "UNPAID", note: undefined };
-  if (member.status === "PARTIALLY_PAID") return { status: "UNPAID", note: "part paid" };
+  if (member.status === "PARTIALLY_PAID" || (savingPaid > 0 && savingOutstanding > 0)) {
+    return { status: "PARTIALLY_PAID", note: undefined as string | undefined };
+  }
   return { status: "UNPAID", note: undefined };
 }
 
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
-export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
-  path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
+export function CollectionsRounds({ path, tenantId, workspaceId, workspaceName, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
+  path: string; tenantId: string; workspaceId?: string; workspaceName: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   bankAccounts?: EqubBankAccount[];
 }) { const t = useT();
   const pathname = usePathname();
@@ -68,6 +304,8 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState(false);
+  const [exporting, setExporting] = useState<"xlsx" | "pdf" | null>(null);
+  const [exportError, setExportError] = useState("");
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
   const lock = useRef(false);
 
@@ -195,6 +433,19 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROUNDS_PER_PAGE));
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
+  const exportMemberCount = filtered.reduce((total, round) => total + round.members.length, 0);
+
+  async function runExport(format: "xlsx" | "pdf") {
+    setExporting(format);
+    setExportError("");
+    try {
+      await exportCollections(filtered, workspaceName, format, data?.officers ?? {}, t as ExportTranslate);
+    } catch {
+      setExportError(t("Could not export collections. Try again."));
+    } finally {
+      setExporting(null);
+    }
+  }
   // A round can advance only after its saving payment has started and its winner
   // has been drawn. Per-round plans also require the matching subscription payment.
   const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>(
@@ -235,6 +486,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
 
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Try again")}</Button></Notice>}
+    {exportError && <Notice tone="error" onDismiss={() => setExportError("")}>{exportError}</Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
     {installment?.status === "REJECTED" && installment.reviewNote && <Notice tone="error">{t("Payment rejected")}: {installment.reviewNote}</Notice>}
     {installment?.status === "PAID" && installment.notes?.includes("allocated across") && <Notice tone="success">{t("Your approved payment has been credited across the cycle's {count} round installments. No additional subscription payment is due.", { count: data?.positionCount ?? 0 })}</Notice>}
@@ -247,8 +499,8 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
         : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentSettled ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
-        {canRecord && <DirectoryToolbar
-          action={<Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}
+        {(canRecord || !memberUserId) && <DirectoryToolbar
+          action={<div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: ".5rem" }}>{canRecord && <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}<ExportMenu count={exportMemberCount} busy={exporting} onExport={format => void runExport(format)} t={t as ExportTranslate} menuLabel="Export collections" buttonTitle={t("Export the collection rounds currently shown by your filters.")} compact /></div>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{
@@ -256,6 +508,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
             onChange: value => { setStatusFilter(value); setPage(1); },
             options: [
               { value: "UNPAID", label: t("Unpaid") },
+              { value: "PARTIALLY_PAID", label: t("Partially paid") },
               { value: "PAID", label: t("Paid") },
               { value: "IN_REVIEW", label: t("In review") },
             ],
@@ -316,6 +569,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
                     >
                       <option value="ALL">{t("All statuses")}</option>
                       <option value="PAID">{t("Paid")}</option>
+                      <option value="PARTIALLY_PAID">{t("Partially paid")}</option>
                       <option value="UNPAID">{t("Unpaid")}</option>
                       <option value="IN_REVIEW">{t("In review")}</option>
                     </Select>
@@ -324,8 +578,8 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
                   : <DataTable caption={t("Members in {label}", { label: round.label })}>
                     <thead><tr>
                       {!isMemberView && <th scope="col">{t("Name")}</th>}<th scope="col">{t("Position")}</th><th scope="col">{t("Expected")}</th>
-                      <th scope="col">{t("Paid")}</th><th scope="col">{t("Remaining")}</th><th scope="col">{t("Status")}</th>
-                      <th scope="col">{t("Action")}</th>
+                      <th scope="col">{t("Paid")}</th><th scope="col">{t("Payment date")}</th><th scope="col">{t("Remaining")}</th><th scope="col">{t("Status")}</th>
+                      <th scope="col">{t("Actions")}</th>
                     </tr></thead>
                     <tbody>
                       {filtered.map(member => {
@@ -348,12 +602,13 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
                           <td>{member.positions.join(", ")}</td>
                           <td>{money(String(rowExpected), member.currency)}</td>
                           <td>{money(String(rowPaid), member.currency)}</td>
+                          <td>{member.paymentDate ? formatDate(member.paymentDate, (t as ExportTranslate).locale) : "—"}</td>
                           <td>{rowOutstanding > 0 ? money(String(rowOutstanding), member.currency) : "—"}</td>
                           <td>
                             {(() => {
                               const state = memberStatus(member);
                               return <>
-                                <StatusBadge status={state.status} />
+                                <StatusBadge status={state.status} label={state.status === "PARTIALLY_PAID" ? t("Partially paid") : undefined} />
                                 {state.note && (
                                   <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{t(state.note)}</div>
                                 )}
@@ -366,13 +621,11 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
                                 : rowSavingDue > 0 ? t("Record payment")
                                 : rowPenaltyDue > 0 ? t("Pay penalty") : t("Open")}
                             </Button>}
-                            {!canRecord && memberUserId && member.userId === memberUserId && (
-                              <Button type="button" variant="secondary" onClick={() => setTarget({ round, member, startPayment: !member.hasPendingRequest && rowSavingDue <= 0 && rowPenaltyDue > 0 })}>
-                                {member.hasPendingRequest ? t("View")
-                                  : rowSavingDue > 0 ? t("Report payment")
-                                  : rowPenaltyDue > 0 ? t("Pay penalty") : t("View")}
-                              </Button>
-                            )}
+                            {!canRecord && (!memberUserId || member.userId === memberUserId) && <Button type="button" variant="secondary" onClick={() => setTarget({ round, member, startPayment: !member.hasPendingRequest && rowSavingDue <= 0 && rowPenaltyDue > 0 })}>
+                              {member.hasPendingRequest ? t("View")
+                                : rowSavingDue > 0 ? t("Report payment")
+                                : rowPenaltyDue > 0 ? t("Pay penalty") : t("Open")}
+                            </Button>}
                           </td>
                         </tr>
                       );})}
@@ -508,7 +761,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const [penaltySel, setPenaltySel] = useState<string>("");
   const defaultMethod = methods.find(value => paymentMethodOptions.some(option => option.value === value)) ?? "CASH";
   const [method, setMethod] = useState(defaultMethod);
-  const [bankAccountId, setBankAccountId] = useState("");
   const [evidenceFileId, setEvidenceFileId] = useState<string>();
   // One combined amount for the round: it covers the saving first, then the additional saving.
   const [roundAmount, setRoundAmount] = useState(

@@ -10,10 +10,11 @@ import { useT } from "../../i18n/client";
 type BackupType = "FULL" | "DIFFERENTIAL" | "INCREMENTAL";
 type BackupRow = { id: string; label: string; type: BackupType; sizeBytes: string | number | null; clusterSizeBytes?: string | number | null; status: string; triggerType: string; startedAt: string | null; completedAt: string | null; durationMs?: number | null; note?: string | null; error?: string | null };
 type RestoreRow = { restoreId: string; targetTimestamp: string; status: string; requestedBy: string; approvedBy: string | null; reason: string; rejectedReason: string | null; startedAt: string; diffReport?: { tablesCompared?: number; tablesWithRowCountDifferences?: number; differences?: Array<{ table: string; currentRows: number; restoredRows: number; difference: number }> } | null; error?: string | null };
-type BackupSettings = { enabled: boolean; scheduleHourUtc: number; fullDayOfWeek: number; retentionDays: number; autoPurge: boolean };
+type BackupSettings = { enabled: boolean; scheduleHourUtc: number; fullDayOfWeek: number; retentionDays: number; autoPurge: boolean; purgeHourUtc: number };
 type BackupData = { configured: boolean; stanzaInitialized: boolean; stanza: string | null; pgBackRestVersion: string | null; backups: BackupRow[]; recoveryWindow: { earliest: string | null; latest: string | null; backupCount: number; latestWal: { name: string | null; time: string | null } } | null; settings: BackupSettings | null; restores: RestoreRow[] };
 
 const PAGE_SIZES = [10, 20, 50];
+const UTC_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 function formatSize(bytes: number | string | null) {
   const amount = bytes === null ? NaN : Number(bytes);
   if (!Number.isFinite(amount)) return "—";
@@ -58,7 +59,7 @@ export function BackupManager() {
   const [restoreTarget, setRestoreTarget] = useState("");
   const [restoreReason, setRestoreReason] = useState("");
   const [preview, setPreview] = useState<{ reachable: boolean; reason: string | null; baseBackup: string | null; baseTime: string | null; targetTime: string } | null>(null);
-  const [settings, setSettings] = useState<BackupSettings>({ enabled: false, scheduleHourUtc: 2, fullDayOfWeek: 0, retentionDays: 30, autoPurge: true });
+  const [settings, setSettings] = useState<BackupSettings>({ enabled: false, scheduleHourUtc: 2, fullDayOfWeek: 0, retentionDays: 30, autoPurge: true, purgeHourUtc: 3 });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -88,9 +89,9 @@ export function BackupManager() {
     if (!response.ok) throw new Error(await responseMessage(response, t("The backup operation failed.")));
     return response.status === 204 ? null : response.json().catch(() => null);
   };
-  async function withBusy(action: () => Promise<void>) {
+  async function withBusy(action: () => Promise<void>, refreshData = true) {
     setBusy(true); setError(""); setNotice("");
-    try { await action(); await load(); }
+    try { await action(); if (refreshData) await load(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : t("The backup operation failed.")); }
     finally { setBusy(false); }
   }
@@ -150,7 +151,7 @@ export function BackupManager() {
     setRestoreReason(""); setPreview(null); setError(""); setRestoreOpen(true);
   }
   async function saveSettings() {
-    await withBusy(async () => { await request("/settings", "POST", settings); setSettingsOpen(false); setNotice(t("Backup settings saved.")); });
+    await withBusy(async () => { await request("/settings", "POST", settings); setSettingsOpen(false); setNotice(t("Backup settings saved.")); }, false);
   }
   if (loading && !data) return <ContentSkeleton variant="table" />;
 
@@ -234,10 +235,11 @@ export function BackupManager() {
       {settingsTab === "backup" ? <>
         <label className="platform-backups__toggle"><input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} />{t("Enable scheduled backups")}</label>
         <Field id="backup-full-day" label={t("Full backup day")}><Select value={settings.fullDayOfWeek} onChange={(event) => setSettings({ ...settings, fullDayOfWeek: Number(event.target.value) })}>{[t("Sunday"),t("Monday"),t("Tuesday"),t("Wednesday"),t("Thursday"),t("Friday"),t("Saturday")].map((day, index) => <option value={index} key={day}>{day}</option>)}</Select></Field>
-        <Field id="backup-hour" label={t("Backup time (UTC hour)")}><Input type="number" min={0} max={23} value={settings.scheduleHourUtc} onChange={(event) => setSettings({ ...settings, scheduleHourUtc: Number(event.target.value) })} /></Field>
+        <Field id="backup-hour" label={t("Backup time (UTC)")}><Select value={settings.scheduleHourUtc} onChange={(event) => setSettings({ ...settings, scheduleHourUtc: Number(event.target.value) })}>{UTC_HOURS.map((hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</Select></Field>
       </> : <>
         <label className="platform-backups__toggle"><input type="checkbox" checked={settings.autoPurge} onChange={(event) => setSettings({ ...settings, autoPurge: event.target.checked })} />{t("Auto-remove expired backups")}</label>
         <Field id="backup-retention" label={t("Keep backups for (days)")}><Input type="number" min={1} max={3650} value={settings.retentionDays} onChange={(event) => setSettings({ ...settings, retentionDays: Number(event.target.value) })} /></Field>
+        <Field id="backup-purge-hour" label={t("Removal time (UTC)")}><Select value={settings.purgeHourUtc} onChange={(event) => setSettings({ ...settings, purgeHourUtc: Number(event.target.value) })}>{UTC_HOURS.map((hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</Select></Field>
       </>}
       <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setSettingsOpen(false)}>{t("Cancel")}</Button><Button disabled={busy} onClick={() => void saveSettings()}>{t("Save settings")}</Button></div>
     </Dialog>}

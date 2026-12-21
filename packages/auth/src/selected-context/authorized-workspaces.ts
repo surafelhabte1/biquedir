@@ -102,8 +102,12 @@ export async function authorizedProductWorkspaces(
         ? "MEMBER"
         : "ADMIN";
       const role = matchingAssignments.find(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`)?.roleRef.roleCode ?? "MEMBER";
-      // An office stays with the person who was given it; a successor heads as a member.
-      const membershipRole = (membership && membership.currentHeadUserId === context.userId ? "MEMBER" : membership?.memberRole) as MembershipRole | undefined;
+      // An office never passes to a successor with the household, but a successor can be
+      // appointed later: then the household role is their own office, held through an
+      // officer assignment. Without that assignment they head the household as a member.
+      const membershipRole = (membership && membership.currentHeadUserId === context.userId
+        ? (membership.memberRole !== "MEMBER" && role === membership.memberRole ? membership.memberRole : "MEMBER")
+        : membership?.memberRole) as MembershipRole | undefined;
       available.push({ workspaceId, name: row.name, organizationCode: row.organizationCode, status: row.status, audience, role, ...(membershipRole ? { membershipRole } : {}) });
     }
     return available;

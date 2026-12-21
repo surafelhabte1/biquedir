@@ -11,13 +11,15 @@ import {
   Put,
   Query,
   Req,
+  Res,
   Sse,
   UploadedFile,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { fromNodeHeaders } from "better-auth/node";
-import type { IncomingHttpHeaders } from "node:http";
+import type { IncomingHttpHeaders, ServerResponse } from "node:http";
+import { createReadStream } from "node:fs";
 import { EqubWorkspaceService } from "./workspace.service.js";
 import { drawEventFrom, drawStream, emitDrawEvent } from "./draw-events.js";
 import { MAX_MEMBER_AVATAR_BYTES } from "../../platform/files/member-avatar.js";
@@ -332,6 +334,30 @@ export class EqubWorkspaceController {
       p,
       b,
     );
+  }
+  // ---------------------------------------------------------------- profile photo requests
+  @Get(":workspaceId/photo-requests")
+  @Header("Cache-Control", "no-store")
+  photoRequests(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    return this.service.photoRequests(fromNodeHeaders(r.headers), t, w);
+  }
+  @Get(":workspaceId/photo-requests/:requestId/image")
+  async photoRequestImage(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Param("requestId") id: string, @Res() response: ServerResponse) {
+    const file = await this.service.photoRequestImage(fromNodeHeaders(r.headers), t, w, id);
+    response.setHeader("Content-Type", file.mediaType);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    createReadStream(file.path).pipe(response);
+  }
+  @Post(":workspaceId/photo-requests/:requestId/approve")
+  @Header("Cache-Control", "no-store")
+  approvePhotoRequest(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Param("requestId") id: string) {
+    return this.service.decidePhotoRequest(fromNodeHeaders(r.headers), t, w, id, "APPROVED", {});
+  }
+  @Post(":workspaceId/photo-requests/:requestId/reject")
+  @Header("Cache-Control", "no-store")
+  rejectPhotoRequest(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Param("requestId") id: string, @Body() b: unknown) {
+    return this.service.decidePhotoRequest(fromNodeHeaders(r.headers), t, w, id, "REJECTED", b);
   }
   @Post(":workspaceId/cycles/:cycleId/participants/:participationId/avatar")
   @Header("Cache-Control", "no-store")

@@ -113,6 +113,22 @@ export async function setOfficerRole(
         AND ta.effective_to IS NULL
         AND ra.effective_from <= ${now}
         AND (ra.effective_to IS NULL OR ra.effective_to > ${now})
+        -- A deceased or replaced household head no longer holds an office, even if an
+        -- assignment was left open: it must not block appointing someone else.
+        AND NOT (
+          EXISTS (
+            SELECT 1 FROM edir.membership m
+            WHERE m.tenant_id = ra.tenant_id
+              AND ((m.user_id = ra.user_id AND m.current_head_user_id IS NOT NULL AND m.current_head_user_id <> m.user_id)
+                OR (COALESCE(m.current_head_user_id, m.user_id) = ra.user_id AND m.head_life_status = 'DECEASED'))
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM edir.membership m
+            WHERE m.tenant_id = ra.tenant_id
+              AND COALESCE(m.current_head_user_id, m.user_id) = ra.user_id
+              AND m.head_life_status <> 'DECEASED'
+          )
+        )
       LIMIT 1
     `;
     if (existingHolder.length)

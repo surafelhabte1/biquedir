@@ -126,7 +126,7 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
     const ctx = await readTenantContext(cookie, tenantId, title);
     memberOrganizationName = (ctx.kind === "ok" ? ctx.value.workspaceName ?? ctx.value.tenantName : undefined) ?? tenantName;
   }
-  const sidebarContext = memberOrganizationName ?? (title === "EQUB" && cycleLabel ? cycleLabel : title);
+  const sidebarContext = title === "EQUB" ? "EQUB" : memberOrganizationName ?? title;
   const switchTo = resolution?.kind === "ok" ? workspaceSwitchTarget(resolution.value, title === "EDIR" ? "EDIR" : "EQUB") : undefined;
   // "Switch organization" moves between organizations of the SAME product only (switching product
   // is the separate nav-bar control). Show it only when the user actually has more than one

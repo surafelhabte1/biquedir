@@ -11,16 +11,17 @@ import type { EdirContracts } from "@biquedir/contracts";
 import {
   edirOperation,
   ownedWorkspace,
-  requireEdirChairperson,
+  requireEdirOfficer,
   audit,
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 import { ensureTenantAccess, findPersonByPhone, resolvePhoneOwner, samePersonName } from "../../platform/accounts/person-by-phone.js";
-import { ensureEdirMemberWorkspaceAccess, setOfficerRole } from "../../platform/roles/officer-roles.js";
+import { ensureEdirMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
 import { memberAvatarUris } from "../../platform/files/member-avatar.js";
 import { addisCalendarDate } from "../../bootstrap/time.js";
+import { endHouseholdHeadOffice } from "../household-office.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -159,12 +160,8 @@ export async function endFormerHeadOffice(
     await tx.authSession.deleteMany({ where: { userId: formerHead.authUserId } });
     await tx.authVerification.deleteMany({ where: { identifier: `successor-verification:${formerHead.authUserId}` } });
   }
-  if (formerHeadUserId !== actor) await setOfficerRole(tx, tenantId, actor, formerHeadUserId, "MEMBER", { allowPeerChanges: true });
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  await tx.edirOfficeHolderAssignment.updateMany({
-    where: { tenantId, edirWorkspaceId: workspace, userId: formerHeadUserId, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
-    data: { effectiveTo: today },
-  });
+  void actor;
+  await endHouseholdHeadOffice(tx, tenantId, workspace, formerHeadUserId, now);
 }
 
 function inputDate(value: string, now: Date) {
@@ -415,7 +412,7 @@ export class EdirFamilyService {
     body: unknown,
   ) {
     return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       const parsed = EdirValidation.FamilyHeadSuccession.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
       const { ws, row: household } = await member(tx, tenantId, workspace, membership, true);
@@ -525,7 +522,7 @@ export class EdirFamilyService {
     body: unknown,
   ) {
     return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       const parsed = EdirValidation.FamilySuccessorPhone.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
       const { row: household } = await member(tx, tenantId, workspace, membership, true);
@@ -627,7 +624,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
-        await requireEdirChairperson(tx, context, workspace, now);
+        await requireEdirOfficer(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyCreate.safeParse(body);
         if (!parsed.success) throw new BadRequestException();
         const { ws, row: owner } = await member(
@@ -719,7 +716,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
-        await requireEdirChairperson(tx, context, workspace, now);
+        await requireEdirOfficer(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyUpdate.safeParse(body);
         if (
           !parsed.success ||
@@ -1013,7 +1010,7 @@ export class EdirFamilyService {
     body: unknown,
   ) {
     return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
       const { ws, row: owner } = await member(tx, tenantId, workspace, membership, true);
@@ -1104,7 +1101,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
-        await requireEdirChairperson(tx, context, workspace, now);
+        await requireEdirOfficer(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyStatus.safeParse(body);
         if (!parsed.success || !SharedValidation.UuidSchema.safeParse(relationship).success)
           throw new BadRequestException();
@@ -1172,7 +1169,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
-        await requireEdirChairperson(tx, context, workspace, now);
+        await requireEdirOfficer(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyEnd.safeParse(body);
         if (
           !parsed.success ||

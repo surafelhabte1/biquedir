@@ -303,6 +303,38 @@ export class PgBackRestAdapter {
     return { updated_by: updatedBy, retention_days: Number(retentionDays), auto_purge: autoPurge === "t", full_day_of_week: Number(fullDayOfWeek) };
   }
 
+  async claimScheduledPurge(): Promise<{ updated_by: string; retention_days: number } | null> {
+    const claim = `WITH clock AS (
+      SELECT now() AS current_at,
+             (now() AT TIME ZONE 'UTC')::date AS utc_date,
+             extract(hour FROM now() AT TIME ZONE 'UTC')::integer AS utc_hour
+    ), claimed AS (
+      UPDATE app.platform_backup_settings AS settings
+         SET lock_until = clock.current_at + interval '2 hours'
+        FROM clock
+       WHERE settings.singleton_key = 'GLOBAL'
+         AND settings.auto_purge = true
+         AND settings.updated_by IS NOT NULL
+         AND settings.purge_hour_utc <= clock.utc_hour
+         AND (settings.last_purge_at IS NULL OR (settings.last_purge_at AT TIME ZONE 'UTC')::date < clock.utc_date)
+         AND (settings.lock_until IS NULL OR settings.lock_until <= clock.current_at)
+         AND NOT EXISTS (
+           SELECT 1 FROM app.platform_backup_history AS active
+            WHERE active.trigger_type = 'SCHEDULED'
+              AND active.status = 'IN_PROGRESS'
+              AND active.started_at > clock.current_at - interval '8 hours'
+         )
+       RETURNING settings.updated_by, settings.retention_days
+    )
+    SELECT updated_by, retention_days FROM claimed`;
+    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", claim], 30_000);
+    const line = output.trim().split(/\r?\n/).at(-1);
+    if (!line) return null;
+    const [updatedBy, retentionDays] = line.split("\t");
+    if (!updatedBy) return null;
+    return { updated_by: updatedBy, retention_days: Number(retentionDays) };
+  }
+
   async deleteSnapshot(snapshotPath: string) {
     if (!snapshotPath) return;
     this.assertSnapshotPath(snapshotPath);

@@ -181,7 +181,7 @@ export interface AvailableActions {
   readContributions: boolean;
   configureContributionSchedule: boolean;
   recordContributions: boolean;
-  manageOneOffObligations: boolean;
+  manageOneOffObligations?: boolean;
   readMeetings: boolean;
   manageMeetings: boolean;
   readGovernance: boolean;
@@ -193,7 +193,7 @@ export interface AvailableActions {
   configure: boolean;
   readMembers: boolean;
   register: boolean;
-  importHouseholds: boolean;
+  importHouseholds?: boolean;
   updateMembers: boolean;
   findPerson: boolean;
   createPerson: boolean;

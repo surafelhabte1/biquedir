@@ -60,6 +60,7 @@ import {
   saveMemberAvatar,
 } from "../../platform/files/member-avatar.js";
 import type { UploadedFilePart } from "../../platform/files/files.service.js";
+import { ProfilePhotoService } from "../../platform/profile-photos/profile-photo.service.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -1719,7 +1720,7 @@ export class EqubWorkspaceService {
             throw new BadRequestException();
           const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
           if (!rows[0]) throw new NotFoundException();
-          const mapped = this.mapParticipantRow(rows[0]);
+          const mapped = this.mapParticipantRow(rows[0], undefined, (await this.photoStamps(tx, [rows[0].userId])).get(rows[0].userId));
           const avatarUris = await memberAvatarUris(tx, tenant, [
             rows[0].userId,
           ]);
@@ -1742,11 +1743,13 @@ export class EqubWorkspaceService {
           tenant,
           rows.map((row) => row.userId),
         );
+        const photos = await this.photoStamps(tx, rows.map((row) => row.userId));
         return {
           items: rows.map((row) =>
             this.mapParticipantRow(
               row,
               avatarUris.get(row.userId) ?? null,
+              photos.get(row.userId),
             ),
           ),
           totalItems: rows[0]?.totalCount ?? 0,
@@ -1800,11 +1803,13 @@ export class EqubWorkspaceService {
           tenant,
           rows.map((row) => row.userId),
         );
+        const photos = await this.photoStamps(tx, rows.map((row) => row.userId));
         return {
           items: rows.map((row) =>
             this.mapParticipantRow(
               row,
               avatarUris.get(row.userId) ?? null,
+              photos.get(row.userId),
             ),
           ),
           totalItems: rows[0]?.totalCount ?? 0,
@@ -1814,9 +1819,71 @@ export class EqubWorkspaceService {
       },
     );
   }
+  /** When each person's approved profile photo last changed (absent: no photo). */
+  private async photoStamps(tx: TenantTransaction, userIds: string[]) {
+    const ids = [...new Set(userIds.filter(Boolean))];
+    const rows = ids.length ? await tx.platformUserAccount.findMany({
+      where: { userId: { in: ids }, profilePhotoUpdatedAt: { not: null } },
+      select: { userId: true, profilePhotoUpdatedAt: true },
+    }) : [];
+    return new Map(rows.map((row) => [row.userId, row.profilePhotoUpdatedAt!.toISOString()]));
+  }
+
+  // ---------------------------------------------------------------- profile photo requests
+
+  private async openWorkspace(tx: TenantTransaction, tenant: string, workspaceId: string) {
+    if (!SharedValidation.UuidSchema.safeParse(workspaceId).success) throw new BadRequestException();
+    const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId, status: { not: "DECOMMISSIONED" } }, select: { equbWorkspaceId: true } });
+    if (!row) throw new NotFoundException();
+  }
+
+  /** Officers who edit participant details answer photo requests too. */
+  private async assertParticipantEditor(tx: TenantTransaction, context: AuthenticatedTenantContext, tenant: string, actor: string, workspaceId: string) {
+    if (await this.allowed(tx, context, "EQUB_PARTICIPATION_CREATE", workspaceId)) return;
+    const now = new Date();
+    const officer = await tx.platformRoleAssignment.findFirst({
+      where: {
+        tenantId: tenant, userId: actor, effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+        roleRef: { status: "ACTIVE", roleCode: { in: [...OFFICER_ROLES] } },
+      },
+      select: { roleAssignmentId: true },
+    });
+    if (!officer) throw new ForbiddenException("Only Secretary, Chairperson, or Collector can answer photo requests.");
+  }
+
+  photoRequests(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant, actor, context) => {
+      await this.openWorkspace(tx, tenant, workspaceId);
+      await this.assertParticipantEditor(tx, context, tenant, actor, workspaceId);
+      return ProfilePhotoService.equbRequests(tx, tenant, workspaceId, actor);
+    });
+  }
+
+  photoRequestImage(headers: Headers, tenantId: string, workspaceId: string, requestId: string) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant, actor, context) => {
+      await this.openWorkspace(tx, tenant, workspaceId);
+      await this.assertParticipantEditor(tx, context, tenant, actor, workspaceId);
+      return ProfilePhotoService.equbRequestImage(tx, tenant, workspaceId, requestId);
+    });
+  }
+
+  decidePhotoRequest(headers: Headers, tenantId: string, workspaceId: string, requestId: string, decision: "APPROVED" | "REJECTED", body: unknown) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant, actor, context) => {
+      await this.openWorkspace(tx, tenant, workspaceId);
+      await this.assertParticipantEditor(tx, context, tenant, actor, workspaceId);
+      const result = await ProfilePhotoService.decideEqub(tx, tenant, workspaceId, actor, requestId, decision, body, new Date());
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId,
+        decision === "APPROVED" ? "EQUB_PROFILE_PHOTO_APPROVED" : "EQUB_PROFILE_PHOTO_REJECTED",
+        { memberName: result.memberName, requestId, ...(result.note ? { note: result.note } : {}) });
+      return { requestId: result.requestId, status: result.status };
+    });
+  }
+
   private mapParticipantRow(
     row: ParticipantPositionRow,
     avatarUri?: string | null,
+    profilePhotoUpdatedAt?: string | null,
   ): EqubContracts.EqubParticipation {
     const shareHolders = row.shareHoldersJson
       ? (JSON.parse(row.shareHoldersJson) as EqubContracts.EqubShareHolder[])
@@ -1825,6 +1892,7 @@ export class EqubWorkspaceService {
       cycleParticipationId: row.cycleParticipationId,
       userId: row.userId,
       avatarUri,
+      profilePhotoUpdatedAt: profilePhotoUpdatedAt ?? null,
       participationNo: row.participationNo,
       contributionFraction: Number(row.contributionFraction),
       currentStatus: row.currentStatus,
@@ -2929,6 +2997,9 @@ export class EqubWorkspaceService {
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
       });
       if (!participant) throw new NotFoundException();
+      // Same rule as the EDIR member edit: nobody changes their own photo here.
+      if (value.profilePhotoFileId !== undefined && participant.userId === actor && !value.keepExistingPhoto)
+        throw new ForbiddenException("Another officer must change your own photo.");
 
       const currentPhone = participant.userId
         ? await tx.platformUserAccount.findUnique({
@@ -2986,7 +3057,18 @@ export class EqubWorkspaceService {
         await setOfficerRole(tx, tenant, actor, participant.userId, value.role);
       }
 
+      // Profile photo: one per person, shared with EDIR. Registration keeps an existing photo.
+      let photoChange: string | undefined;
+      if (value.profilePhotoFileId !== undefined && participant.userId) {
+        if (value.profilePhotoFileId === null) {
+          if (await ProfilePhotoService.removePhoto(tx, participant.userId)) photoChange = "Removed";
+        } else if (await ProfilePhotoService.adoptRegistrationPhoto(tx, tenant, participant.userId, value.profilePhotoFileId, new Date(), !value.keepExistingPhoto)) {
+          photoChange = value.keepExistingPhoto ? "Added" : "New photo";
+        }
+      }
+
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPANT_PROFILE_UPDATED", {
+        ...(photoChange ? { "Profile photo": photoChange } : {}),
         name: value.name,
         phone: value.phone,
         alternatePhone: value.alternatePhone ?? null,

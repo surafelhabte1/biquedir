@@ -3,14 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Field, Input, Notice, SectionCard, StatusBadge } from "../../../components/ui";
 import { ConfirmationDialog } from "../../../components/ui/confirmation-dialog";
-import { DirectoryTable } from "../../../components/ui/directory";
 import { ContentSkeleton } from "../../../components/ui/skeleton";
 import { useT } from "../../../i18n/client";
 import type { Translate } from "../../../i18n/translate";
 import { formatEthiopian } from "../../../i18n/ethiopian.ts";
 
 type State = { enabled: boolean; scheduledAt: string | null; enabledAt: string | null; durationMinutes: number | null; endsAt: string | null; reason: string | null; channels: string[]; updatedAt: string };
-type HistoryEntry = { id: string; action: string; occurredAt: string; performedByName: string; reason: string | null; scheduledAt: string | null; durationMinutes: number | null; additionalMinutes: number | null; channels: string[]; wasEnabled: boolean | null };
 type Tab = "SCHEDULE" | "IMMEDIATE";
 type Confirm = "START" | "START_SCHEDULED" | "END" | "CANCEL" | null;
 
@@ -72,7 +70,6 @@ export function MaintenanceManager() {
   const t = useT();
   const now = useNow(1000);
   const [state, setState] = useState<State | null>(null);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [tab, setTab] = useState<Tab>("SCHEDULE");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -86,8 +83,6 @@ export function MaintenanceManager() {
   const [extraMinutes, setExtraMinutes] = useState(30);
   const [channels, setChannels] = useState<string[]>(["IN_APP"]);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [historyPage, setHistoryPage] = useState(1);
-  const [historyPageSize, setHistoryPageSize] = useState(10);
 
   const applyState = useCallback((next: State) => {
     setState(next);
@@ -104,15 +99,11 @@ export function MaintenanceManager() {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     try {
-      const [statusResponse, historyResponse] = await Promise.all([
-        fetch("/api/platform/maintenance/status", { cache: "no-store", credentials: "same-origin" }),
-        fetch("/api/platform/maintenance/history", { cache: "no-store", credentials: "same-origin" }),
-      ]);
+      const statusResponse = await fetch("/api/platform/maintenance/status", { cache: "no-store", credentials: "same-origin" });
       if (!statusResponse.ok) throw new Error(await getMessage(statusResponse, t("Unable to load maintenance settings.")));
       const next = await statusResponse.json() as State;
       // A background refresh only updates the status, so it never overwrites what is being typed.
       if (quiet) setState(next); else applyState(next);
-      if (historyResponse.ok) setHistory(await historyResponse.json() as HistoryEntry[]);
       if (!quiet) setError("");
     } catch (cause) {
       if (!quiet) setError(cause instanceof Error ? cause.message : t("Unable to load maintenance settings."));
@@ -171,10 +162,6 @@ export function MaintenanceManager() {
 
   if (loading && !state) return <ContentSkeleton variant="form" />;
 
-  const historyPages = Math.max(1, Math.ceil(history.length / historyPageSize));
-  const currentHistoryPage = Math.min(historyPage, historyPages);
-  const historyRows = history.slice((currentHistoryPage - 1) * historyPageSize, currentHistoryPage * historyPageSize);
-
   return <div className="maintenance-manager">
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone="success" onDismiss={() => setNotice("")}>{notice}</Notice>}
@@ -216,7 +203,6 @@ export function MaintenanceManager() {
           <legend>{t("Notify users")}</legend>
           <label><input type="checkbox" checked={channels.includes("IN_APP")} onChange={() => toggleChannel("IN_APP")} /> <span><strong>{t("In-app banner")}</strong><small>{t("A notice at the top of every page until the window starts.")}</small></span></label>
           <label><input type="checkbox" checked={channels.includes("SMS")} onChange={() => toggleChannel("SMS")} /> <span><strong>{t("SMS alert")}</strong><small>{t("A text message to every active account with a phone number.")}</small></span></label>
-          {channels.includes("SMS") && <p className="maintenance-manager__warning" role="note">{t("SMS messages are real and are sent as soon as you save. They cost money and cannot be recalled.")}</p>}
           <p>{t("The lock screen always appears while maintenance runs. Platform administrators keep access.")}</p>
         </fieldset>
 
@@ -246,46 +232,11 @@ export function MaintenanceManager() {
       </aside>
     </section>}
 
-    <SectionCard className="maintenance-manager__history">
-      <h3>{t("Maintenance history")}</h3>
-      {history.length === 0
-        ? <p className="maintenance-manager__empty">{t("No maintenance has been scheduled or run yet.")}</p>
-        : <DirectoryTable caption={t("Maintenance history")} pagination={{ currentPage: currentHistoryPage, totalPages: historyPages, totalItems: history.length, pageSize: historyPageSize, onPageChange: setHistoryPage, onPageSizeChange: (size) => { setHistoryPageSize(size); setHistoryPage(1); } }}>
-          <thead><tr><th>{t("When")}</th><th>{t("Action")}</th><th>{t("Details")}</th><th>{t("By")}</th></tr></thead>
-          <tbody>{historyRows.map((entry) => <tr key={entry.id}>
-            <td>{when(entry.occurredAt, t)}</td>
-            <td><StatusBadge status={HISTORY_TONE[entry.action] ?? "INFO"} label={historyLabel(entry, t)} /></td>
-            <td className="maintenance-manager__history-details">{historyDetails(entry, t)}</td>
-            <td>{entry.performedByName}</td>
-          </tr>)}</tbody>
-        </DirectoryTable>}
-    </SectionCard>
-
     {confirm === "START" && <ConfirmationDialog title={t("Start system maintenance?")} description={t("Everyone except platform administrators is locked out right away, for {duration}.", { duration: minutesLabel(selectedDuration, t) })} confirmLabel={t("Start maintenance")} confirmVariant="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={() => void mutate("start", { reason: reason.trim(), durationMinutes: selectedDuration, channels }, t("Maintenance started."))} />}
     {confirm === "START_SCHEDULED" && state && <ConfirmationDialog title={t("Start the scheduled maintenance now?")} description={t("Everyone except platform administrators is locked out right away, for {duration}.", { duration: minutesLabel(state.durationMinutes ?? 60, t) })} confirmLabel={t("Start maintenance")} confirmVariant="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={() => void mutate("start", { reason: state.reason ?? "", durationMinutes: state.durationMinutes ?? 60, channels: state.channels }, t("Maintenance started."))} />}
     {confirm === "END" && <ConfirmationDialog title={t("End maintenance?")} description={t("Users can sign in and work again right away.")} confirmLabel={t("End maintenance")} confirmVariant="primary" busy={busy} onCancel={() => setConfirm(null)} onConfirm={() => void mutate("end", undefined, t("Maintenance ended. The system is available again."))} />}
     {confirm === "CANCEL" && <ConfirmationDialog title={t("Cancel scheduled maintenance?")} description={t("The window is removed and users will not be locked out. SMS messages already sent cannot be recalled.")} confirmLabel={t("Cancel schedule")} confirmVariant="danger" busy={busy} onCancel={() => setConfirm(null)} onConfirm={() => void mutate("end", undefined, t("The scheduled maintenance was cancelled."))} />}
   </div>;
-}
-
-const HISTORY_TONE: Record<string, string> = { SCHEDULED: "PENDING", STARTED: "ACTIVE", EXTENDED: "PENDING", ENDED: "ENDED" };
-
-function historyLabel(entry: HistoryEntry, t: Translate) {
-  if (entry.action === "SCHEDULED") return t("Scheduled");
-  if (entry.action === "STARTED") return t("Started");
-  if (entry.action === "EXTENDED") return t("Extended");
-  if (entry.action === "ENDED") return entry.wasEnabled === false ? t("Cancelled") : t("Ended");
-  return entry.action;
-}
-
-function historyDetails(entry: HistoryEntry, t: Translate) {
-  const parts: string[] = [];
-  if (entry.action === "SCHEDULED" && entry.scheduledAt) parts.push(t("Starts {date}", { date: when(entry.scheduledAt, t) }));
-  if (entry.action === "EXTENDED" && entry.additionalMinutes) parts.push(t("+{time}", { time: minutesLabel(entry.additionalMinutes, t) }));
-  if (entry.durationMinutes && entry.action !== "ENDED") parts.push(minutesLabel(entry.durationMinutes, t));
-  if (entry.channels.includes("SMS")) parts.push(t("SMS sent"));
-  if (entry.reason) parts.push(entry.reason);
-  return parts.join(" · ") || "—";
 }
 
 function StatusCard({ state, now, t, busy, extraMinutes, setExtraMinutes, onExtend, onEnd, onCancel, onStartNow }: {
