@@ -588,6 +588,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "of {amount} charged": "ከተጣለው {amount}",
   "with {names}": "ከ{names} ጋር",
   "penalty due": "ቅጣት ይጠበቃል",
+  "Partially paid": "በከፊል የተከፈለ",
 
   // In-app notifications (EQUB)
   "A penalty of {amount} was added: {reason}": "{amount} ቅጣት ተጨምሯል፦ {reason}",
@@ -672,4 +673,18 @@ export const amEqub: Readonly<Record<string, string>> = {
   "The subscription schedule no longer matches the cycle's round count. The platform administrator must review the plan amounts before another round can open.": "የደንበኝነት ክፍያ መርሐ ግብሩ ከዙሩ የዙሮች ብዛት ጋር አይዛመድም። ሌላ ዙር ከመከፈቱ በፊት የመድረኩ አስተዳዳሪ የዕቅዱን መጠኖች መገምገም አለበት።",
   "Unable to submit this subscription payment.": "ይህን የደንበኝነት ክፍያ ማቅረብ አልተቻለም።",
   "Your approved payment has been credited across the cycle's {count} round installments. No additional subscription payment is due.": "የጸደቀው ክፍያዎ በዙሩ {count} የክፍያ ክፍሎች ላይ ተመድቧል። ተጨማሪ የደንበኝነት ክፍያ አያስፈልግም።",
+  "Export collections": "የቁጠባ መረጃን ወደ ውጭ ላክ",
+  "Export the collection rounds currently shown by your filters.": "በማጣሪያዎቹ የሚታዩትን የቁጠባ ዙሮች ወደ ውጭ ላክ።",
+  "Could not export collections. Try again.": "የቁጠባ መረጃውን ማውጣት አልተቻለም። እንደገና ይሞክሩ።",
+  "Export": "ላክ",
+  "Excel": "Excel",
+  "Exporting...": "በመላክ ላይ...",
+  "Excel (.xlsx)": "Excel (.xlsx)",
+  "PDF": "PDF",
+  "Spreadsheet you can sort and filter": "መደርደርና ማጣራት የሚችሉት የሠንጠረዥ ፋይል",
+  "Printable report — choose Save as PDF": "ሊታተም የሚችል ሪፖርት — «እንደ PDF አስቀምጥ»ን ይምረጡ",
+  "Name": "ስም",
+  "Role": "ሚና",
+  "Signature": "ፊርማ",
+  "Generated": "የተዘጋጀበት",
 };

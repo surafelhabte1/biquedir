@@ -368,9 +368,7 @@ function ListOptionsSheet({
 
       {/* Pagination */}
       <SectionHeader
-        title={i18n.t(
-          translateKey(en.common.pagination, "common.pagination"),
-        )}
+        title={i18n.t(translateKey(en.common.pagination, "common.pagination"))}
         onReset={() => {
           setPageSize(defaultPageSize);
           setPage(1);
@@ -382,13 +380,10 @@ function ListOptionsSheet({
             {i18n.t(translateKey(en.common.page, "common.page"))}
           </FieldLabel>
           <Select
-            value={i18n.t(
-              translateKey(en.common.pageOf, "common.pageOf"),
-              {
-                page,
-                total: pageCount,
-              },
-            )}
+            value={i18n.t(translateKey(en.common.pageOf, "common.pageOf"), {
+              page,
+              total: pageCount,
+            })}
             headerTitle={i18n.t(
               translateKey(en.common.selectPage, "common.selectPage"),
             )}
@@ -476,7 +471,7 @@ function EmptyListState({
   icon = "search",
 }: {
   title: string;
-  description: string;
+  description?: string;
   icon?: "search" | "members";
 }) {
   const { colors } = useTheme();
@@ -497,13 +492,15 @@ function EmptyListState({
       >
         {title}
       </Text>
-      <Text
-        disableTranslation
-        className="text-xs leading-[18px] text-center"
-        style={{ color: colors.onSurfaceVariant }}
-      >
-        {description}
-      </Text>
+      {description ? (
+        <Text
+          disableTranslation
+          className="text-xs leading-[18px] text-center"
+          style={{ color: colors.onSurfaceVariant }}
+        >
+          {description}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -571,9 +568,12 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     ) => void;
     renderItem?: (item: TItem) => ReactNode;
     headerActions?: ReactNode;
+    toolbarActions?: ReactNode;
+    embedded?: boolean;
   };
 
 export function SearchableFilterListScreen<TItem extends SearchableListItem>({
+  embedded = false,
   items,
   totalCount,
   page,
@@ -611,7 +611,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   filterGroups,
   singleSelectFilterGroups,
   showFilterButton = true,
-  collapsible = false,
+  collapsible = true,
   initialFilterValues = {},
   initialSingleSelectFilters = {},
   allFilterValue = "ALL",
@@ -625,6 +625,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   onSingleSelectFilterGroupsChange,
   renderItem,
   headerActions,
+  toolbarActions,
 }: SearchableFilterListScreenProps<TItem>) {
   const { colors } = useTheme();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
@@ -752,6 +753,15 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
     selectedFilterCount +
     (pageSize !== defaultPageSize ? 1 : 0) +
     (page > 1 ? 1 : 0);
+  const hasActiveFilters =
+    Boolean(appliedSearch) ||
+    (filterGroups?.length
+      ? Object.values(filterValues).some((values) => values.length > 0)
+      : singleSelectFilterGroups?.length
+        ? Object.values(singleSelectFilters).some(
+            (value) => value !== allFilterValue,
+          )
+        : filterValue !== allFilterValue);
 
   const submitSearch = () => {
     const search = searchInput.trim();
@@ -928,9 +938,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
     >
       <SlidersHorizontal
         size={20}
-        color={
-          activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant
-        }
+        color={activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant}
       />
       {activeFilterCount > 0 ? (
         <View
@@ -1002,6 +1010,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             <View style={{ flex: 1 }}>{searchField}</View>
             {filterButton}
           </View>
+          {toolbarActions}
         </View>
       ) : null}
     </View>
@@ -1017,10 +1026,15 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   );
 
   return (
-    <View className="flex-1">
+    <View className={embedded ? undefined : "flex-1"}>
       {searchOptions}
+      {!collapsible && toolbarActions ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+          {toolbarActions}
+        </View>
+      ) : null}
 
-      <View className="flex-1">
+      <View className={embedded ? undefined : "flex-1"}>
         {showInitialPrompt ? (
           <EmptyListState
             icon={searchPromptIcon}
@@ -1059,6 +1073,31 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
               />
             ) : null}
           </View>
+        ) : embedded ? (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 24, gap: 8 }}>
+            {visibleItems.length ? (
+              visibleItems.map((item) => (
+                <View key={item.id}>
+                  {renderItem ? (
+                    renderItem(item)
+                  ) : (
+                    <WorkspaceMemberCard
+                      name={item.name ?? ""}
+                      tenantId={item.tenantId}
+                      avatarUri={item.avatarUri}
+                      details={item.details ?? ""}
+                      status={item.status ?? ""}
+                      onPress={item.onPress}
+                    />
+                  )}
+                </View>
+              ))
+            ) : (
+              <EmptyListState
+                title={hasActiveFilters ? noResultsMessage : emptyTitle}
+              />
+            )}
+          </View>
         ) : (
           <FlatList
             data={visibleItems}
@@ -1078,9 +1117,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             }
             keyExtractor={(member) => member.id}
             emptyDataTitle={
-              listTotalCount || appliedSearch || filterValue !== allFilterValue
-                ? noResultsMessage
-                : `${emptyTitle}. ${emptyMessage}`
+              hasActiveFilters ? noResultsMessage : `${emptyTitle}`
             }
             alternateRowStyle={false}
             refreshControl={

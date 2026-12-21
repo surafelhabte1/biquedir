@@ -3,7 +3,7 @@ import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { username } from "better-auth/plugins";
-import { prisma } from "@biquedir/database";
+import { prisma, setPlatformUserContext } from "@biquedir/database";
 
 const ethiopianPhone = /^(?:09|07)[0-9]{8}$|^\+251[79][0-9]{8}$/;
 const normalizePhoneUsername = (value: string) => {
@@ -62,6 +62,43 @@ const formerHouseholdHead = () =>
     message:
       "This household now has a new head. Sign in with the successor's account.",
   });
+
+async function passwordSetupRequired(phone: string) {
+  const matches = await prisma.$queryRaw<Array<{ userId: string | null }>>`
+    SELECT platform.credential_setup_user_by_phone(${phone}) AS "userId"
+  `;
+  const userId = matches[0]?.userId;
+  if (!userId) return false;
+
+  return prisma.$transaction(async (tx) => {
+    await setPlatformUserContext(tx, userId);
+    const account = await tx.platformUserAccount.findFirst({
+      where: { userId, accountStatus: "ACTIVE" },
+      select: { authUserId: true },
+    });
+    if (!account) return false;
+
+    const productAccess = await tx.platformTenantAccess.findFirst({
+      where: {
+        userId,
+        accessStatus: "ACTIVE",
+        tenantRef: {
+          tenantType: { in: ["EDIR", "EQUB"] },
+          lifecycleStatus: "ACTIVE",
+        },
+      },
+      select: { tenantAccessId: true },
+    });
+    if (!productAccess) return false;
+    if (!account.authUserId) return true;
+
+    const credential = await tx.authAccount.findFirst({
+      where: { userId: account.authUserId, providerId: "credential" },
+      select: { password: true },
+    });
+    return !credential?.password;
+  });
+}
 
 export const auth = betterAuth({
   baseURL: apiOrigin,
@@ -136,6 +173,11 @@ export const auth = betterAuth({
         SELECT platform.is_former_household_head(u.id) AS blocked FROM auth."user" u WHERE u.username = ${canonicalUsername ?? aliasUsername} LIMIT 1
       `;
       if (former[0]?.blocked) throw formerHouseholdHead();
+      if (await passwordSetupRequired(canonicalUsername ?? aliasUsername))
+        throw new APIError("FORBIDDEN", {
+          code: "PASSWORD_SETUP_REQUIRED",
+          message: "Verify your phone number and set up a password before signing in.",
+        });
       // A household waiting for its successor to verify the new phone cannot sign in
       // with a password until the number is confirmed by SMS code.
       const pending = await prisma.$queryRaw<{ id: string }[]>`

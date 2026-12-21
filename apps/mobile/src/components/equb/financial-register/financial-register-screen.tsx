@@ -1,7 +1,6 @@
-import {
-  FinancialDirectionToggle,
-  FinancialRegisterList,
-} from "@/src/components/common/financial-register/financial-register-list";
+import { FinancialRegisterList } from "@/src/components/common/financial-register/financial-register-list";
+import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
+import i18n from "@/i18n";
 import type {
   FinancialDirection,
   FinancialRegisterEntry,
@@ -194,12 +193,24 @@ export function EqubFinancialRegisterScreen({
 
   return (
     <View className="flex-1">
-      <FinancialDirectionToggle
+      <SegmentedButtons<FinancialDirection>
+        buttons={[
+          {
+            value: "INCOME",
+            label: i18n.t(translateKey(en.edir.financialregister.income)),
+          },
+          {
+            value: "EXPENSE",
+            label: i18n.t(translateKey(en.edir.financialregister.expenses)),
+          },
+        ]}
         value={direction}
-        onChange={setDirection}
+        onValueChange={setDirection}
+        containerStyle={{ marginHorizontal: 16, marginTop: 16 }}
       />
       <FinancialRegisterList
         key={direction}
+        tenantId={tenantId}
         direction={direction}
         entries={entries}
         total={registerTotal(data)}

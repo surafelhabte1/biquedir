@@ -67,11 +67,7 @@ export function SignOutSection() {
     <View style={styles.container}>
       <View style={styles.buttonWrap}>
         <Button
-          title={
-            signingOut
-              ? translateKey(en.app.signingOut)
-              : translateKey(en.app.signOut)
-          }
+          title={translateKey(en.app.signOut)}
           mode={buttonMode.TEXT}
           tranparent
           icon={(props: { color: string; size: number }) => (

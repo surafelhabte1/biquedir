@@ -22,6 +22,7 @@ export const EmptyState = ({
         opacity={0.6}
       />
       <Text
+        className="text-center"
         style={{
           fontFamily: "PlusJakartaSans",
           fontSize: scale(14),

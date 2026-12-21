@@ -17,6 +17,7 @@ import {
   styles,
   WorkspaceMessage,
 } from "./workspace-shared";
+import { scale } from "react-native-size-matters";
 
 type MemberSavingRound = {
   obligationId: string;
@@ -104,8 +105,9 @@ export function EqubMemberOverview({
   const cycles = query.data.cycles;
   const selectedCycle = selectedCycleId
     ? cycles.find((cycle) => cycle.cycleId === selectedCycleId)
-    : cycles.find((cycle) => ["ACTIVE", "READY"].includes(cycle.cycleStatus)) ??
-      cycles[0];
+    : (cycles.find((cycle) =>
+        ["ACTIVE", "READY"].includes(cycle.cycleStatus),
+      ) ?? cycles[0]);
   if (!selectedCycle) {
     return (
       <WorkspaceMessage
@@ -188,10 +190,9 @@ export function EqubMemberOverview({
           {
             label: translateKey(en.equb.memberOverview.additionalSaving),
             value: memberMoney(String(additionalOwed), currency),
-            hint: i18n.t(
-              translateKey(en.equb.memberOverview.ofCharged),
-              { amount: memberMoney(String(additionalCharged), currency) },
-            ),
+            hint: i18n.t(translateKey(en.equb.memberOverview.ofCharged), {
+              amount: memberMoney(String(additionalCharged), currency),
+            }),
           },
         ]
       : []),
@@ -235,7 +236,9 @@ export function EqubMemberOverview({
                 <Metric {...metric} />
               </View>
             ))}
-            {row.length === 1 ? <View style={componentStyles.metricCell} /> : null}
+            {row.length === 1 ? (
+              <View style={componentStyles.metricCell} />
+            ) : null}
           </View>
         );
       })}
@@ -280,13 +283,19 @@ export function EqubMemberOverview({
             <View style={componentStyles.roundChartCenter}>
               <Text
                 disableTranslation
-                style={[componentStyles.roundTotal, { color: colors.onSurface }]}
+                style={[
+                  componentStyles.roundTotal,
+                  { color: colors.onSurface },
+                ]}
               >
                 {roundsTotal}
               </Text>
               <Text
                 disableTranslation
-                style={[componentStyles.roundUnit, { color: colors.onSurfaceVariant }]}
+                style={[
+                  componentStyles.roundUnit,
+                  { color: colors.onSurfaceVariant },
+                ]}
               >
                 {translateKey(en.equb.rounds)}
               </Text>
@@ -355,11 +364,11 @@ const componentStyles = StyleSheet.create({
     justifyContent: "center",
   },
   roundTotal: {
-    fontSize: 20,
+    fontSize: scale(20),
     fontFamily: "PlusJakartaSansBold",
   },
   roundUnit: {
-    fontSize: 10,
+    fontSize: scale(10),
   },
   roundLegend: {
     flex: 1,

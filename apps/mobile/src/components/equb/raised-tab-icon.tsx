@@ -5,9 +5,7 @@ import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SIZE = 58;
-// Paper's MD3 bar is 80 high plus the bottom inset. The button's bottom sits
-// this far above the inset: its top rises about 18px above the bar, its bottom
-// stays above the tab label.
+// Lift the circle above the bar while keeping it clear of the tab label.
 const BOTTOM = 40;
 
 /**
@@ -27,18 +25,30 @@ export function RaisedTabButton({
   label,
   focused,
   onPress,
+  centerPercent,
 }: {
   icon: LucideIcon;
   label: string;
   focused: boolean;
   onPress: () => void;
+  centerPercent?: number;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.overlay, { bottom: insets.bottom + BOTTOM }]}
+      style={[
+        styles.overlay,
+        { bottom: insets.bottom + BOTTOM },
+        centerPercent === undefined
+          ? styles.centeredOverlay
+          : {
+              left: `${centerPercent}%`,
+              width: SIZE,
+              marginLeft: -SIZE / 2,
+            },
+      ]}
     >
       <TouchableOpacity
         accessibilityRole="tab"
@@ -63,9 +73,11 @@ export function RaisedTabButton({
 const styles = StyleSheet.create({
   overlay: {
     position: "absolute",
+    alignItems: "center",
+  },
+  centeredOverlay: {
     left: 0,
     right: 0,
-    alignItems: "center",
   },
   circle: {
     width: SIZE,

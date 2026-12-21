@@ -20,10 +20,14 @@ import {
   assignOfficeHolder,
   loadGovernanceData,
   loadMembershipPage,
+  updateOfficeHolder,
 } from "../data";
 import { DateField } from "../date-field";
 import { Text } from "@/src/components/ui/text";
-import { OfficeHolderAssign } from "../../../../../../packages/validation/src/edir";
+import {
+  OfficeHolderAssign,
+  OfficeHolderUpdate,
+} from "../../../../../../packages/validation/src/edir";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
@@ -38,6 +42,10 @@ type OfficeHolderValues = {
 const officeHolderSchema = OfficeHolderAssign.extend({
   committeeId: z.union([z.literal(""), z.uuid()]).optional(),
 });
+const officeHolderUpdateSchema = OfficeHolderUpdate.extend({
+  committeeId: z.union([z.literal(""), z.uuid()]).optional(),
+  membershipId: z.union([z.literal(""), z.uuid()]).optional(),
+});
 
 function today() {
   const date = new Date();
@@ -49,13 +57,20 @@ export function GovernanceOfficeForm({
   workspaceId,
   canReadMembers,
   canReadGovernance,
+  assignmentId,
+  onClose,
+  headerShown = true,
 }: {
   tenantId: string;
   workspaceId: string;
   canReadMembers: boolean;
   canReadGovernance: boolean;
+  assignmentId?: string;
+  onClose?: () => void;
+  headerShown?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const closeForm = onClose ?? (() => router.back());
   const [saving, setSaving] = useState(false);
   const memberPages = useInfiniteQuery({
     queryKey: ["edir-office-holder-members", tenantId, workspaceId],
@@ -81,6 +96,37 @@ export function GovernanceOfficeForm({
     governanceQuery.data?.committees.filter(
       (committee) => committee.status === "ACTIVE",
     ) ?? [];
+  const assignment = governanceQuery.data?.officeHolders.find(
+    (holder) => holder.assignmentId === assignmentId,
+  );
+  const committeeOptions = committees.map((committee) => ({
+    value: committee.committeeId,
+    label: committee.name,
+  }));
+  if (
+    assignment?.committeeId &&
+    !committeeOptions.some((option) => option.value === assignment.committeeId)
+  ) {
+    committeeOptions.push({
+      value: assignment.committeeId,
+      label:
+        assignment.committeeName ??
+        translateKey(en.edir.governance.noCommittee),
+    });
+  }
+  const memberOptions = members.map((member) => ({
+    value: member.membershipId,
+    label: `${member.memberNumber} · ${[member.person.givenName, member.person.fatherName, member.person.grandfatherName].filter(Boolean).join(" ")}`,
+  }));
+  if (
+    assignment?.membershipId &&
+    !memberOptions.some((option) => option.value === assignment.membershipId)
+  ) {
+    memberOptions.push({
+      value: assignment.membershipId,
+      label: `${assignment.memberNumber ?? ""} · ${assignment.memberName}`,
+    });
+  }
   const fields = useMemo<FieldConfig<OfficeHolderValues>[]>(
     () => [
       {
@@ -101,10 +147,7 @@ export function GovernanceOfficeForm({
           placeholder: memberPages.isLoading
             ? "Loading members"
             : "Select member",
-          options: members.map((member) => ({
-            value: member.membershipId,
-            label: `${member.memberNumber} · ${member.person.displayName || [member.person.givenName, member.person.fatherName, member.person.grandfatherName].filter(Boolean).join(" ")}`,
-          })),
+          options: memberOptions,
           menuSearch: { placeholder: translateKey(en.members.searchMembers), filterKey: "title" },
         },
       },
@@ -116,10 +159,7 @@ export function GovernanceOfficeForm({
           placeholder: translateKey(en.edir.governance.noCommittee),
           options: [
             { value: "", label: translateKey(en.edir.governance.noCommittee) },
-            ...committees.map((committee) => ({
-              value: committee.committeeId,
-              label: committee.name,
-            })),
+            ...committeeOptions,
           ],
         },
       },
@@ -129,11 +169,11 @@ export function GovernanceOfficeForm({
         props: { label: translateKey(en.edir.governance.effectiveFrom, "edir.governance.effectiveFrom") },
       },
     ],
-    [committees, memberPages.isLoading, members],
+    [committeeOptions, memberPages.isLoading, memberOptions],
   );
 
   async function save(values: OfficeHolderValues) {
-    if (!canReadMembers) {
+    if (!canReadMembers && !assignmentId) {
       Toast.show({
         type: "error",
         text1: translateKey(en.edir.governance.memberAccessIsRequiredToAppointAnOfficeHolder),
@@ -142,20 +182,45 @@ export function GovernanceOfficeForm({
     }
     setSaving(true);
     try {
-      const { committeeId, ...details } = values;
-      await assignOfficeHolder(tenantId, workspaceId, {
-        ...details,
-        ...(committeeId ? { committeeId } : {}),
-      });
+      const { committeeId, membershipId, ...details } = values;
+      if (assignmentId) {
+        await updateOfficeHolder(
+          tenantId,
+          workspaceId,
+          assignmentId,
+          {
+            ...details,
+            committeeId,
+            ...(membershipId ? { membershipId } : {}),
+          },
+        );
+      } else {
+        await assignOfficeHolder(tenantId, workspaceId, {
+          ...details,
+          ...(committeeId ? { committeeId } : {}),
+          ...(membershipId ? { membershipId } : {}),
+        });
+      }
       await queryClient.invalidateQueries({
         queryKey: ["edir-governance", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: translateKey(en.edir.governance.officeHolderAppointed) });
-      router.back();
+      Toast.show({
+        type: "success",
+        text1: translateKey(
+          assignmentId
+            ? en.edir.governance.officeHolderUpdated
+            : en.edir.governance.officeHolderAppointed,
+        ),
+      });
+      closeForm();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: translateKey(en.edir.governance.couldNotAppointOfficeHolder),
+        text1: translateKey(
+          assignmentId
+            ? en.edir.governance.couldNotUpdateOfficeHolder
+            : en.edir.governance.couldNotAppointOfficeHolder,
+        ),
         text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
@@ -163,7 +228,7 @@ export function GovernanceOfficeForm({
     }
   }
 
-  if (!canReadMembers) {
+  if (!canReadMembers && !assignmentId) {
     return (
       <View style={styles.center}>
         <Text disableTranslation>
@@ -203,19 +268,37 @@ export function GovernanceOfficeForm({
     );
   }
 
+  if (assignmentId && (!assignment || !canReadGovernance)) {
+    return (
+      <View style={styles.center}>
+        <Text disableTranslation>
+          {translateKey(en.edir.governance.officeHolderCouldNotBeLoaded)}
+        </Text>
+        <Button mode="outlined" onPress={closeForm}>
+          {i18n.t(translateKey(en.edir.governance.returnToGovernance))}
+        </Button>
+      </View>
+    );
+  }
+
   return (
     <FormWrapper<OfficeHolderValues>
-      headerTitle={translateKey(en.edir.governance.appointOfficeHolder)}
+      key={assignmentId ?? "new-office-holder"}
+      headerTitle={translateKey(
+        assignmentId
+          ? en.edir.governance.editOfficeHolder
+          : en.edir.governance.appointOfficeHolder,
+      )}
       defaultValues={{
-        committeeId: "",
-        membershipId: "",
-        officeCode: "",
-        effectiveFrom: today(),
+        committeeId: assignment?.committeeId ?? "",
+        membershipId: assignment?.membershipId ?? "",
+        officeCode: assignment?.officeCode ?? "",
+        effectiveFrom: assignment?.effectiveFrom ?? today(),
       }}
-      schema={officeHolderSchema}
+      schema={assignmentId ? officeHolderUpdateSchema : officeHolderSchema}
       fields={fields}
       topElement={
-        members.length === 0 ? (
+        memberOptions.length === 0 ? (
           <Text disableTranslation>
             {translateKey(en.edir.governance.noActiveMembersAreAvailableToAppoint)}
           </Text>
@@ -234,15 +317,21 @@ export function GovernanceOfficeForm({
           </View>
         ) : undefined
       }
-      buttonTitle={translateKey(en.edir.governance.saveAppointment)}
+      buttonTitle={translateKey(
+        assignmentId
+          ? en.edir.governance.updateAppointment
+          : en.edir.governance.saveAppointment,
+      )}
       cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
-      onCancel={() => router.back()}
+      onCancel={closeForm}
       submitButtonPosition="footer"
       loading={saving}
-      disabled={saving || members.length === 0}
+      disabled={saving || memberOptions.length === 0}
       onSubmit={(values) => void save(values)}
       onSuccess={() => {}}
       onError={() => {}}
+      headerShown={headerShown}
+      embedded={!headerShown}
     />
   );
 }

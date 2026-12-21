@@ -9,6 +9,7 @@ import { usePenaltyFeeDraftStore } from "@/src/components/edir/contributions/pen
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import { useCallback, useState } from "react";
+import { scale } from "react-native-size-matters";
 
 function getDraftMembershipIds(batchId?: string) {
   const draftStore = usePenaltyFeeDraftStore.getState();
@@ -29,8 +30,9 @@ export default function SelectPenaltyMembersRoute() {
   const setExistingFeeMembershipIds = usePenaltyFeeDraftStore(
     (state) => state.setExistingFeeMembershipIds,
   );
-  const [selectedMembershipIds, setSelectedMembershipIds] =
-    useState(() => getDraftMembershipIds(batchId));
+  const [selectedMembershipIds, setSelectedMembershipIds] = useState(() =>
+    getDraftMembershipIds(batchId),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -59,7 +61,7 @@ export default function SelectPenaltyMembersRoute() {
             style={{
               color: colors.onPrimary,
               fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: 14,
+              fontSize: scale(14),
             }}
           >
             {translateKey(en.common.add)} ({selectedMembershipIds.length})

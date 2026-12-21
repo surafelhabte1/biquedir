@@ -8,7 +8,7 @@ import {
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react-native";
 import { MemberAvatar } from "./member-avatar";
 
@@ -120,19 +120,24 @@ export function InfoRow({
   value,
   rightAccessory,
 }: {
-  label: string;
-  value: string;
+  label: string | ReactElement;
+  value: string | ReactElement | (() => ReactElement);
   rightAccessory?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.infoRow, { borderTopColor: colors.outlineVariant }]}>
-      <Text
-        disableTranslation
-        style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
-      >
-        {label}
-      </Text>
+      {label && typeof label === "string" ? (
+        <Text
+          disableTranslation
+          style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
+        >
+          {label}
+        </Text>
+      ) : (
+        label
+      )}
+
       {rightAccessory ? (
         <View style={styles.infoValueRow}>
           <Text
@@ -143,7 +148,7 @@ export function InfoRow({
               { color: colors.onSurface },
             ]}
           >
-            {value}
+            {typeof value === "function" ? value() : value}
           </Text>
           {rightAccessory}
         </View>
@@ -152,7 +157,7 @@ export function InfoRow({
           disableTranslation
           style={[styles.infoValue, { color: colors.onSurface }]}
         >
-          {value}
+          {typeof value === "function" ? value() : value}
         </Text>
       )}
     </View>

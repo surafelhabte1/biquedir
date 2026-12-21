@@ -31,10 +31,7 @@ export function ContributionTabs({
   );
 
   return (
-    <TabsProvider
-      defaultIndex={defaultIndex}
-      onChangeIndex={handleChangeIndex}
-    >
+    <TabsProvider defaultIndex={defaultIndex} onChangeIndex={handleChangeIndex}>
       <ContributionTabScreens
         value={value}
         contributions={contributions}
@@ -76,15 +73,15 @@ function ContributionTabScreens({
       }}
       mode="fixed"
     >
-      <TabScreen label={i18n.t(translateKey(en.edir.contributions.contributions))}>
-        <View style={{ flex: 1 }}>
-          {contributions}
-        </View>
+      <TabScreen
+        label={i18n.t(translateKey(en.edir.contributions.contributions))}
+      >
+        <View style={{ flex: 1 }}>{contributions}</View>
       </TabScreen>
-      <TabScreen label={i18n.t(translateKey(en.edir.contributions.penaltyFees))}>
-        <View style={{ flex: 1 }}>
-          {penaltyFees}
-        </View>
+      <TabScreen
+        label={i18n.t(translateKey(en.edir.contributions.penaltyFees))}
+      >
+        <View style={{ flex: 1 }}>{penaltyFees}</View>
       </TabScreen>
     </Tabs>
   );

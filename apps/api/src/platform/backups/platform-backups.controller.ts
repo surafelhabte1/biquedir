@@ -9,7 +9,7 @@ import { PgBackRestAdapter, PGBACKREST_STANZA, type PgBackup } from "./pgbackres
 type Request = { headers: IncomingHttpHeaders };
 type BackupHistoryRow = { backup_id: string; backup_type: string; trigger_type: string; status: string; stanza: string; backup_label: string | null; backup_size: bigint | null; database_size: bigint | null; started_at: Date; completed_at: Date | null; duration_ms: number | null; created_by: string | null; note: string | null; error_message: string | null };
 type RestoreRow = { restore_id: string; target_timestamp: Date; status: string; snapshot_path: string | null; requested_by: string; approved_by: string | null; reason: string; rejected_reason: string | null; started_at: Date; approved_at: Date | null; completed_at: Date | null; diff_report: unknown; error_message: string | null };
-type SettingsRow = { enabled: boolean; schedule_hour_utc: number; full_day_of_week: number; retention_days: number; auto_purge: boolean; updated_at: Date };
+type SettingsRow = { enabled: boolean; schedule_hour_utc: number; purge_hour_utc: number; full_day_of_week: number; retention_days: number; auto_purge: boolean; updated_at: Date };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,7 +49,7 @@ export class PlatformBackupsController {
     const [status, histories, settings, restores] = await Promise.all([
       this.pg.availability(),
       withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<BackupHistoryRow[]>`SELECT * FROM app.platform_backup_history ORDER BY started_at DESC LIMIT 100`),
-      withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<SettingsRow[]>`SELECT enabled, schedule_hour_utc, full_day_of_week, retention_days, auto_purge, updated_at FROM app.platform_backup_settings WHERE singleton_key='GLOBAL'`),
+      withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<SettingsRow[]>`SELECT enabled, schedule_hour_utc, purge_hour_utc, full_day_of_week, retention_days, auto_purge, updated_at FROM app.platform_backup_settings WHERE singleton_key='GLOBAL'`),
       withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<RestoreRow[]>`SELECT * FROM app.platform_restore_history ORDER BY started_at DESC LIMIT 100`),
     ]);
     const historyByLabel = new Map(histories.filter((row) => row.backup_label).map((row) => [row.backup_label!, backupShape(row)]));
@@ -68,7 +68,7 @@ export class PlatformBackupsController {
       latestArchivedWal: status.latestWal,
       recoveryWindow: status.recoveryWindow,
       settings: backupSettings ? {
-        enabled: backupSettings.enabled, scheduleHourUtc: backupSettings.schedule_hour_utc,
+        enabled: backupSettings.enabled, scheduleHourUtc: backupSettings.schedule_hour_utc, purgeHourUtc: backupSettings.purge_hour_utc,
         fullDayOfWeek: backupSettings.full_day_of_week, retentionDays: backupSettings.retention_days,
         autoPurge: backupSettings.auto_purge, updatedAt: backupSettings.updated_at.toISOString(),
       } : null,
@@ -288,14 +288,14 @@ export class PlatformBackupsController {
   }
 
   @Post("settings")
-  async updateSettings(@Req() request: Request, @Body() body: { enabled?: unknown; scheduleHourUtc?: unknown; fullDayOfWeek?: unknown; retentionDays?: unknown; autoPurge?: unknown }) {
+  async updateSettings(@Req() request: Request, @Body() body: { enabled?: unknown; scheduleHourUtc?: unknown; purgeHourUtc?: unknown; fullDayOfWeek?: unknown; retentionDays?: unknown; autoPurge?: unknown }) {
     const actor = await requirePlatformAdmin(request.headers);
-    if (typeof body.enabled !== "boolean" || typeof body.autoPurge !== "boolean" || typeof body.scheduleHourUtc !== "number" || !Number.isInteger(body.scheduleHourUtc) || body.scheduleHourUtc < 0 || body.scheduleHourUtc > 23 || typeof body.fullDayOfWeek !== "number" || !Number.isInteger(body.fullDayOfWeek) || body.fullDayOfWeek < 0 || body.fullDayOfWeek > 6 || typeof body.retentionDays !== "number" || !Number.isInteger(body.retentionDays) || body.retentionDays < 1 || body.retentionDays > 3650) throw new BadRequestException("Backup schedule or retention values are invalid.");
+    if (typeof body.enabled !== "boolean" || typeof body.autoPurge !== "boolean" || typeof body.scheduleHourUtc !== "number" || !Number.isInteger(body.scheduleHourUtc) || body.scheduleHourUtc < 0 || body.scheduleHourUtc > 23 || typeof body.purgeHourUtc !== "number" || !Number.isInteger(body.purgeHourUtc) || body.purgeHourUtc < 0 || body.purgeHourUtc > 23 || typeof body.fullDayOfWeek !== "number" || !Number.isInteger(body.fullDayOfWeek) || body.fullDayOfWeek < 0 || body.fullDayOfWeek > 6 || typeof body.retentionDays !== "number" || !Number.isInteger(body.retentionDays) || body.retentionDays < 1 || body.retentionDays > 3650) throw new BadRequestException("Backup schedule or retention values are invalid.");
     return withPlatformUserTransaction(actor, async (tx) => {
-      const rows = await tx.$queryRaw<SettingsRow[]>`UPDATE app.platform_backup_settings SET enabled=${body.enabled},schedule_hour_utc=${Number(body.scheduleHourUtc)},full_day_of_week=${Number(body.fullDayOfWeek)},retention_days=${Number(body.retentionDays)},auto_purge=${body.autoPurge},updated_by=${actor}::uuid,updated_at=now() WHERE singleton_key='GLOBAL' RETURNING enabled,schedule_hour_utc,full_day_of_week,retention_days,auto_purge,updated_at`;
+      const rows = await tx.$queryRaw<SettingsRow[]>`UPDATE app.platform_backup_settings SET enabled=${body.enabled},schedule_hour_utc=${Number(body.scheduleHourUtc)},purge_hour_utc=${Number(body.purgeHourUtc)},full_day_of_week=${Number(body.fullDayOfWeek)},retention_days=${Number(body.retentionDays)},auto_purge=${body.autoPurge},updated_by=${actor}::uuid,updated_at=now() WHERE singleton_key='GLOBAL' RETURNING enabled,schedule_hour_utc,purge_hour_utc,full_day_of_week,retention_days,auto_purge,updated_at`;
       await this.audit(tx, actor, "PLATFORM_BACKUP_SETTINGS_UPDATED", actor, { ...body });
       const value = rows[0];
-      return { enabled: value.enabled, scheduleHourUtc: value.schedule_hour_utc, fullDayOfWeek: value.full_day_of_week, retentionDays: value.retention_days, autoPurge: value.auto_purge, updatedAt: value.updated_at.toISOString() };
+      return { enabled: value.enabled, scheduleHourUtc: value.schedule_hour_utc, purgeHourUtc: value.purge_hour_utc, fullDayOfWeek: value.full_day_of_week, retentionDays: value.retention_days, autoPurge: value.auto_purge, updatedAt: value.updated_at.toISOString() };
     });
   }
 

@@ -1283,6 +1283,7 @@ export class EqubSavingsService {
             additionalCharged: string;
             additionalPaid: string;
             paymentMethod: string | null;
+            paymentDate: string | null;
             rawStatus: string;
             coMemberNames: string | null;
             hasPendingRequest: boolean;
@@ -1302,6 +1303,7 @@ export class EqubSavingsService {
           COALESCE(addl.charged, 0)::text AS "additionalCharged",
           COALESCE(addl.paid, 0)::text AS "additionalPaid",
           paid.method AS "paymentMethod",
+          latest.payment_date AS "paymentDate",
           si.status AS "rawStatus",
           co.names AS "coMemberNames",
           EXISTS (
@@ -1397,6 +1399,35 @@ export class EqubSavingsService {
           WHERE ac.equb_obligation_id = si.equb_obligation_id AND ac.tenant_id = si.tenant_id
             AND ac.status <> 'VOID'
         ) addl ON true
+        LEFT JOIN LATERAL (
+          SELECT max(pay.paid_at)::text AS payment_date
+          FROM finance.payment_allocation a
+          JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+          WHERE a.tenant_id = si.tenant_id
+            AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+            AND a.obligation_identity_id IN (
+              SELECT si.obligation_identity_id
+              UNION
+              SELECT ac.obligation_identity_id
+              FROM equb.additional_contribution ac
+              WHERE ac.tenant_id = si.tenant_id AND ac.equb_obligation_id = si.equb_obligation_id AND ac.status <> 'VOID'
+              UNION
+              SELECT sp.obligation_identity_id
+              FROM equb.saving_penalty sp
+              WHERE sp.tenant_id = si.tenant_id AND sp.equb_cycle_id = si.equb_cycle_id
+                AND sp.status <> 'WAIVED'
+                AND (sp.equb_obligation_id = si.equb_obligation_id OR (
+                  sp.equb_obligation_id IS NULL
+                  AND sp.cycle_participation_id = si.cycle_participation_id
+                  AND 1 = (
+                    SELECT count(*) FROM equb.contribution_schedule_item only_round
+                    WHERE only_round.tenant_id = si.tenant_id AND only_round.equb_cycle_id = si.equb_cycle_id
+                      AND only_round.cycle_participation_id = si.cycle_participation_id
+                      AND only_round.status NOT IN ('CANCELLED','VOID')
+                  )
+                ))
+            )
+        ) latest ON true
         LEFT JOIN LATERAL (
           SELECT string_agg(
             COALESCE(NULLIF(ccp.person_name, ''), concat_ws(' ', cop.given_name, cop.father_name)),
@@ -1516,6 +1547,8 @@ export class EqubSavingsService {
             .toString();
           if (row.paymentMethod && !member.paymentMethod)
             member.paymentMethod = row.paymentMethod;
+          if (row.paymentDate && (!member.paymentDate || Date.parse(row.paymentDate) > Date.parse(member.paymentDate)))
+            member.paymentDate = row.paymentDate;
           if (row.hasPendingRequest) member.hasPendingRequest = true;
           if (row.rawStatus === "MISSED") member.status = "MISSED";
         }
@@ -1701,12 +1734,35 @@ export class EqubSavingsService {
             (item) => item.installmentNo === ordered.length + 1,
           ) ??
           null;
+        const officerRows = await tx.$queryRaw<
+          Array<{ roleCode: "CHAIRPERSON" | "SECRETARY" | "COLLECTOR"; name: string | null }>
+        >`
+          SELECT DISTINCT ON (r.role_code) r.role_code AS "roleCode",
+            COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name, u.grandfather_name), ''), u.login_identifier) AS name
+          FROM platform.role_assignment ra
+          JOIN platform.role r ON r.role_id = ra.role_id
+          JOIN platform.user_account u ON u.user_id = ra.user_id AND u.account_status = 'ACTIVE'
+          JOIN platform.tenant_access ta
+            ON ta.user_id = ra.user_id AND ta.tenant_id = ra.tenant_id AND ta.access_status = 'ACTIVE'
+          LEFT JOIN equb.cycle_participation cp
+            ON cp.user_id = ra.user_id AND cp.tenant_id = ra.tenant_id
+            AND cp.equb_cycle_id = ${cycleId}::uuid AND cp.current_status = 'ACTIVE'
+          WHERE ra.tenant_id = ${tenant}::uuid
+            AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+            AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+          ORDER BY r.role_code, cp.participation_no NULLS LAST, ra.created_at
+        `;
+        const officers: Partial<Record<"CHAIRPERSON" | "SECRETARY" | "COLLECTOR", string>> = {};
+        for (const row of officerRows) {
+          if (row.name?.trim()) officers[row.roleCode] ??= row.name.trim();
+        }
         return {
           rounds: ordered,
           positionCount,
           savingPerRound: rules.contributionAmount,
           currency: rules.currency,
           roundsGenerated: ordered.length > 0,
+          officers,
           paymentMethods: rules.paymentMethods?.length
             ? rules.paymentMethods
             : DEFAULT_METHODS,
@@ -3094,6 +3150,39 @@ export class EqubSavingsService {
         },
       ];
     });
+  }
+
+  private parseFutureRoundPayments(
+    value: unknown,
+  ): Array<{
+    roundNo: number;
+    cycleParticipationIds: string[];
+    amountPerPosition: string;
+  }> {
+    if (!Array.isArray(value)) return [];
+    const grouped = new Map<number, { cycleParticipationIds: string[]; amountPerPosition: string }>();
+    for (const entry of value) {
+      if (!entry || typeof entry !== "object" || !("futureRoundNo" in entry)) continue;
+      const row = entry as { futureRoundNo?: unknown; cycleParticipationId?: unknown; amount?: unknown };
+      const roundNo = row.futureRoundNo;
+      const participationId = row.cycleParticipationId;
+      const amountPerPosition = String(row.amount ?? "");
+      if (typeof roundNo !== "number" || !Number.isInteger(roundNo) || roundNo < 1
+        || typeof participationId !== "string" || !participationId
+        || !/^\d+(?:\.\d+)?$/.test(amountPerPosition) || Number(amountPerPosition) <= 0) {
+        throw new BadRequestException("The future round payment details are invalid.");
+      }
+      const group = grouped.get(roundNo);
+      if (group) {
+        if (group.amountPerPosition !== amountPerPosition || group.cycleParticipationIds.includes(participationId)) {
+          throw new BadRequestException("The future round payment details are inconsistent.");
+        }
+        group.cycleParticipationIds.push(participationId);
+      } else {
+        grouped.set(roundNo, { cycleParticipationIds: [participationId], amountPerPosition });
+      }
+    }
+    return [...grouped].map(([roundNo, payment]) => ({ roundNo, ...payment }));
   }
 
   private roundContract(

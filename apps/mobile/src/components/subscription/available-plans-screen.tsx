@@ -758,7 +758,6 @@ export function AvailablePlansScreen({
       });
       await query.refetch();
     } catch (cause) {
-      console.log("cancelSubscriptionRequest error", cause);
       Toast.show({
         type: "error",
         text1: getErrorMessage(

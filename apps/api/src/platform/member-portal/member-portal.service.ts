@@ -8,6 +8,7 @@ import {
 import type { MemberPortalProduct } from "@biquedir/contracts/platform";
 import { EdirValidation, EqubValidation, SharedValidation } from "@biquedir/validation";
 import { EdirContributionService } from "../../edir/contributions/contribution.service.js";
+import { removeOrCancelDeathReport } from "../../edir/benefits/benefit.service.js";
 import { currentEdirFinancialAmountSettings } from "../../edir/settings/financial-amount-settings.service.js";
 import { edirActorRoleLabel } from "../../edir/workspace/edir-operation.js";
 import { paymentBalance, validateInstallment } from "../../finance/payment-recording.js";
@@ -382,9 +383,14 @@ export class MemberPortalService {
             GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0)::text AS "penaltyOutstandingAmount",
             si.currency AS currency,
             CASE
-              WHEN COALESCE(paid.total, 0) >= si.amount THEN 'PAID'
-              WHEN COALESCE(paid.total, 0) > 0 THEN 'PARTIALLY_PAID'
-              ELSE si.status
+              WHEN GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0) > 0
+                AND GREATEST(si.amount - COALESCE(paid.total, 0), 0)
+                  + GREATEST(COALESCE(additional.charged, 0) - COALESCE(additional.paid, 0), 0) <= 0 THEN 'UNPAID'
+              WHEN GREATEST(si.amount - COALESCE(paid.total, 0), 0)
+                + GREATEST(COALESCE(additional.charged, 0) - COALESCE(additional.paid, 0), 0)
+                + GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0) <= 0 THEN 'PAID'
+              WHEN COALESCE(paid.total, 0) > 0 OR COALESCE(additional.paid, 0) > 0 OR COALESCE(penalties.paid, 0) > 0 THEN 'PARTIALLY_PAID'
+              ELSE 'UNPAID'
             END AS status
           FROM equb.contribution_schedule_item si
           LEFT JOIN LATERAL (
@@ -439,6 +445,22 @@ export class MemberPortalService {
             status: true, submittedAt: true, reviewedAt: true, reviewNote: true,
           },
         });
+
+        // Mark rounds with this position's pending member payment request as in review.
+        const pendingObligationIds = new Set<string>();
+        const pendingRoundNos = new Set<number>();
+        for (const request of requests) {
+          if (request.status !== "PENDING" || !Array.isArray(request.allocationsJson)) continue;
+          for (const allocation of request.allocationsJson as Array<{ obligationId?: unknown; roundNo?: unknown }>) {
+            if (typeof allocation?.obligationId === "string") pendingObligationIds.add(allocation.obligationId);
+            if (typeof allocation?.roundNo === "number") pendingRoundNos.add(allocation.roundNo);
+          }
+        }
+        for (const round of rounds) {
+          if (pendingObligationIds.has(round.obligationId) || (round.roundNo !== null && pendingRoundNos.has(round.roundNo))) {
+            round.status = "IN_REVIEW";
+          }
+        }
 
         // Penalties charged to this position, net of anything already paid against them.
         const penaltyTotals = await tx.$queryRaw<Array<{ charged: string; paid: string }>>`
@@ -1045,19 +1067,47 @@ export class MemberPortalService {
       const today = addisDayStart(now);
       const membershipsForScheduling = await tx.edirMembership.findMany({
         where: { tenantId, ...householdOf(context.userId!), currentStatus: "ACTIVE" },
-        select: { edirMembershipId: true, edirWorkspaceId: true, edirWorkspaceRef: { select: { name: true } } },
+        select: { edirMembershipId: true, edirWorkspaceId: true, edirWorkspaceRef: { select: { name: true, profileJson: true } } },
       });
       const membershipIds = membershipsForScheduling.map((membership) => membership.edirMembershipId);
-      const schedules: { workspaceId: string; workspaceName: string; version: number; amount: string; currency: string; interval: string; customIntervalDays: number | null; effectiveFrom: string; firstDueDate: string; collectionTime: string }[] = [];
-      const workspaceNames = new Map(membershipsForScheduling.map((membership) => [membership.edirWorkspaceId, membership.edirWorkspaceRef.name]));
-      for (const [workspaceId, workspaceName] of [...workspaceNames].sort(([left], [right]) => left.localeCompare(right))) {
+      const schedules: { workspaceId: string; workspaceName: string; version: number; amount: string; currency: string; interval: string; customIntervalDays: number | null; effectiveFrom: string; firstDueDate: string; nextContributionDate: string | null; collectionTime: string }[] = [];
+      const workspaces = new Map(membershipsForScheduling.map((membership) => [membership.edirWorkspaceId, membership.edirWorkspaceRef]));
+      const orderedWorkspaces = [...workspaces.entries()].sort(([left], [right]) => left.localeCompare(right));
+      const amountSettings = orderedWorkspaces.map(([workspaceId, workspace]) => ({
+        workspaceId,
+        settings: currentEdirFinancialAmountSettings(workspace.profileJson),
+      }));
+      for (const [workspaceId, workspace] of orderedWorkspaces) {
+        const workspaceName = workspace.name;
         await edirContributions.materialize(tx, tenantId, workspaceId, context.userId, now);
         const activeSchedule = await tx.edirContributionSchedule.findFirst({
           where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
           orderBy: { versionNo: "desc" },
         });
         const schedule = activeSchedule ?? await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { gt: today } }, orderBy: { effectiveFrom: "asc" } });
-        if (schedule) schedules.push({ workspaceId, workspaceName, version: schedule.versionNo, amount: schedule.amount.toString(), currency: "ETB", interval: schedule.interval, customIntervalDays: schedule.customIntervalDays, effectiveFrom: schedule.effectiveFrom.toISOString().slice(0, 10), firstDueDate: schedule.firstDueDate.toISOString().slice(0, 10), collectionTime: schedule.collectionTime });
+        if (schedule) {
+          const nextContributionDate =
+            await edirContributions.getNextContributionDate(
+              tx,
+              tenantId,
+              workspaceId,
+              schedule,
+              now,
+            );
+          schedules.push({
+            workspaceId,
+            workspaceName,
+            version: schedule.versionNo,
+            amount: schedule.amount.toString(),
+            currency: "ETB",
+            interval: schedule.interval,
+            customIntervalDays: schedule.customIntervalDays,
+            effectiveFrom: schedule.effectiveFrom.toISOString().slice(0, 10),
+            firstDueDate: schedule.firstDueDate.toISOString().slice(0, 10),
+            nextContributionDate,
+            collectionTime: schedule.collectionTime,
+          });
+        }
       }
       const portalPerson = await tx.platformUserAccount.findFirst({ where: { userId: context.userId! }, select: { givenName: true, fatherName: true, grandfatherName: true } });
       const personName = [portalPerson?.givenName, portalPerson?.fatherName, portalPerson?.grandfatherName].filter(Boolean).join(" ");
@@ -1164,7 +1214,7 @@ export class MemberPortalService {
           status: item.status,
         };
       });
-      return { personName, schedules, obligations, eventAssistance: eventAssistanceRows, paymentRequests: paymentRequests.map((request) => ({
+      return { personName, schedules, amountSettings, obligations, eventAssistance: eventAssistanceRows, paymentRequests: paymentRequests.map((request) => ({
         requestId: request.requestId, obligationId: request.edirObligationId, workspaceId: request.edirWorkspaceId,
         workspaceName: request.workspace.name, type: request.obligation.obligationType, amount: request.amount.toString(),
         currency: "ETB", paymentMethod: request.paymentMethod, paidAt: request.paidAt.toISOString(),
@@ -1331,7 +1381,8 @@ export class MemberPortalService {
       const name = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
       const reported = new Set(events.filter((event) => event.status !== "REJECTED").map((event) => `${event.subjectMembershipId}:${event.subjectUserId}`));
       return {
-        eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, workspaceName: item.membershipRef.edirWorkspaceRef.name, subjectName: item.eventRef.subjectNameSnapshot ?? (item.eventRef.subjectUserRef ? name(item.eventRef.subjectUserRef) : "EDIR member's household"), dateOfDeath: item.eventRef.dateOfDeath?.toISOString().slice(0, 10) ?? null, assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
+        serverDate: addisCalendarDate(),
+        eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, workspaceName: item.membershipRef.edirWorkspaceRef.name, subjectName: item.eventRef.subjectNameSnapshot ?? (item.eventRef.subjectUserRef ? name(item.eventRef.subjectUserRef) : "EDIR member's household"), dateOfDeath: item.eventRef.dateOfDeath?.toISOString().slice(0, 10) ?? null, assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, createdAt: item.createdAt.toISOString(), note: item.note, status: item.status })),
         memberships: memberships.map((membership) => {
           const currentHead = membership.currentHeadUserRef ?? membership.userRef;
           const people = [{ userId: currentHead.userId, name: name(currentHead), relationship: "HEAD_OF_HOUSEHOLD", reported: membership.headLifeStatus === "DECEASED" || reported.has(`${membership.edirMembershipId}:${currentHead.userId}`) }];
@@ -1341,7 +1392,7 @@ export class MemberPortalService {
           }
           return { membershipId: membership.edirMembershipId, memberNumber: membership.memberNumber, memberName: name(currentHead), workspaceName: membership.edirWorkspaceRef.name, people };
         }),
-        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.householdNameSnapshot ?? (event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "-"), workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? name(event.subjectUserRef) : "-"), dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
+        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, subjectUserId: event.subjectUserId, canRemove: event.reportedByUserId === context.userId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.householdNameSnapshot ?? (event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "-"), workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? name(event.subjectUserRef) : "-"), dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
         cases: cases.map((item) => ({ caseId: item.benefitCaseId, eventId: item.deathEventId, membershipId: item.edirMembershipId, memberNumber: item.edirMembershipRef.memberNumber, workspaceName: item.edirMembershipRef.edirWorkspaceRef.name, memberName: item.deathEventRef?.householdNameSnapshot ?? "-", subjectName: item.deathEventRef?.subjectNameSnapshot ?? (item.deathEventRef?.subjectUserRef ? name(item.deathEventRef.subjectUserRef) : "-"), benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: item.edirbenefitapprovalByBenefitCaseId[0] ? { decision: item.edirbenefitapprovalByBenefitCaseId[0].decision, amount: item.edirbenefitapprovalByBenefitCaseId[0].approvedAmount?.toString() ?? null, currency: item.edirbenefitapprovalByBenefitCaseId[0].currency?.trim() ?? "ETB", note: (item.edirbenefitapprovalByBenefitCaseId[0].approvedValueJson as { note?: string } | null)?.note ?? null } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, paymentMethod: fulfillment.paymentMethod, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference, evidence: fulfillment.evidenceFileRef ? { fileId: fulfillment.evidenceFileRef.fileId, filename: fulfillment.evidenceFileRef.filename, mediaType: fulfillment.evidenceFileRef.mediaType } : null })) })),
       };
     });
@@ -1354,9 +1405,10 @@ export class MemberPortalService {
     return withTenantTransaction(tenantId, async (tx) => {
       const coordinator = await tx.edirEventAssistanceAssignment.findFirst({
         where: { tenantId, assignmentId, assignmentRole: "COORDINATOR", status: "ASSIGNED", membershipRef: { is: { ...householdHeadOf(context.userId!) } } },
-        include: { eventRef: { select: { subjectMembershipId: true } } },
+        include: { eventRef: { select: { subjectMembershipId: true, status: true } } },
       });
       if (!coordinator) throw new ForbiddenException("Only the assigned activity coordinator can add members.");
+      if (coordinator.eventRef.status === "CANCELLED") throw new ConflictException("This event has been cancelled.");
       const assigned = await tx.edirEventAssistanceAssignment.findMany({ where: { tenantId, deathEventId: coordinator.deathEventId, activityType: coordinator.activityType }, select: { edirMembershipId: true } });
       const assignedIds = new Set(assigned.map((item) => item.edirMembershipId));
       const excludedIds = [...new Set([coordinator.edirMembershipId, coordinator.eventRef.subjectMembershipId].filter((id): id is string => !!id))];
@@ -1382,9 +1434,12 @@ export class MemberPortalService {
     return withTenantTransaction(tenantId, async (tx) => {
       const coordinator = await tx.edirEventAssistanceAssignment.findFirst({
         where: { tenantId, assignmentId, assignmentRole: "COORDINATOR", status: "ASSIGNED", membershipRef: { is: { ...householdHeadOf(context.userId!) } } },
-        include: { eventRef: { select: { subjectMembershipId: true, subjectNameSnapshot: true } } },
+        include: { eventRef: { select: { subjectMembershipId: true, subjectNameSnapshot: true, status: true } } },
       });
       if (!coordinator) throw new ForbiddenException("Only the assigned activity coordinator can add members.");
+      await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND death_event_id=${coordinator.deathEventId}::uuid FOR UPDATE`;
+      const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: coordinator.deathEventId }, select: { status: true } });
+      if (!event || event.status === "CANCELLED") throw new ConflictException("This event has been cancelled.");
       await assertEdirSubscriptionCurrent(tx, tenantId, coordinator.edirWorkspaceId);
       await assertEdirFeature(tx, tenantId, coordinator.edirWorkspaceId, "deathPayoutTracking");
       const membershipIds = body.membershipIds as string[];
@@ -1450,5 +1505,20 @@ export class MemberPortalService {
       });
       return { eventId: event.deathEventId, caseId: benefitCase.benefitCaseId, status: benefitCase.status, memberName: name(householdAccount), subjectName: name(subjectAccount) };
     });
+  }
+
+  async removeOrCancelEdirDeathReport(authUserId: string, tenantId: string, eventId: string, input: unknown) {
+    const context = await this.authorizeMember(authUserId, tenantId, "EDIR");
+    return withTenantTransaction(tenantId, async (tx) =>
+      removeOrCancelDeathReport(
+        tx,
+        tenantId,
+        context.userId!,
+        eventId,
+        input,
+        new Date(),
+        { expectedReporterUserId: context.userId! },
+      ),
+    );
   }
 }

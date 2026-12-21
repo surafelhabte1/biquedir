@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { translateText } from "@/i18n/translationUtil";
 import { StyleProp, StyleSheet, TextStyle, ViewStyle } from "react-native";
 import { Button as MainButton, useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
 
 export enum buttonMode {
   CONTAINED = "contained",
@@ -50,7 +51,10 @@ const Button = ({
         marginBottom: 30,
         borderRadius: 12,
         ...(mode === buttonMode.OUTLINE
-          ? { borderColor: disabled ? colors.outline : colors.primary, borderWidth: 1.2 }
+          ? {
+              borderColor: disabled ? colors.outline : colors.primary,
+              borderWidth: 1.2,
+            }
           : {}),
         ...style,
       }}
@@ -65,16 +69,14 @@ const Button = ({
       loading={loading}
       disabled={disabled}
       labelStyle={{
-        fontSize: 15,
+        fontSize: scale(15),
         fontFamily: "PlusJakartaSansSemiBold",
         letterSpacing: 0.2,
         ...labelStyle,
       }}
       icon={icon}
     >
-      {typeof title === "string"
-        ? translateText(title, t)
-        : title}
+      {typeof title === "string" ? translateText(title, t) : title}
     </MainButton>
   );
 };

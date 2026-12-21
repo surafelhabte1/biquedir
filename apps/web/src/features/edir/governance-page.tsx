@@ -8,6 +8,7 @@ import { EdirValidation } from "../../../../../packages/validation/src/index.ts"
 import { edirAction } from "./actions";
 import type { Operation } from "../../lib/edir";
 import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";
+import { DecisionDetails } from "./decision-details";
 
 type Member = { membershipId: string; memberNumber: string; name: string; phone?: string | null; role?: string };
 type Attendance = { membershipId: string; memberNumber: string; memberName: string; status: string };
@@ -234,7 +235,7 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
     </section>
 
     {selected && <Dialog title={selected.title} description={`${selected.meetingType.replaceAll("_", " ")} \u00B7 ${selected.status}`} placement="right" size="wide" className="edir-meeting-detail-dialog" onClose={() => setSelectedId(null)}><div className="edir-governance-detail-content">{message && <Toast message={message} tone={messageTone} onDismiss={() => setMessage("")} />}<dl><dt>{t("Scheduled")}</dt><dd>{dateLabel(selected.scheduledAt, t.locale)}</dd><dt>{t("Held")}</dt><dd>{dateLabel(selected.heldAt, t.locale)}</dd><dt>{t("Location")}</dt><dd>{selected.location || "-"}</dd><dt>{t("Agenda")}</dt><dd>{selected.agenda || "-"}</dd>{memberView && <><dt>{t("My attendance")}</dt><dd>{attendanceLabel(selected.myAttendance)}</dd></>}</dl>
-      {memberView && <section className="edir-governance-detail-decisions"><h3>{t("Meeting decisions")}</h3>{selectedDecisions.length ? selectedDecisions.map((decision) => <article key={decision.decisionId}><strong>{decision.decisionType}</strong><p>{decision.decisionText}</p><small>Effective {dateLabel(decision.effectiveDate, t.locale)}</small></article>) : <p>{t("No decisions recorded for this meeting.")}</p>}</section>}
+      {memberView && <section className="edir-governance-detail-decisions"><h3>{t("Meeting decisions")}</h3>{selectedDecisions.length ? selectedDecisions.map((decision) => <article key={decision.decisionId}><strong>{decision.decisionType}</strong><DecisionDetails text={decision.decisionText} /><small>Effective {dateLabel(decision.effectiveDate, t.locale)}</small></article>) : <p>{t("No decisions recorded for this meeting.")}</p>}</section>}
       {!memberView && selectedDecisions.length > 0 && <Button type="button" onClick={() => setDialog("view-decisions")}>{t("View meeting decision")}</Button>}
       {!memberView && actions.manageGovernance && selectedDecisions.length === 0 && <Button type="button" onClick={() => { setDecisionMeetingId(selected.meetingId); setDialog("decision"); }}>{t("Record meeting decision")}</Button>}
       {!memberView && actions.manageMeetings && <form className="edir-governance-attendance" onSubmit={selected.status === "CLOSED" ? (event) => event.preventDefault() : formSubmit("meetingAttendance", () => ({ meetingId: selected.meetingId, body: { attendance: attendanceEntries } }))}>{formError && <p role="alert" className="ui-alert">{formError}</p>}
@@ -278,7 +279,7 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
       {meetingMembers.length === 0 && pickerMembers.length > 0 && <p className="ui-help">{t("Select at least one member to add.")}</p>}
       <div className="ui-form-actions"><Button type="button" variant="secondary" disabled={busy} onClick={() => { setDialog(null); setAddingMeetingId(null); }}>{t("Cancel")}</Button><Button type="submit" disabled={busy || meetingMembers.length === 0}>{busy ? t("Adding...") : t("Add members")}</Button></div>
     </form></Dialog>}
-    {dialog === "view-decisions" && selected && <Dialog title={t("Meeting decisions · {title}", { title: selected.title })} size="wide" onClose={() => setDialog(null)}><section className="edir-governance-detail-decisions">{selectedDecisions.map((decision) => <article key={decision.decisionId}><strong>{decision.decisionType}</strong><p>{decision.decisionText}</p><small>Effective {dateLabel(decision.effectiveDate, t.locale)}</small></article>)}</section></Dialog>}
+    {dialog === "view-decisions" && selected && <Dialog title={t("Meeting decisions · {title}", { title: selected.title })} size="wide" onClose={() => setDialog(null)}><section className="edir-governance-detail-decisions">{selectedDecisions.map((decision) => <article key={decision.decisionId}><strong>{decision.decisionType}</strong><DecisionDetails text={decision.decisionText} /><small>Effective {dateLabel(decision.effectiveDate, t.locale)}</small></article>)}</section></Dialog>}
     {dialog === "penalty" && selected && <Dialog title={t("Penalize absent members")} description={t("Absence penalties for {title}.", { title: selected.title })} className="edir-penalty-dialog" onClose={() => !busy && setDialog(null)} busy={busy}><form className="ui-form" onSubmit={async (event) => {
       event.preventDefault();
       if (!workspaceId || !absentMembers.length) return;

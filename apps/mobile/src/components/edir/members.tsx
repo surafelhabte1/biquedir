@@ -35,13 +35,13 @@ const memberRoleTranslationKeys: Record<Membership["role"], string> = {
 function mapMember(
   member: Membership,
   tenantId: string,
+  canOpenDetail: boolean,
 ): WorkspaceMemberListItem {
   const person = member.person;
   const name = [person.givenName, person.fatherName, person.grandfatherName]
     .filter(Boolean)
     .join(" ");
-  const dateLocale =
-    i18n.language === "am" ? "am-ET-u-ca-gregory" : "en-US";
+  const dateLocale = i18n.language === "am" ? "am-ET-u-ca-gregory" : "en-US";
   const joinDate = new Date(`${member.joinDate}T00:00:00`).toLocaleDateString(
     dateLocale,
     { dateStyle: "medium" },
@@ -74,11 +74,13 @@ function mapMember(
     ]
       .filter(Boolean)
       .join(" "),
-    onPress: () =>
-      router.push({
-        pathname: "/edir/member/[membershipId]",
-        params: { membershipId: member.membershipId },
-      }),
+    onPress: canOpenDetail
+      ? () =>
+          router.push({
+            pathname: "/edir/member/[membershipId]",
+            params: { membershipId: member.membershipId },
+          })
+      : undefined,
   };
 }
 
@@ -101,6 +103,7 @@ export function Members({
   const queryClient = useQueryClient();
   const signedInRole = useTenantStore((state) => state.tenant?.role);
   const isChairperson = signedInRole?.toUpperCase() === "CHAIRPERSON";
+  const isMember = signedInRole?.toUpperCase() === "MEMBER";
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -189,7 +192,9 @@ export function Members({
     retry: false,
   });
   const memberships = query.data?.memberships ?? [];
-  const members = memberships.map((member) => mapMember(member, tenantId));
+  const members = memberships.map((member) =>
+    mapMember(member, tenantId, !isMember),
+  );
   if (!data.actions?.readMembers) {
     return (
       <View style={{ flex: 1, gap: 8, padding: 16 }}>
@@ -217,6 +222,7 @@ export function Members({
       page={page}
       pageSize={pageSize}
       onPageChange={setPage}
+      collapsible={true}
       onPageSizeChange={(nextPageSize: SetStateAction<number>) => {
         setPageSize(nextPageSize);
         setPage(1);
@@ -279,18 +285,14 @@ export function Members({
         "members.searchTheMemberRegister",
       )}
       searchPromptDescription={localizedText(
-        en.members
-          .searchByMemberNameOrNumberOrOpenFiltersToChooseAStatus,
+        en.members.searchByMemberNameOrNumberOrOpenFiltersToChooseAStatus,
         "members.searchByMemberNameOrNumberOrOpenFiltersToChooseAStatus",
       )}
       searchLoadingMessage={localizedText(
         en.members.searchingMembers,
         "members.searchingMembers",
       )}
-      filterSheetTitle={localizedText(
-        en.members.filterBy,
-        "members.filterBy",
-      )}
+      filterSheetTitle={localizedText(en.members.filterBy, "members.filterBy")}
       pageSizeLabel={localizedText(
         en.members.membersPerPage,
         "members.membersPerPage",

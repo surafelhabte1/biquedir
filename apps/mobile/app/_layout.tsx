@@ -1,32 +1,33 @@
-import "@/i18n";
+import i18n from "@/i18n";
+import { translateKey } from "@/i18n/translationUtil";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { PaperProvider, useTheme, type MD3Theme } from "react-native-paper";
-import { StyleSheet } from "react-native";
+import { PaperProvider } from "react-native-paper";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import {
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { initializeLanguage } from "@/i18n";
+import * as SplashScreen from "expo-splash-screen";
 import { Index as BottomSheet } from "@/src/components/common/bottom-sheet";
 import { PushNotificationManager } from "@/src/components/common/push-notification-manager";
 import { NotificationWatcher } from "@/src/hooks/use-notification-watcher";
 import { queryClient } from "@/src/store/query/query-client";
 require("@/global.css");
-import { en, registerTranslation } from "react-native-paper-dates";
+import {
+  registerTranslation,
+  type TranslationsType,
+} from "react-native-paper-dates";
+import enMessages from "@/i18n/locales/en.json";
+import amMessages from "@/i18n/locales/am.json";
 import Modal from "@/src/components/common/modal";
-import {
-  darkTheme,
-  statusColors as darkStatusColors,
-} from "@/src/themes/dark-theme";
-import {
-  lightTheme,
-  statusColors as lightStatusColors,
-} from "@/src/themes/light-theme";
+import { darkTheme } from "@/src/themes/dark-theme";
+import { lightTheme } from "@/src/themes/light-theme";
 import { useThemePreferenceStore } from "@/src/store/theme-preference.store";
 import { useFonts } from "expo-font";
 
@@ -53,16 +54,55 @@ import {
   X,
 } from "lucide-react-native";
 import { scale } from "react-native-size-matters";
+import {
+  dismissFlashMessage,
+  pauseFlashMessageDismissal,
+  resumeFlashMessageDismissal,
+} from "@/src/utils/toast";
 
-registerTranslation("en", en);
+void SplashScreen.preventAutoHideAsync();
+
+function paperDateTranslations(
+  messages:
+    | typeof enMessages.edir.financialregister.datePicker
+    | typeof amMessages.edir.financialregister.datePicker,
+): TranslationsType {
+  return {
+    selectSingle: messages.selectSingle,
+    selectMultiple: messages.selectMultiple,
+    selectRange: messages.selectRange,
+    save: messages.save,
+    notAccordingToDateFormat: (inputFormat) =>
+      messages.notAccordingToDateFormat.replace("{{value0}}", inputFormat),
+    mustBeHigherThan: (date) =>
+      messages.mustBeHigherThan.replace("{{value0}}", date),
+    mustBeLowerThan: (date) =>
+      messages.mustBeLowerThan.replace("{{value0}}", date),
+    mustBeBetween: (startDate, endDate) =>
+      messages.mustBeBetween
+        .replace("{{value0}}", startDate)
+        .replace("{{value1}}", endDate),
+    dateIsDisabled: messages.dateIsDisabled,
+    previous: messages.previous,
+    next: messages.next,
+    typeInDate: messages.typeInDate,
+    pickDateFromCalendar: messages.pickDateFromCalendar,
+    close: messages.close,
+    hour: messages.hour,
+    minute: messages.minute,
+  };
+}
+
+registerTranslation(
+  "en",
+  paperDateTranslations(enMessages.edir.financialregister.datePicker),
+);
+registerTranslation(
+  "am",
+  paperDateTranslations(amMessages.edir.financialregister.datePicker),
+);
 
 dayjs.extend(relativeTime);
-
-// MD3's default Appbar.Header height (src/components/common/header.tsx uses
-// statusBarHeight={0}, so the header itself adds no extra top padding for
-// the status bar - that's already handled by the SafeAreaView around the
-// Stack, hence insets.top below).
-const APPBAR_HEIGHT = 64;
 
 const renderPaperIcon = ({
   name,
@@ -102,41 +142,6 @@ const renderPaperIcon = ({
       return null;
   }
 };
-
-// Swaps FlashMessage's built-in base64 icons for this app's own
-// lucide-react-native set - wired up via <FlashMessage icon="auto" .../>
-// below, which resolves to the message's `type` ("success"/"danger"/"info"),
-// same values src/utils/toast.ts already passes through.
-function flashColors(type: string | undefined, theme: MD3Theme) {
-  const statusColors = theme.dark ? darkStatusColors : lightStatusColors;
-  switch (type) {
-    case "success":
-      return {
-        backgroundColor: statusColors.success.bgColor,
-        textColor: statusColors.success.textColor,
-      };
-    case "danger":
-      return {
-        backgroundColor: statusColors.danger.bgColor,
-        textColor: statusColors.danger.textColor,
-      };
-    case "warning":
-      return {
-        backgroundColor: statusColors.warning.bgColor,
-        textColor: statusColors.warning.textColor,
-      };
-    case "info":
-      return {
-        backgroundColor: theme.colors.primaryContainer,
-        textColor: theme.colors.onPrimaryContainer,
-      };
-    default:
-      return {
-        backgroundColor: theme.colors.inverseSurface,
-        textColor: theme.colors.inverseOnSurface,
-      };
-  }
-}
 
 const renderFlashIcon = (type: MessageType, color: string) => {
   const iconStyle = {
@@ -186,74 +191,47 @@ const renderFlashIcon = (type: MessageType, color: string) => {
 };
 
 const StyledFlashMessage = (props: MessageComponentProps) => {
-  const theme = useTheme();
-  const { backgroundColor, textColor } = flashColors(props.message.type, theme);
+  const insets = useSafeAreaInsets();
   return (
-    <DefaultFlash
-      {...props}
+    <Pressable
+      onPressIn={pauseFlashMessageDismissal}
+      onPressOut={resumeFlashMessageDismissal}
       style={[
-        props.style,
-        {
-          backgroundColor,
-          borderColor: theme.colors.outlineVariant,
-          borderRadius: scale(14),
-          borderWidth: StyleSheet.hairlineWidth,
-          elevation: 4,
-          alignSelf: "center",
-          marginLeft: 0,
-          marginRight: 0,
-          marginTop: scale(8),
-          maxWidth: 560,
-          minHeight: scale(42),
-          paddingHorizontal: scale(14),
-          paddingVertical: scale(10),
-          width: "92%",
-          shadowColor: theme.colors.shadow,
-          shadowOffset: { width: 0, height: scale(4) },
-          shadowOpacity: theme.dark ? 0.3 : 0.14,
-          shadowRadius: scale(12),
-        },
+        styles.flashMessageTouchArea,
+        { marginTop: insets.top + 64 },
       ]}
-      titleStyle={[
-        props.titleStyle,
-        {
-          color: textColor,
-          flexShrink: 1,
-          fontFamily: "PlusJakartaSansSemiBold",
-          fontSize: scale(13),
-          lineHeight: scale(18),
-          marginBottom: scale(2),
-        },
-      ]}
-      textStyle={[
-        props.textStyle,
-        {
-          color: textColor,
-          flexShrink: 1,
-          fontFamily: "PlusJakartaSans",
-          fontSize: scale(11),
-          lineHeight: scale(15),
-        },
-      ]}
-      renderFlashMessageIcon={(icon) => {
-        if (typeof icon !== "string" || icon === "auto") return null;
-        return renderFlashIcon(icon, flashColors(icon, theme).textColor);
-      }}
-    />
+    >
+      <DefaultFlash
+        {...props}
+        style={[props.style, styles.flashMessage]}
+        titleStyle={[props.titleStyle, styles.flashTitle]}
+        textStyle={[props.textStyle, styles.flashDescription]}
+        renderFlashMessageIcon={(icon) =>
+          typeof icon === "string" && icon !== "auto"
+            ? renderFlashIcon(icon, "#fff")
+            : null
+        }
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={i18n.t(translateKey(enMessages.common.close))}
+        hitSlop={8}
+        onPress={dismissFlashMessage}
+        style={[styles.flashCloseButton, { top: scale(6) }]}
+      >
+        <X size={scale(18)} color="#fff" />
+      </Pressable>
+    </Pressable>
   );
 };
 
-// useSafeAreaInsets() needs an ancestor <SafeAreaProvider>, which RootLayout
-// itself renders below - so this reads insets from inside that provider,
-// not from RootLayout directly, to position FlashMessage just under the
-// per-screen Appbar (src/components/common/header.tsx).
 const PositionedFlashMessage = () => {
-  const insets = useSafeAreaInsets();
   return (
     <FlashMessage
-      position={{ top: insets.top + APPBAR_HEIGHT }}
-      floating
-      duration={2000}
+      position="top"
+      statusBarHeight={0}
+      autoHide={false}
+      hideOnPress={false}
       icon="auto"
       animated
       animationDuration={240}
@@ -262,10 +240,59 @@ const PositionedFlashMessage = () => {
   );
 };
 
+const styles = StyleSheet.create({
+  splashImage: {
+    ...StyleSheet.absoluteFill,
+    width: "100%",
+    height: "100%",
+  },
+  flashMessageTouchArea: {
+    width: "100%",
+  },
+  flashMessage: {
+    width: "100%",
+    alignSelf: "stretch",
+    minHeight: scale(42),
+    paddingHorizontal: scale(14),
+    paddingVertical: scale(10),
+    paddingRight: scale(46),
+  },
+  flashTitle: {
+    flexShrink: 1,
+    fontFamily: "PlusJakartaSansSemiBold",
+    fontSize: scale(13),
+    lineHeight: scale(18),
+    marginBottom: scale(2),
+  },
+  flashDescription: {
+    flexShrink: 1,
+    fontFamily: "PlusJakartaSans",
+    fontSize: scale(11),
+    lineHeight: scale(15),
+  },
+  flashCloseButton: {
+    position: "absolute",
+    right: scale(8),
+    width: scale(32),
+    height: scale(32),
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1,
+  },
+});
+
 export default function RootLayout() {
   const savedTheme = useThemePreferenceStore((state) => state.theme);
   const themeHydrated = useThemePreferenceStore((state) => state.isHydrated);
   const [languageReady, setLanguageReady] = useState(false);
+  const [minimumSplashTimeElapsed, setMinimumSplashTimeElapsed] =
+    useState(false);
+  const splashHidden = useRef(false);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setMinimumSplashTimeElapsed(true), 1200);
+    return () => clearTimeout(timeout);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -283,13 +310,28 @@ export default function RootLayout() {
     PlusJakartaSansSemiBold: require("../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
     PlusJakartaSansBold: require("../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
 
-    GeistMono: require("../assets/fonts/GeistMono-Regular.ttf"),
-    GeistMonoMedium: require("../assets/fonts/GeistMono-Medium.ttf"),
     GeistMonoBold: require("../assets/fonts/GeistMono-Bold.ttf"),
   });
 
-  if (!fontsLoaded || !languageReady || !themeHydrated) {
-    return null;
+  const hideNativeSplash = useCallback(() => {
+    if (splashHidden.current) return;
+    splashHidden.current = true;
+    void SplashScreen.hideAsync();
+  }, []);
+
+  const appReady = fontsLoaded && languageReady && themeHydrated;
+  if (!appReady || !minimumSplashTimeElapsed) {
+    return (
+      <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+        <Image
+          source={require("../assets/images/splash-icon.png")}
+          resizeMode="cover"
+          onLoadEnd={hideNativeSplash}
+          style={styles.splashImage}
+        />
+        <StatusBar style="dark" />
+      </View>
+    );
   }
 
   const theme = savedTheme === "Dark" ? darkTheme : lightTheme;
@@ -308,10 +350,13 @@ export default function RootLayout() {
               style={{ backgroundColor: theme.colors.background }}
               // edges={["top", "left", "right", "bottom"]}
             >
-              <StatusBar
-                style={theme.dark ? "light" : "dark"}
-              />
-              <Stack screenOptions={{ headerShown: false, animation: "none" }}>
+              <StatusBar style={theme.dark ? "light" : "dark"} />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  animation: "slide_from_right",
+                }}
+              >
                 <Stack.Screen name="index" />
                 <Stack.Screen name="contexts" />
                 <Stack.Screen name="platform" />

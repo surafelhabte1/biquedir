@@ -15,7 +15,7 @@ type SegmentedButtonProps<T extends string> = {
   value: T;
   label?: string;
   onValueChange: (value: T) => void;
-  containerStyle?: React.ComponentProps<typeof MainSegmentedButtons>["style"]
+  containerStyle?: React.ComponentProps<typeof MainSegmentedButtons>["style"];
 };
 
 export const SegmentedButtons = <T extends string>({
@@ -43,8 +43,7 @@ export const SegmentedButtons = <T extends string>({
         borderColor: colors.outline,
         ...(radiusDir === "Right"
           ? {
-              borderRightWidth: 1,
-              borderRightColor: colors.outline,
+              borderEndWidth: isSelected ? 1 : 0,
             }
           : {}),
       },
