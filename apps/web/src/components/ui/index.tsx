@@ -29,4 +29,6 @@ export { RowDetailModal } from "./row-detail-modal";
 export type { DetailField } from "./row-detail-modal";
 export { Dialog } from "./dialog";
 export { ConfirmationDialog } from "./confirmation-dialog";
+export { ExportMenu } from "./export-menu";
+export type { ExportFormat, ExportTranslate } from "./export-menu";
 

@@ -288,6 +288,8 @@ export interface EqubRoundMemberRow {
   additionalOutstandingAmount: string;
   currency: string;
   paymentMethod?: string | null;
+  /** Latest confirmed payment date for this member's position(s) in the round. */
+  paymentDate?: string | null;
   status: string;
   hasPendingRequest: boolean;
   /** Stored advances shown only inside the member payment dialog, not the collection table. */
@@ -335,6 +337,7 @@ export interface EqubCollectionRounds {
     notes: string | null;
   };
   suggestedPenalty?: string;
+  officers?: Partial<Record<"CHAIRPERSON" | "SECRETARY" | "COLLECTOR", string>>;
 }
 export interface EqubSavingPaymentAllocation {
   obligationId: string;

@@ -75,10 +75,12 @@ model PlatformBackupSettings {
   singletonKey    String    @id @default("GLOBAL") @map("singleton_key") @db.VarChar(20)
   enabled         Boolean   @default(false)
   scheduleHourUtc Int       @default(2) @map("schedule_hour_utc")
+  purgeHourUtc    Int       @default(3) @map("purge_hour_utc")
   fullDayOfWeek   Int       @default(0) @map("full_day_of_week")
   retentionDays   Int       @default(30) @map("retention_days")
   autoPurge       Boolean   @default(true) @map("auto_purge")
   lastScheduledAt DateTime? @map("last_scheduled_at") @db.Timestamptz(6)
+  lastPurgeAt     DateTime? @map("last_purge_at") @db.Timestamptz(6)
   lockUntil       DateTime? @map("lock_until") @db.Timestamptz(6)
   updatedBy       String?   @map("updated_by") @db.Uuid
   updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
