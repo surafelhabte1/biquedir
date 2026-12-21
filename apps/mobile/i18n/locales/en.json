@@ -351,12 +351,14 @@
       "organizationDescription": "Description (optional)",
       "chairpersonPhone": "Chairperson phone number",
       "chairperson": "Chairperson",
-      "phoneHint": "Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.",
+      "phoneHint": "Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits. This number identifies the chairperson; only one request can be pending for it at a time.",
       "submit": "Submit {{product}} request",
+      "checkingPendingRequest": "Checking for pending requests...",
       "submitting": "Submitting...",
       "confirmationMessage": "Submit the {{product}} registration request for \"{{name}}\"? The BIQUEDIR team will review it before access is enabled.",
       "confirmSubmit": "Submit request",
-      "success": "Your {{product}} registration request was submitted for review. If approved, the {{role}} can verify this phone number with the OTP and set a password.",
+      "success": "Your {{product}} registration request is pending review. If approved, the {{role}} can verify this phone number with the OTP and set a password.",
+      "pendingRequest": "A request for this chairperson's phone number is already pending. You can submit another EDIR or EQUB request after it is approved or rejected.",
       "alreadyRegistered": "Already registered?",
       "signIn": "Sign in",
       "error": "We couldn't submit the request. Please try again.",
@@ -364,7 +366,7 @@
         "nameRequired": "Enter an organization name.",
         "nameMin": "Enter at least 2 characters.",
         "text": "Remove unsupported characters.",
-        "phone": "Enter a valid Ethiopian phone number."
+        "phone": "Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits."
       }
     },
     "forgotPassword": {
