@@ -383,9 +383,14 @@ export class MemberPortalService {
             GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0)::text AS "penaltyOutstandingAmount",
             si.currency AS currency,
             CASE
-              WHEN COALESCE(paid.total, 0) >= si.amount THEN 'PAID'
-              WHEN COALESCE(paid.total, 0) > 0 THEN 'PARTIALLY_PAID'
-              ELSE si.status
+              WHEN GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0) > 0
+                AND GREATEST(si.amount - COALESCE(paid.total, 0), 0)
+                  + GREATEST(COALESCE(additional.charged, 0) - COALESCE(additional.paid, 0), 0) <= 0 THEN 'UNPAID'
+              WHEN GREATEST(si.amount - COALESCE(paid.total, 0), 0)
+                + GREATEST(COALESCE(additional.charged, 0) - COALESCE(additional.paid, 0), 0)
+                + GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0) <= 0 THEN 'PAID'
+              WHEN COALESCE(paid.total, 0) > 0 OR COALESCE(additional.paid, 0) > 0 OR COALESCE(penalties.paid, 0) > 0 THEN 'PARTIALLY_PAID'
+              ELSE 'UNPAID'
             END AS status
           FROM equb.contribution_schedule_item si
           LEFT JOIN LATERAL (
@@ -440,6 +445,22 @@ export class MemberPortalService {
             status: true, submittedAt: true, reviewedAt: true, reviewNote: true,
           },
         });
+
+        // Mark rounds with this position's pending member payment request as in review.
+        const pendingObligationIds = new Set<string>();
+        const pendingRoundNos = new Set<number>();
+        for (const request of requests) {
+          if (request.status !== "PENDING" || !Array.isArray(request.allocationsJson)) continue;
+          for (const allocation of request.allocationsJson as Array<{ obligationId?: unknown; roundNo?: unknown }>) {
+            if (typeof allocation?.obligationId === "string") pendingObligationIds.add(allocation.obligationId);
+            if (typeof allocation?.roundNo === "number") pendingRoundNos.add(allocation.roundNo);
+          }
+        }
+        for (const round of rounds) {
+          if (pendingObligationIds.has(round.obligationId) || (round.roundNo !== null && pendingRoundNos.has(round.roundNo))) {
+            round.status = "IN_REVIEW";
+          }
+        }
 
         // Penalties charged to this position, net of anything already paid against them.
         const penaltyTotals = await tx.$queryRaw<Array<{ charged: string; paid: string }>>`

@@ -1,7 +1,8 @@
 "use client"; import { useT } from "../../i18n/client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Button, DataTable, DirectoryToolbar, EmptyState, Pagination } from "../../components/ui";
+import { ExportMenu, type ExportTranslate } from "../../components/ui/export-menu";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 export type AuditLogEntry = {
@@ -187,7 +188,7 @@ function displayDetailValue(key: string, value: unknown, locale: "en" | "am" = "
   return key === "Action" ? String(value).replaceAll("_", " ").toLocaleLowerCase() : String(value);
 }
 
-type Translate = ((text: string, values?: Record<string, string | number>) => string) & { locale: "en" | "am" };
+export type Translate = ExportTranslate;
 
 function listValue(value: unknown) {
   if (Array.isArray(value)) return comparisonValue("", value);
@@ -445,46 +446,6 @@ async function exportAuditEvents(events: AuditLogEntry[], format: "xlsx" | "pdf"
   sheet.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW, column: lastColumn } };
   const output = await workbook.xlsx.writeBuffer();
   downloadBlob(new Blob([output as unknown as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${stem}.xlsx`);
-}
-
-/** One "Export" button that opens a small menu: Excel or PDF. */
-function ExportMenu({ count, busy, onExport, t }: { count: number; busy: "xlsx" | "pdf" | null; onExport: (format: "xlsx" | "pdf") => void; t: Translate }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); } };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key);
-    root.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
-  }, [open]);
-  const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    const items = [...(root.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
-  };
-  const options = [
-    { format: "xlsx" as const, label: t("Excel (.xlsx)"), hint: t("Spreadsheet you can sort and filter") },
-    { format: "pdf" as const, label: t("PDF"), hint: t("Printable report — choose Save as PDF") },
-  ];
-  return <div className="audit-log-export" ref={root}>
-    <Button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!!busy || count === 0}
-      title={t("Exports the {count} events that match the current search and filter.", { count })} onClick={() => setOpen((value) => !value)}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
-      {busy ? t("Exporting...") : t("Export")}
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-    </Button>
-    {open && <div className="audit-log-export-menu" role="menu" aria-label={t("Export audit log")} onKeyDown={moveFocus}>
-      {options.map((option) => <button key={option.format} type="button" role="menuitem" onClick={() => { setOpen(false); onExport(option.format); }}>
-        <strong>{option.label}</strong><small>{option.hint}</small>
-      </button>)}
-    </div>}
-  </div>;
 }
 
 export function AuditLogTable({ events, error = false, exportFileName = "audit-log", exportTitle = "Audit log" }: { events: AuditLogEntry[]; error?: boolean; exportFileName?: string; exportTitle?: string }) { const t = useT();
