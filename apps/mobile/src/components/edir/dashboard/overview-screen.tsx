@@ -58,14 +58,17 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
         />
       }
     >
-      <WorkspaceSectionTitle
-        title={workspace.name}
-        description={
-          workspace.status === "SETUP"
-            ? "Complete registration settings to get started."
-            : "Your organization's operating overview."
-        }
-      />
+      {
+        workspace.status === "SETUP" && (
+          <WorkspaceMessage
+            title={translateKey(en.edir.dashboard.workspaceSetupIncomplete)}
+            description={translateKey(
+              en.edir.dashboard.completeRegistrationSettingsToGetStarted,
+            )}
+          />
+        )
+      }
+     
 
       {!canRead ? (
         <WorkspaceMessage

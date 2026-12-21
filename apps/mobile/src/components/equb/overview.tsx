@@ -26,7 +26,6 @@ import {
   formatStatus,
   InfoRow,
   Metric,
-  SectionTitle,
   styles,
   WorkspaceMessage,
 } from "./workspace-shared";
@@ -203,13 +202,6 @@ export function EqubOverview({
   if (!cycle || !overview) {
     return (
       <View style={styles.content}>
-        <SectionTitle
-          eyebrow={translateKey(en.equb.equbOVERVIEW)}
-          title={workspace.name}
-          description={translateKey(
-            en.equb.overviewtsx.yourSavingsGroupsOperatingOverview,
-          )}
-        />
         <View
           style={[
             styles.card,
@@ -376,11 +368,6 @@ export function EqubOverview({
       }
     >
       <View style={styles.dashboardHeader}>
-        <SectionTitle
-          eyebrow="EQUB / OVERVIEW"
-          title={workspace.name}
-          description={cycle.name}
-        />
         {metricRows.map((row, rowIndex) => (
           <View key={`metric-row-${rowIndex}`} style={styles.metrics}>
             {row.map((metric) => (
