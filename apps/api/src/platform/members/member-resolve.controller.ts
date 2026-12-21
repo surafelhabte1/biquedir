@@ -1,9 +1,12 @@
-import { Body, Controller, Header, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Header, Param, Post, Req, Res } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
-import type { IncomingHttpHeaders } from "node:http";
+import { createReadStream } from "node:fs";
+import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 import { MemberResolveService } from "./member-resolve.service.js";
 
 type Request = { headers: IncomingHttpHeaders };
+
+const scopeOf = (product: string) => (product.toUpperCase() === "EDIR" ? "EDIR" : "EQUB");
 
 @Controller("api/platform/tenants/:tenantId/members")
 export class MemberResolveController {
@@ -18,7 +21,23 @@ export class MemberResolveController {
     @Param("product") product: string,
     @Body() b: unknown,
   ) {
-    const scope = product.toUpperCase() === "EDIR" ? "EDIR" : "EQUB";
-    return this.service.resolve(fromNodeHeaders(r.headers), t, scope, b);
+    return this.service.resolve(fromNodeHeaders(r.headers), t, scopeOf(product), b);
+  }
+
+  /** The existing profile photo of the person the number belongs to. POST keeps the number out of URLs. */
+  @Post("resolve/:product/photo")
+  async photo(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("product") product: string,
+    @Body() b: unknown,
+    @Res() response: ServerResponse,
+  ) {
+    const file = await this.service.photo(fromNodeHeaders(r.headers), t, scopeOf(product), b);
+    response.statusCode = 200;
+    response.setHeader("Content-Type", file.mediaType);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    createReadStream(file.path).pipe(response);
   }
 }

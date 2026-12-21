@@ -123,6 +123,8 @@ export interface EqubParticipation {
   cycleParticipationId: string;
   userId: string;
   avatarUri?: string | null;
+  /** When the person's approved profile photo last changed (null: no photo). */
+  profilePhotoUpdatedAt?: string | null;
   participationNo: number;
   contributionFraction?: number;
   currentStatus: string;

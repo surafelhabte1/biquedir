@@ -8,6 +8,8 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
+import { activeSupportGrant } from "../../platform/support-access/support-access.js";
+import { householdHeadOf } from "../household-access.js";
 import {
   Prisma,
   withTenantTransaction,
@@ -92,11 +94,13 @@ export async function edirOperation<T>(
         if (isSubscriptionLapseSuspension(workspace)) {
           throw new ForbiddenException("This EDIR is suspended because its subscription plan was not renewed. Contact platform administration to renew the plan.");
         }
-        if (workspace.status === "SUSPENDED" && !permissionCode.endsWith("_READ")) {
+        // EDIR_WORKSPACE_ACCESS only loads the page context (available actions), so it reads too.
+        const readOnly = permissionCode.endsWith("_READ") || permissionCode === "EDIR_WORKSPACE_ACCESS";
+        if (workspace.status === "SUSPENDED" && !readOnly) {
           throw new ConflictException("This EDIR is suspended. Contact platform administration to reactivate it.");
         }
         // An expired plan works like a suspension: everything stays readable, nothing changes until renewal.
-        if (!permissionCode.endsWith("_READ"))
+        if (!readOnly)
           await assertEdirSubscriptionCurrent(tx, resolved.tenant.tenantId, workspaceId, now);
         const inactiveMembership = await tx.edirMembership.findFirst({
           where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId, userId: resolved.tenant.userId, currentStatus: "INACTIVE" },
@@ -135,7 +139,12 @@ export async function ownedWorkspace(
   if (!value) throw new NotFoundException();
   return value;
 }
-export async function isEdirChairperson(
+// Member, family and one-off obligation management is open to every EDIR officer
+// (chairperson, secretary, collector). Platform support inside an approved window passes too;
+// its view-only/view-and-edit level is still enforced by the permission checks, and the
+// actions support may never take are blocked separately by assertNotSupportAccess.
+const EDIR_OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
+export async function isEdirOfficer(
   tx: TenantTransaction,
   context: TenantContext.AuthenticatedTenantContext,
   workspaceId: string,
@@ -148,7 +157,7 @@ export async function isEdirChairperson(
       tenantAccessId: context.tenantAccessId,
       effectiveFrom: { lte: now },
       OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-      roleRef: { status: "ACTIVE", roleCode: "CHAIRPERSON" },
+      roleRef: { status: "ACTIVE", roleCode: { in: EDIR_OFFICER_ROLES } },
     },
     select: {
       domainScope: true,
@@ -157,7 +166,7 @@ export async function isEdirChairperson(
       roleRef: { select: { domainScope: true } },
     },
   });
-  return assignments.some((assignment) => {
+  const officer = assignments.some((assignment) => {
     const scopeMatches = (scope: string | null) =>
       scope === null || scope === "EDIR";
     const resourceMatches =
@@ -172,16 +181,17 @@ export async function isEdirChairperson(
       resourceMatches
     );
   });
+  return officer || !!(await activeSupportGrant(tx, context.tenantId, context.userId, now));
 }
-export async function requireEdirChairperson(
+export async function requireEdirOfficer(
   tx: TenantTransaction,
   context: TenantContext.AuthenticatedTenantContext,
   workspaceId: string,
   now: Date,
 ) {
-  if (!(await isEdirChairperson(tx, context, workspaceId, now))) {
+  if (!(await isEdirOfficer(tx, context, workspaceId, now))) {
     throw new ForbiddenException(
-      "Only the EDIR Chairperson can perform this operation.",
+      "Only the EDIR chairperson, secretary or collector can perform this operation.",
     );
   }
 }
@@ -192,7 +202,8 @@ export async function edirActorRoleLabel(
   workspaceId: string,
 ) {
   const role = await tx.edirMembership.findFirst({
-    where: { tenantId, edirWorkspaceId: workspaceId, userId: actor, currentHeadUserId: null },
+    // The household the actor heads now: their own, or one they took over as successor.
+    where: { tenantId, edirWorkspaceId: workspaceId, ...householdHeadOf(actor) },
     select: { memberRole: true },
   });
   return role?.memberRole === "SECRETARY" ? "Secretary"

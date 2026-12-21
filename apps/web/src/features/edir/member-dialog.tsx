@@ -4,7 +4,7 @@ import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
-import { ProfilePhotoPicker } from "../../components/ui/profile-photo";
+import { ExistingProfilePhoto, ProfilePhotoPicker } from "../../components/ui/profile-photo";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
 import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.ts";
@@ -59,6 +59,8 @@ export function MemberDialog({
   const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
   // Optional profile photo, uploaded when chosen and attached to the registration.
   const [profilePhoto, setProfilePhoto] = useState<string | undefined>(undefined);
+  // The number's owner already has an approved photo (from any EDIR or EQUB).
+  const [hasExistingPhoto, setHasExistingPhoto] = useState(false);
   const today = addisCalendarDate();
   const defaultJoinDate = registrationDateRange?.minimum && today < registrationDateRange.minimum
       ? registrationDateRange.minimum
@@ -104,6 +106,7 @@ export function MemberDialog({
         setError(body.enrolledLabel ? t("This number is already {label} of this Edir.", { label: body.enrolledLabel }) : t("This number is already a member of this Edir."));
         return;
       }
+      setHasExistingPhoto(Boolean(body.user?.profilePhotoUpdatedAt));
       if (body.status === "NEW") dispatch({ type: "resolvedNew", phone: body.phone });
       else dispatch({
         type: "resolvedExisting",
@@ -439,9 +442,12 @@ export function MemberDialog({
           onSubmit={(e) => {
             e.preventDefault();
             setErrors({});
+            const form = new FormData(e.currentTarget);
+            const role = String(form.get("role") ?? "Member").toUpperCase();
             void run("register", {
               phone: state.phone,
-              joinDate: String(new FormData(e.currentTarget).get("joinDate") ?? ""),
+              joinDate: String(form.get("joinDate") ?? ""),
+              ...(role !== "MEMBER" ? { role } : {}),
               ...(profilePhoto ? { profilePhotoFileId: profilePhoto } : {}),
             }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
@@ -461,7 +467,17 @@ export function MemberDialog({
           <dl className="ui-config-grid">
             <div><dt>{t("Member number")}</dt><dd>{t("Assigned automatically on registration")}</dd></div>
           </dl>
-          <ProfilePhotoPicker id="membership-profilePhoto" tenantId={tenantId} value={profilePhoto} onChange={setProfilePhoto} disabled={busy} hint={t("JPEG, PNG or WebP, up to 3 MB. Used only if this person has no profile photo yet.")} />
+          <Field id="membership-role" label={t("Role")}>
+            <Select name="role" defaultValue="Member" disabled={busy}>
+              <option value="Member">{t("Member")}</option>
+              <option value="Collector">{t("Collector")}</option>
+              <option value="Secretary">{t("Secretary")}</option>
+              <option value="Chairperson">{t("Chairperson")}</option>
+            </Select>
+          </Field>
+          {hasExistingPhoto && state.resolvedUserId && !state.person
+            ? <ExistingProfilePhoto id="membership-profilePhoto" tenantId={tenantId} product="EDIR" phone={state.phone} scopeId={workspace.workspaceId} name={state.resolvedName} />
+            : <ProfilePhotoPicker id="membership-profilePhoto" tenantId={tenantId} value={profilePhoto} onChange={setProfilePhoto} disabled={busy} hint={t("JPEG, PNG or WebP, up to 3 MB. Used only if this person has no profile photo yet.")} />}
           <Field required id="membership-joinDate" label={t("Joining date")} hint={registrationDateRange?.minimum ? t("The plan allows joining dates from {minimum} onward, including future dates.", { minimum: registrationDateRange.minimum }) : undefined}>
             <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
               min={registrationDateRange?.minimum ?? undefined}

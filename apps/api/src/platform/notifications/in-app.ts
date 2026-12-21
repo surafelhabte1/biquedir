@@ -62,7 +62,10 @@ export type InAppEventType =
   // Profile photos
   | "EDIR_PROFILE_PHOTO_REQUESTED"
   | "EDIR_PROFILE_PHOTO_APPROVED"
-  | "EDIR_PROFILE_PHOTO_REJECTED";
+  | "EDIR_PROFILE_PHOTO_REJECTED"
+  | "EQUB_PROFILE_PHOTO_REQUESTED"
+  | "EQUB_PROFILE_PHOTO_APPROVED"
+  | "EQUB_PROFILE_PHOTO_REJECTED";
 
 /**
  * Records one in-app notification per recipient. It needs no phone number or SMS
@@ -128,7 +131,8 @@ const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
 export async function edirOfficerUserIds(tx: Prisma.TransactionClient, tenantId: string, workspaceId: string, exceptUserId?: string | null, now = new Date()) {
   const [memberships, assignments] = await Promise.all([
     tx.edirMembership.findMany({
-      // A household role belongs to its original head; once a successor heads it, that office is over.
+      // Original heads only here: a successor who is appointed an officer is found through
+      // their officer role assignment below (an office never passes with the household).
       where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE", currentHeadUserId: null, memberRole: { in: OFFICER_ROLES }, userRef: { is: { accountStatus: "ACTIVE" } } },
       select: { userId: true },
     }),

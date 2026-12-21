@@ -382,6 +382,22 @@ function describe(item: Notification, t: Translate, tenantId: string) {
         body: text(p.note) ? t("Your new profile photo was not approved: {note}", { note: text(p.note) }) : t("Your new profile photo was not approved. You can send another one from your profile menu."),
         href: withQuery(base),
       };
+    case "EQUB_PROFILE_PHOTO_REQUESTED":
+      return {
+        tone: "blue",
+        title: t("New profile photo to approve"),
+        body: t("{name} sent a new profile photo for approval.", { name: text(p.memberName) }),
+        href: equbMembers(),
+      };
+    case "EQUB_PROFILE_PHOTO_APPROVED":
+      return { tone: "green", title: t("Profile photo approved"), body: t("Your new profile photo is now shown."), href: equb("savings") };
+    case "EQUB_PROFILE_PHOTO_REJECTED":
+      return {
+        tone: "red",
+        title: t("Profile photo not approved"),
+        body: text(p.note) ? t("Your new profile photo was not approved: {note}", { note: text(p.note) }) : t("Your new profile photo was not approved. You can send another one from your profile menu."),
+        href: equb("savings"),
+      };
     case "EDIR_DEATH_REPORTED_BY_MEMBER":
       return {
         tone: "red",

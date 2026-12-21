@@ -47,45 +47,39 @@ export function memberAvatarUri(
   return `/api/platform/avatars/${encodedUserId}/${encodedTenantId}/${encodedFileId}`;
 }
 
+/** The address of a person's profile photo, the one photo shared by web and mobile. */
+export function profilePhotoUri(userId: string, updatedAt: Date) {
+  return `/api/profile-photos/users/${encodeURIComponent(userId)}?v=${encodeURIComponent(updatedAt.toISOString())}`;
+}
+
+/**
+ * Photos to show for these people. Every person has one profile photo, set on the web
+ * (registration, officer edit, approved requests) or by a mobile upload; an outside
+ * sign-in picture is used only when there is none. Earlier mobile-only avatars were
+ * copied into the profile photo, so they are not read here any more: removing the
+ * profile photo removes it everywhere.
+ */
 export async function memberAvatarUris(
   tx: TenantTransaction,
   tenantId: string,
   userIds: readonly string[],
 ) {
+  void tenantId;
   const uniqueUserIds = [...new Set(userIds)];
   const avatarUris = new Map<string, string>();
   if (!uniqueUserIds.length) return avatarUris;
 
   const accounts = await tx.platformUserAccount.findMany({
     where: { userId: { in: uniqueUserIds } },
-    select: { userId: true, authUser: { select: { image: true } } },
+    select: { userId: true, profilePhotoUpdatedAt: true, authUser: { select: { image: true } } },
   });
   for (const account of accounts) {
-    const image = account.authUser?.image?.trim();
-    if (image) avatarUris.set(account.userId, image);
-  }
-  const userIdsWithoutImage = uniqueUserIds.filter(
-    (userId) => !avatarUris.has(userId),
-  );
-  if (!userIdsWithoutImage.length) return avatarUris;
-
-  const associations = await tx.recordsFileAssociation.findMany({
-    where: {
-      tenantId,
-      ...avatarAssociation,
-      entityId: { in: userIdsWithoutImage },
-      fileRef: { is: { status: "ACTIVE" } },
-    },
-    orderBy: [{ createdAt: "desc" }, { fileAssociationId: "desc" }],
-    select: { entityId: true, fileId: true },
-  });
-  for (const association of associations) {
-    if (!avatarUris.has(association.entityId)) {
-      avatarUris.set(
-        association.entityId,
-        `/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(association.fileId)}`,
-      );
+    if (account.profilePhotoUpdatedAt) {
+      avatarUris.set(account.userId, profilePhotoUri(account.userId, account.profilePhotoUpdatedAt));
+      continue;
     }
+    const image = account.authUser?.image?.trim();
+    if (image && !image.startsWith("/api/platform/avatars/")) avatarUris.set(account.userId, image);
   }
   return avatarUris;
 }
@@ -145,7 +139,14 @@ export async function saveMemberAvatar(
     },
   });
 
-  const avatarUri = memberAvatarUri(
+  // The upload becomes the person's profile photo, so the web shows it too.
+  const uploadedAt = new Date();
+  await tx.platformUserAccount.update({
+    where: { userId: memberUserId },
+    data: { profilePhotoKey: objectKey, profilePhotoMediaType: file.mimetype, profilePhotoUpdatedAt: uploadedAt },
+  });
+  const avatarUri = profilePhotoUri(memberUserId, uploadedAt);
+  const legacyUri = memberAvatarUri(
     memberUserId,
     tenantId,
     storedFile.fileId,
@@ -157,7 +158,7 @@ export async function saveMemberAvatar(
   if (account?.authUserId) {
     await tx.authUser.update({
       where: { id: account.authUserId },
-      data: { image: avatarUri },
+      data: { image: legacyUri },
     });
   }
 
