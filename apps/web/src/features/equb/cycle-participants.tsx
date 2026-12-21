@@ -7,6 +7,8 @@ import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, Loadin
 import { Dialog } from "../../components/ui/dialog";
 import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
+import { Avatar, ExistingProfilePhoto, ProfilePhotoPicker, profilePhotoUrl } from "../../components/ui/profile-photo";
+import { PhotoRequests } from "../edir/photo-requests";
 import { formatDate } from "../../components/ui/format";
 import { formErrors } from "../../components/ui/forms";
 import { equbRequest } from "./request";
@@ -28,6 +30,8 @@ type MemberResolution = {
     phone: string | null;
     alternatePhone: string | null;
     email: string | null;
+    /** Set when they already have an approved profile photo. */
+    profilePhotoUpdatedAt?: string | null;
   };
 };
 
@@ -63,6 +67,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const [resolved, setResolved] = useState<MemberResolution>();
   const [pickedPositions, setPickedPositions] = useState<number[]>([]);
   const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
+  /** Registration photo (used only if the person has none yet). */
+  const [registerPhoto, setRegisterPhoto] = useState<string | undefined>(undefined);
+  /** Edit: undefined unchanged, a file id the new photo, null removes the current photo. */
+  const [editPhoto, setEditPhoto] = useState<string | null | undefined>(undefined);
   const [editCoMembers, setEditCoMembers] = useState<{ personName: string; fraction: number }[]>([]);
   const [shareHolders, setShareHolders] = useState<{ personName: string; fraction: number }[]>([]);
   const [hasCoMember, setHasCoMember] = useState(false);
@@ -107,7 +115,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     setModal(false); setErrors({}); setDialogError(""); setShareHolders([]);
     setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setHasCoMember(false);
     setSavingChoice("1"); setResolved(undefined); setPickedPositions([]);
-    setPositionCount(1); setHolderShare("1"); setIdPhoto(undefined);
+    setPositionCount(1); setHolderShare("1"); setIdPhoto(undefined); setRegisterPhoto(undefined);
   }
 
   // Register a brand-new member (create the Person) and enroll them in one step, auto-assigning the next position.
@@ -168,16 +176,21 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         contributionFraction: hasCoMember ? Number(holderShare) : 1,
         ...(shareHolders.length ? { shareHolders: shareHolders.map(c => ({ name: c.personName, contributionFraction: c.fraction })) } : {}),
       });
-      if (role && role !== "Member") {
-        // For an existing account, keep their current name/phone (don't blank them); only the tenant role changes.
+      const withRole = Boolean(role && role !== "Member");
+      if (withRole || registerPhoto) {
+        // For an existing account, keep their current name/phone (don't blank them); only the tenant role and photo change.
         const applyName = fullName || resolvedName;
         const applyPhone = phone || resolved?.phone || "";
-        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: applyName, phone: applyPhone, ...(alternatePhone ? { alternatePhone } : {}), role }, "PUT");
+        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, {
+          name: applyName, phone: applyPhone, ...(alternatePhone ? { alternatePhone } : {}),
+          ...(withRole ? { role } : {}),
+          ...(registerPhoto ? { profilePhotoFileId: registerPhoto, keepExistingPhoto: true } : {}),
+        }, "PUT");
       }
       close(); setSuccess(t("Member registered and enrolled in this cycle.")); await load();
     }, true);
   }
-  function closePositionDialog() { detailRequest.current += 1; setDetailsLoading(false); setDialogMode(undefined); setActivePosition(undefined); setDialogError(""); setErrors({}); setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setEditHasCoMember(false); setEditCoMembers([]); }
+  function closePositionDialog() { setEditPhoto(undefined); detailRequest.current += 1; setDetailsLoading(false); setDialogMode(undefined); setActivePosition(undefined); setDialogError(""); setErrors({}); setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setEditHasCoMember(false); setEditCoMembers([]); }
 
   async function openDetails(position: EqubParticipation) {
     const requestId = ++detailRequest.current;
@@ -210,6 +223,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/profile`,
         {
           name, phone, alternatePhone, role,
+          ...(editPhoto !== undefined ? { profilePhotoFileId: editPhoto } : {}),
           identityType: String(data.get("identityType") ?? "").trim(),
           identityValue: String(data.get("identityValue") ?? "").trim(),
         },
@@ -470,6 +484,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           {roster.selectionWindowOpen && <button type="button" aria-current={memberTab === "next" ? "page" : undefined} onClick={() => setMemberTab("next")}>{t("Next EQUB registration")}{nextRoster?.totalItems ? ` (${nextRoster.totalItems})` : ""}</button>}
         </nav>
         {memberTab === "current" && <>
+        {hasEnrollPermission && <PhotoRequests product="EQUB" tenantId={tenantId} workspaceId={workspaceId} onDecided={() => void load()} />}
         {cycleFull && canAddMember && (
           <Notice tone="info">All {maxPositions} positions are taken. To add more members, increase “Max positions” in Setup.</Notice>
         )}
@@ -501,7 +516,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 onClick={() => void openDetails(row)}
                 style={{ cursor: "pointer" }}
               >
-                <td>{row.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</td>
+                <td><span className="equb-participant-name"><Avatar userId={row.userId} updatedAt={row.profilePhotoUpdatedAt ?? null} name={row.personName} size={32} />{row.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</span></td>
                 <td>{positionsLabel(row)}</td>
                 <td>{row.phone ?? (actions.includes("PERSON_READ") ? t("Not provided") : t("Restricted"))}</td>
                 <td>{t(row.role ?? "Member")}</td>
@@ -597,6 +612,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
         </> : <input type="hidden" name="phone" value={resolved.phone} />}
+        {resolved.user?.profilePhotoUpdatedAt
+          ? <ExistingProfilePhoto id="register-profilePhoto" tenantId={tenantId} product="EQUB" phone={resolved.phone} scopeId={cycle.equbCycleId} name={resolvedName} />
+          : <ProfilePhotoPicker id="register-profilePhoto" tenantId={tenantId} value={registerPhoto} onChange={setRegisterPhoto} disabled={pending} hint={t("JPEG, PNG or WebP, up to 3 MB. Used only if this person has no profile photo yet.")} />}
         <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option>{enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}{enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}{enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}</Select></Field>
         <Field required id="register-saving" label={t("Saving amount")} hint={t("One full saving takes one position.")}>
           <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
@@ -724,6 +742,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
       </form>
     </Dialog>}
     {dialogMode === "details" && activePosition && <Dialog title={activePosition.personName ?? t("Member details")} placement="right" onClose={closePositionDialog}>
+      <div className="equb-participant-photo"><Avatar userId={activePosition.userId} updatedAt={activePosition.profilePhotoUpdatedAt ?? null} name={activePosition.personName} size={88} /></div>
       <dl className="ui-config-grid">
         <div><dt>{t("Full name")}</dt><dd>{activePosition.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</dd></div>
         <div><dt>{t("Phone")}</dt><dd>{activePosition.phone ?? (actions.includes("PERSON_READ") ? t("Not provided") : t("Restricted"))}</dd></div>
@@ -787,6 +806,19 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         </Field>
         {/* Disabled self-role controls are not submitted; preserve the current role. */}
         {activePosition.roleEditable === false && <input type="hidden" name="role" value={activePosition.role ?? "Member"} />}
+        {activePosition.roleEditable === false
+          ? <Field id="edit-participant-profilePhoto" label={t("Profile photo")} hint={t("Another officer must change your own photo.")}>
+              <Input value={activePosition.profilePhotoUpdatedAt ? t("Photo on file") : t("No photo")} disabled readOnly />
+            </Field>
+          : <ProfilePhotoPicker
+              id="edit-participant-profilePhoto" tenantId={tenantId} disabled={pending}
+              value={typeof editPhoto === "string" ? editPhoto : undefined}
+              onChange={(fileId) => setEditPhoto(fileId)}
+              currentSrc={activePosition.profilePhotoUpdatedAt ? profilePhotoUrl(activePosition.userId, activePosition.profilePhotoUpdatedAt) : undefined}
+              currentRemoved={editPhoto === null}
+              onRemoveCurrent={() => setEditPhoto(null)}
+              onKeepCurrent={() => setEditPhoto(undefined)}
+            />}
         <div className="ui-form-grid">
           <Field id="edit-identityType" label={t("Identifier type")} optional>
             <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>

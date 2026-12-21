@@ -216,12 +216,16 @@ export function EdirWorkflow({
     setModal("detail");
     setBusy(true);
     try {
-      const result = await edirAction(
+      let result = await edirAction(
         tenantId,
         actions.updateMembers ? "memberForUpdate" : "member",
         workspace!.workspaceId,
         { membershipId },
       );
+      // The edit view is refused while the EDIR is read-only (expired plan or suspended);
+      // the member details are still readable, so show them without editing.
+      if (!result.ok && actions.updateMembers)
+        result = await edirAction(tenantId, "member", workspace!.workspaceId, { membershipId });
       if (result.ok) setDetail(result.value as EdirContracts.Membership);
       else setDetailError(result.message);
     } catch {
@@ -319,7 +323,7 @@ export function EdirWorkflow({
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
           />
-          {canAdd && <div className="edir-member-directory-actions">{actions.importHouseholds && <Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button>}<Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
+          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
@@ -665,7 +669,8 @@ export function EdirWorkflow({
                       <StatusBadge status={detail.status} />
                     </dd>
                   </div>
-                  {actions.updateMembers && <>
+                  {/* Contact and ID details are for officers; they stay visible while the EDIR is read-only. */}
+                  {(actions.updateMembers || actions.readMembers) && <>
                     {detail.householdPhones ? <>
                       <div><dt>{t("Successor phone number")}</dt><dd>{detail.householdPhones.successorPhone || t("Not provided")}</dd></div>
                       <div><dt>{t("Original household phone number")}</dt><dd>{detail.householdPhones.originalPhone || detail.person.alternatePhone || t("Not provided")}</dd></div>

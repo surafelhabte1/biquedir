@@ -7,7 +7,7 @@ import {
   edirOperation,
   ownedWorkspace,
   audit,
-  isEdirChairperson,
+  isEdirOfficer,
 } from "./edir-operation.js";
 import {
   effectiveRules,
@@ -20,7 +20,7 @@ import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { paymentCounts } from "../../finance/payment-recording.js";
 import { daysUntil, subscriptionPeriodEnd } from "../../platform/subscription-plans/subscription-period.js";
-import { assertEdirFeature, edirAuditRetentionDays, SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
+import { assertEdirFeature, edirAuditRetentionDays, edirSubscriptionPeriod, SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
 import { ethiopianMonthKeyOf, ethiopianYearStart } from "./ethiopian-year.js";
 import { auditActorName } from "../../platform/audit/actor-name.js";
 import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
@@ -623,13 +623,18 @@ export class EdirWorkspaceService {
             && !["Tenant Admin", "EDIR administrator"].includes(details.performedByRole)
             ? details.performedByRole
             : undefined;
-          const historicalRole = event.actorUserId
-            ? historicalAssignments.find((assignment) => assignment.userId === event.actorUserId
+          // Everyone also holds a plain member role; an office held at the time wins over it.
+          const heldThen = event.actorUserId
+            ? historicalAssignments.filter((assignment) => assignment.userId === event.actorUserId
                 && assignment.effectiveFrom <= event.occurredAt
                 && (!assignment.effectiveTo || assignment.effectiveTo > event.occurredAt))
-            : undefined;
+            : [];
+          const historicalRole = heldThen.find((assignment) => !assignment.roleRef.roleCode.endsWith("_MEMBER")) ?? heldThen[0];
+          // Entries saved before officer roles took priority may say "EDIR Member" for
+          // someone who held an office at the time; show the office instead (display only).
+          const officerThen = historicalRole && !historicalRole.roleRef.roleCode.endsWith("_MEMBER") ? roleLabelForCode(historicalRole.roleRef.roleCode) : undefined;
           const roleLabel = (isPlatformReviewOfRequest(event) ? "Platform Admin" : undefined)
-            ?? snapshotRole
+            ?? (snapshotRole === "EDIR Member" && officerThen ? officerThen : snapshotRole)
             ?? (duringSupport(event.actorUserId, event.occurredAt) ? SUPPORT_ROLE_LABEL : undefined)
             ?? roleLabelForCode(historicalRole?.roleRef.roleCode)
             ?? (event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "Member");
@@ -685,7 +690,7 @@ export class EdirWorkspaceService {
         };
         actions.manageOneOffObligations =
           !!workspaceId &&
-          (await isEdirChairperson(tx, context, workspaceId, now));
+          (await isEdirOfficer(tx, context, workspaceId, now));
         const checks = [
           ["readWorkspaces", "EDIR_WORKSPACE_READ", false],
           ["establish", "EDIR_WORKSPACE_CREATE", false],
@@ -731,13 +736,24 @@ export class EdirWorkspaceService {
               throw error;
           }
         }
-        const chairperson = Boolean(
+        const officer = Boolean(
           workspaceId &&
-            (await isEdirChairperson(tx, context, workspaceId, now)),
+            (await isEdirOfficer(tx, context, workspaceId, now)),
         );
-        actions.importHouseholds = chairperson && actions.register;
-        actions.updateMembers = chairperson && actions.updateMembers;
-        actions.manageFamily = chairperson && actions.manageFamily;
+        actions.importHouseholds = officer && actions.register;
+        actions.updateMembers = officer && actions.updateMembers;
+        actions.manageFamily = officer && actions.manageFamily;
+        // A read-only EDIR (expired plan in its grace period, or suspended) offers no
+        // changes: the pages show it for viewing only instead of failing on edit views.
+        if (workspaceId) {
+          const status = (await tx.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId }, select: { status: true } }))?.status;
+          const period = await edirSubscriptionPeriod(tx, tenantId, workspaceId, now);
+          if (status === "SUSPENDED" || period?.expired) {
+            for (const key of Object.keys(actions) as Array<keyof typeof actions>) {
+              if (key !== "readWorkspaces" && key !== "establish" && key !== "findPerson" && !key.startsWith("read")) actions[key] = false;
+            }
+          }
+        }
         if (actions.establish)
           actions.establish = await hasWorkspaceCapacity(tx, tenantId, now);
         return actions;

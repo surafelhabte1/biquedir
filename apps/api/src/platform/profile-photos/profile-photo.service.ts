@@ -20,7 +20,7 @@ import {
 } from "@biquedir/database";
 import { SharedValidation } from "@biquedir/validation";
 import { audit, edirOperation } from "../../edir/workspace/edir-operation.js";
-import { createInAppNotifications, edirOfficerUserIds } from "../notifications/in-app.js";
+import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds } from "../notifications/in-app.js";
 import { householdAccountId, householdHeadOf } from "../../edir/household-access.js";
 
 /** Minimal shape of a multer upload. */
@@ -94,6 +94,57 @@ async function edirMemberships(userId: string) {
   return perTenant.flat();
 }
 
+/** EQUB cycles that still run (members can still be asked about their photo). */
+const OPEN_EQUB_CYCLE = { notIn: ["CLOSED", "COMPLETED", "CANCELLED", "ARCHIVED"] };
+
+/**
+ * The EQUBs the user is an active member of, across all organizations: as the holder of a
+ * position or as a co-holder of a shared one, in a cycle that is still running.
+ * One entry per EQUB workspace.
+ */
+async function equbMemberships(userId: string) {
+  const tenants = await userTenantIds(userId);
+  const perTenant = await Promise.all(tenants.map((tenantId) => withTenantTransaction(tenantId, async (tx) => {
+    const cycleOpen = { is: { lifecycleStatus: OPEN_EQUB_CYCLE, equbWorkspaceRef: { is: { status: "ACTIVE" } } } };
+    const [held, shared] = await Promise.all([
+      tx.equbCycleParticipation.findMany({
+        where: { tenantId, userId, currentStatus: "ACTIVE", equbCycleRef: cycleOpen },
+        select: { equbCycleId: true, equbCycleRef: { select: { equbWorkspaceId: true } } },
+      }),
+      tx.equbPositionShareHolder.findMany({
+        where: { tenantId, userId, currentStatus: "ACTIVE", primaryRef: { is: { currentStatus: "ACTIVE" } }, equbCycleRef: cycleOpen },
+        select: { equbCycleId: true, equbCycleRef: { select: { equbWorkspaceId: true } } },
+      }),
+    ]);
+    const byWorkspace = new Map<string, { tenantId: string; equbWorkspaceId: string; cycleId: string }>();
+    for (const row of [...held, ...shared]) {
+      const workspaceId = row.equbCycleRef.equbWorkspaceId;
+      if (!byWorkspace.has(workspaceId)) byWorkspace.set(workspaceId, { tenantId, equbWorkspaceId: workspaceId, cycleId: row.equbCycleId });
+    }
+    return [...byWorkspace.values()];
+  })));
+  return perTenant.flat();
+}
+
+/** Active members of an EQUB workspace among userIds (holders and co-holders in running cycles). */
+async function equbMembersOf(tx: TenantTransaction, tenantId: string, workspaceId: string, userIds: string[]) {
+  if (!userIds.length) return new Map<string, { cycleId: string }>();
+  const cycleOpen = { is: { equbWorkspaceId: workspaceId, lifecycleStatus: OPEN_EQUB_CYCLE } };
+  const [held, shared] = await Promise.all([
+    tx.equbCycleParticipation.findMany({
+      where: { tenantId, userId: { in: userIds }, currentStatus: "ACTIVE", equbCycleRef: cycleOpen },
+      select: { userId: true, equbCycleId: true },
+    }),
+    tx.equbPositionShareHolder.findMany({
+      where: { tenantId, userId: { in: userIds }, currentStatus: "ACTIVE", primaryRef: { is: { currentStatus: "ACTIVE" } }, equbCycleRef: cycleOpen },
+      select: { userId: true, equbCycleId: true },
+    }),
+  ]);
+  const members = new Map<string, { cycleId: string }>();
+  for (const row of [...held, ...shared]) if (row.userId && !members.has(row.userId)) members.set(row.userId, { cycleId: row.equbCycleId });
+  return members;
+}
+
 type RequestRow = { requestId: string; status: string; submittedAt: Date; reviewedAt: Date | null; reviewNote: string | null };
 const requestView = (row: RequestRow | null) => row && {
   requestId: row.requestId,
@@ -113,21 +164,21 @@ export class ProfilePhotoService {
       await tx.platformUserAccount.findUnique({ where: { userId }, select: { profilePhotoUpdatedAt: true } }),
       await tx.platformProfilePhotoRequest.findFirst({ where: { userId, status: { not: "CANCELLED" } }, orderBy: { submittedAt: "desc" }, select: requestSelect }),
     ] as const);
-    const memberships = await edirMemberships(userId);
+    const [memberships, equbs] = await Promise.all([edirMemberships(userId), equbMemberships(userId)]);
     return {
       userId,
       photoUpdatedAt: account?.profilePhotoUpdatedAt?.toISOString() ?? null,
       // Only a decision newer than the current photo is still worth showing.
       request: requestView(request),
-      canRequest: memberships.length > 0,
+      canRequest: memberships.length > 0 || equbs.length > 0,
     };
   }
 
   async requestPhoto(headers: Headers, file: PhotoFilePart | undefined) {
     const userId = await signedInUser(headers);
     assertPhoto(file);
-    const memberships = await edirMemberships(userId);
-    if (!memberships.length) throw new ForbiddenException("Photo changes are approved by your EDIR's officers, and you are not an active member of an EDIR.");
+    const [memberships, equbs] = await Promise.all([edirMemberships(userId), equbMemberships(userId)]);
+    if (!memberships.length && !equbs.length) throw new ForbiddenException("Photo changes are approved by the officers of your EDIR or EQUB, and you are not an active member of one.");
     const objectKey = await storePhoto(userId, file!);
     const created = await withPlatformUserTransaction(userId, async (tx) => {
       // A new photo replaces a request that is still waiting.
@@ -151,6 +202,16 @@ export class ProfilePhotoService {
         payload: { requestId: created.row.requestId, memberName: created.memberName, membershipId: membership.edirMembershipId },
       });
     }).catch((error) => console.error("Could not notify officers about a profile photo request", error))));
+    await Promise.all(equbs.map((equb) => withTenantTransaction(equb.tenantId, async (tx) => {
+      const officers = await equbOfficerUserIds(tx, equb.tenantId, equb.equbWorkspaceId, userId);
+      await createInAppNotifications(tx, {
+        tenantId: equb.tenantId,
+        workspaceId: equb.equbWorkspaceId,
+        userIds: officers,
+        eventType: "EQUB_PROFILE_PHOTO_REQUESTED",
+        payload: { requestId: created.row.requestId, memberName: created.memberName, cycleId: equb.cycleId },
+      });
+    }).catch((error) => console.error("Could not notify EQUB officers about a profile photo request", error))));
     return requestView(created.row);
   }
 
@@ -263,20 +324,7 @@ export class ProfilePhotoService {
     const note = body && typeof body === "object" && typeof (body as { note?: unknown }).note === "string" ? (body as { note: string }).note.trim().slice(0, 500) : "";
     return edirOperation(headers, tenantId, "EDIR_MEMBERSHIP_UPDATE", workspaceId, async (tx, actor, tenant, now) => {
       const { request, membership } = await this.workspaceRequest(tx, tenant, workspaceId, requestId);
-      if (request.status !== "PENDING") throw new ConflictException("This photo request was already answered or withdrawn.");
-      if (request.userId === actor) throw new ForbiddenException("Another officer must approve your own photo.");
-      // Only one organization's officers can answer: the first decision wins.
-      const updated = await tx.platformProfilePhotoRequest.updateMany({
-        where: { requestId, status: "PENDING" },
-        data: { status: decision, reviewedAt: now, reviewedByUserId: actor, reviewedTenantId: tenant, reviewNote: note || null },
-      });
-      if (!updated.count) throw new ConflictException("This photo request was already answered or withdrawn.");
-      if (decision === "APPROVED") {
-        await tx.platformUserAccount.update({
-          where: { userId: request.userId },
-          data: { profilePhotoKey: request.objectKey, profilePhotoMediaType: request.mediaType, profilePhotoUpdatedAt: now },
-        });
-      }
+      await ProfilePhotoService.applyDecision(tx, tenant, actor, request, decision, note, now);
       const memberName = fullName(membership.userRef);
       await audit(tx, tenant, actor, "EDIR_MEMBERSHIP", membership.edirMembershipId,
         decision === "APPROVED" ? "EDIR_PROFILE_PHOTO_APPROVED" : "EDIR_PROFILE_PHOTO_REJECTED",
@@ -291,6 +339,117 @@ export class ProfilePhotoService {
       });
       return { requestId, status: decision };
     });
+  }
+
+  /**
+   * Records an officer's answer to a photo request. Only one organization's officers can
+   * answer: the first decision wins. An officer cannot answer their own request.
+   */
+  private static async applyDecision(
+    tx: TenantTransaction,
+    tenant: string,
+    actor: string,
+    request: { requestId: string; userId: string; status: string; objectKey: string; mediaType: string },
+    decision: "APPROVED" | "REJECTED",
+    note: string,
+    now: Date,
+  ) {
+    if (request.status !== "PENDING") throw new ConflictException("This photo request was already answered or withdrawn.");
+    if (request.userId === actor) throw new ForbiddenException("Another officer must approve your own photo.");
+    const updated = await tx.platformProfilePhotoRequest.updateMany({
+      where: { requestId: request.requestId, status: "PENDING" },
+      data: { status: decision, reviewedAt: now, reviewedByUserId: actor, reviewedTenantId: tenant, reviewNote: note || null },
+    });
+    if (!updated.count) throw new ConflictException("This photo request was already answered or withdrawn.");
+    if (decision === "APPROVED") {
+      await tx.platformUserAccount.update({
+        where: { userId: request.userId },
+        data: { profilePhotoKey: request.objectKey, profilePhotoMediaType: request.mediaType, profilePhotoUpdatedAt: now },
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- EQUB officers
+  // Called by the EQUB workspace service inside its own authorized transaction.
+
+  /** Waiting photo requests from active members of this EQUB. */
+  static async equbRequests(tx: TenantTransaction, tenantId: string, workspaceId: string, actor: string) {
+    const pending = await tx.platformProfilePhotoRequest.findMany({
+      where: { status: "PENDING" },
+      orderBy: { submittedAt: "asc" },
+      select: { requestId: true, userId: true, submittedAt: true },
+    });
+    const members = await equbMembersOf(tx, tenantId, workspaceId, [...new Set(pending.map((row) => row.userId))]);
+    const ids = pending.filter((row) => members.has(row.userId)).map((row) => row.userId);
+    const accounts = ids.length ? await tx.platformUserAccount.findMany({
+      where: { userId: { in: ids } },
+      select: { userId: true, givenName: true, fatherName: true, grandfatherName: true, profilePhotoUpdatedAt: true },
+    }) : [];
+    const byUser = new Map(accounts.map((account) => [account.userId, account]));
+    return {
+      requests: pending.flatMap((row) => {
+        const account = byUser.get(row.userId);
+        const member = members.get(row.userId);
+        if (!account || !member) return [];
+        return [{
+          requestId: row.requestId,
+          userId: row.userId,
+          cycleId: member.cycleId,
+          memberName: fullName(account),
+          currentPhotoUpdatedAt: account.profilePhotoUpdatedAt?.toISOString() ?? null,
+          submittedAt: row.submittedAt.toISOString(),
+          ownRequest: row.userId === actor,
+        }];
+      }),
+    };
+  }
+
+  private static async equbRequest(tx: TenantTransaction, tenantId: string, workspaceId: string, requestId: string) {
+    if (!SharedValidation.UuidSchema.safeParse(requestId).success) throw new NotFoundException();
+    const request = await tx.platformProfilePhotoRequest.findFirst({
+      where: { requestId },
+      select: { requestId: true, userId: true, status: true, objectKey: true, mediaType: true },
+    });
+    if (!request) throw new NotFoundException("Photo request not found.");
+    const member = (await equbMembersOf(tx, tenantId, workspaceId, [request.userId])).get(request.userId);
+    if (!member) throw new NotFoundException("Photo request not found.");
+    const account = await tx.platformUserAccount.findUniqueOrThrow({
+      where: { userId: request.userId },
+      select: { givenName: true, fatherName: true, grandfatherName: true },
+    });
+    return { request, cycleId: member.cycleId, memberName: fullName(account) };
+  }
+
+  static async equbRequestImage(tx: TenantTransaction, tenantId: string, workspaceId: string, requestId: string) {
+    const { request } = await ProfilePhotoService.equbRequest(tx, tenantId, workspaceId, requestId);
+    return { path: await photoPath(request.objectKey), mediaType: request.mediaType };
+  }
+
+  /** Approves or rejects; the caller writes the EQUB audit entry from the returned details. */
+  static async decideEqub(tx: TenantTransaction, tenantId: string, workspaceId: string, actor: string, requestId: string, decision: "APPROVED" | "REJECTED", body: unknown, now: Date) {
+    const note = body && typeof body === "object" && typeof (body as { note?: unknown }).note === "string" ? (body as { note: string }).note.trim().slice(0, 500) : "";
+    const { request, cycleId, memberName } = await ProfilePhotoService.equbRequest(tx, tenantId, workspaceId, requestId);
+    await ProfilePhotoService.applyDecision(tx, tenantId, actor, request, decision, note, now);
+    await createInAppNotifications(tx, {
+      tenantId,
+      workspaceId,
+      userIds: [request.userId],
+      eventType: decision === "APPROVED" ? "EQUB_PROFILE_PHOTO_APPROVED" : "EQUB_PROFILE_PHOTO_REJECTED",
+      payload: { requestId, cycleId, ...(note ? { note } : {}) },
+      now,
+    });
+    return { requestId, status: decision, memberName, note, userId: request.userId };
+  }
+
+  /** An officer removes a person's photo (EQUB member edit). */
+  static async removePhoto(tx: TenantTransaction, userId: string) {
+    const account = await tx.platformUserAccount.findUnique({ where: { userId }, select: { profilePhotoKey: true } });
+    if (!account?.profilePhotoKey) return false;
+    await tx.platformUserAccount.update({
+      where: { userId },
+      data: { profilePhotoKey: null, profilePhotoMediaType: null, profilePhotoUpdatedAt: null },
+    });
+    return true;
   }
 
   /** Officer registration: a photo uploaded to this organization becomes the person's photo. */

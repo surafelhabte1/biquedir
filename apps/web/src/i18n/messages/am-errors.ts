@@ -481,4 +481,6 @@ export const amErrors: Readonly<Record<string, string>> = {
   "Platform support cannot sell turns. Ask one of the organization's officers to do it.": "የፕላትፎርም ድጋፍ ተራ መሸጥ አይችልም። የድርጅቱን ኃላፊዎች አንዱን እንዲያደርጉት ይጠይቁ።",
   "Another officer must change your own photo.": "የራስዎን ፎቶ ሌላ ኃላፊ መቀየር አለበት።",
   "The profile photo could not be found. Upload it again.": "የመገለጫ ፎቶው አልተገኘም። እንደገና ይጫኑት።",
+  "Photo changes are approved by the officers of your EDIR or EQUB, and you are not an active member of one.": "የፎቶ ለውጦች የሚጸድቁት በዕድርዎ ወይም በዕቁብዎ ኃላፊዎች ነው፤ እርስዎ ደግሞ የአንዳቸውም ንቁ አባል አይደሉም።",
+  "Only Secretary, Chairperson, or Collector can answer photo requests.": "የፎቶ ጥያቄዎችን መመለስ የሚችሉት ጸሐፊ፣ ሰብሳቢ ወይም ገንዘብ ሰብሳቢ ብቻ ናቸው።",
 };

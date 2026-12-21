@@ -68,7 +68,7 @@ export function ProfilePhotoDialog({ name, photo, onClose, onChanged }: { name?:
       const response = await fetch("/api/profile-photos/me/request", { method: "POST", credentials: "same-origin", body });
       if (!response.ok) throw new Error(await message(response, t("The photo could not be sent.")));
       setFile(undefined); setPreview(undefined);
-      setNotice(t("Photo sent. Your EDIR's officers will review it."));
+      setNotice(t("Photo sent. The officers of your EDIR or EQUB will review it."));
       onChanged(await loadMyPhoto(true));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("The photo could not be sent."));
@@ -112,7 +112,7 @@ export function ProfilePhotoDialog({ name, photo, onClose, onChanged }: { name?:
       </p>}
 
       {!photo.canRequest
-        ? <p className="ui-muted">{t("Photo changes are approved by your EDIR's officers. You can ask for one once you are an active member of an EDIR.")}</p>
+        ? <p className="ui-muted">{t("Photo changes are approved by the officers of your EDIR or EQUB. You can ask for one once you are an active member of one.")}</p>
         : <>
           <input ref={input} id="my-profile-photo" className="visually-hidden" type="file" accept={PHOTO_ACCEPT} disabled={busy} onChange={(event) => void pick(event.target.files?.[0])} />
           {error && <p className="ui-form-error" role="alert">{error}</p>}
