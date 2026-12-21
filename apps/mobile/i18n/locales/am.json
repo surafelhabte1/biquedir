@@ -1063,7 +1063,13 @@
       "roleUnavailable": "አልተገለጸም",
       "organization": "ድርጅት",
       "organizationUnavailable": "ምንም ድርጅት አልተመረጠም",
-      "switchOrganization": "ድርጅት ቀይር"
+      "switchOrganization": "ድርጅት ቀይር",
+      "editOrganizationName": "የድርጅት ስም አርትዕ",
+      "organizationNameTitle": "የድርጅት ስም ያስተካክሉ",
+      "organizationNameField": "የድርጅት ስም",
+      "organizationNameInvalid": "ከ2 እስከ 200 ፊደላት ያሉትን ስም ያስገቡ።",
+      "organizationNameUpdated": "የድርጅቱ ስም ተዘምኗል።",
+      "organizationRenameFailed": "የድርጅቱን ስም ማዘመን አልተቻለም።"
     },
     "language": {
       "title": "ቋንቋ",

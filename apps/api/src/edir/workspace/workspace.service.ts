@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { addisCalendarDate, addisInstantDayStart } from "../../bootstrap/time.js";
-import { EdirValidation } from "@biquedir/validation";
+import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import { Prisma, withTenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
 import {
@@ -865,6 +865,31 @@ export class EdirWorkspaceService {
           profile: parsed.data.profile,
           rule: null,
         };
+      },
+    );
+  }
+
+  renameWorkspace(headers: Headers, tenant: string, workspaceId: string, input: unknown) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_RULES_CONFIGURE",
+      workspaceId,
+      async (tx, actor, tenantId) => {
+        const parsed = SharedValidation.WorkspaceNameUpdateSchema.safeParse(input);
+        if (!parsed.success) throw new BadRequestException("Organization name must be between 2 and 200 characters.");
+        const existing = await ownedWorkspace(tx, tenantId, workspaceId);
+        if (existing.name === parsed.data.name) return { workspaceId, name: existing.name };
+        const updated = await tx.edirWorkspace.update({
+          where: { edirWorkspaceId: workspaceId },
+          data: { name: parsed.data.name },
+          select: { name: true },
+        });
+        await audit(tx, tenantId, actor, "EDIR_WORKSPACE", workspaceId, "EDIR_WORKSPACE_RENAMED", {
+          previousName: existing.name,
+          name: updated.name,
+        });
+        return { workspaceId, name: updated.name };
       },
     );
   }

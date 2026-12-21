@@ -59,7 +59,6 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
       }
     >
       <WorkspaceSectionTitle
-        eyebrow={translateKey(en.edir.edirOVERVIEW)}
         title={workspace.name}
         description={
           workspace.status === "SETUP"

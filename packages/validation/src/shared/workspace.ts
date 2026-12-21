@@ -13,6 +13,10 @@ const name = z
   .min(2)
   .max(200)
   .refine((value) => !/[\u0000-\u001f\u007f]/.test(value));
+export const WorkspaceNameSchema = name;
+export const WorkspaceNameUpdateSchema = z.strictObject({
+  name: WorkspaceNameSchema,
+});
 
 /**
  * One account per human is keyed on the phone number, so the number has to reach

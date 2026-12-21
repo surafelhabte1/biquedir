@@ -475,7 +475,13 @@
       "roleUnavailable": "Not provided",
       "organization": "Organization",
       "organizationUnavailable": "No organization selected",
-      "switchOrganization": "Switch organization"
+      "switchOrganization": "Switch organization",
+      "editOrganizationName": "Edit name",
+      "organizationNameTitle": "Edit organization name",
+      "organizationNameField": "Organization name",
+      "organizationNameInvalid": "Enter a name between 2 and 200 characters.",
+      "organizationNameUpdated": "Organization name updated.",
+      "organizationRenameFailed": "Could not update organization name."
     },
     "language": {
       "title": "Language",

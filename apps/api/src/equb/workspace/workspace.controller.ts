@@ -879,4 +879,9 @@ export class EqubWorkspaceController {
   updateWorkspaceProfile(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
     return this.service.updateWorkspaceProfile(fromNodeHeaders(r.headers), t, w, b);
   }
+  @Patch(":workspaceId/name")
+  @Header("Cache-Control", "no-store")
+  renameWorkspace(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
+    return this.service.renameWorkspace(fromNodeHeaders(r.headers), t, w, b);
+  }
 }

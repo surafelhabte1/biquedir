@@ -5743,4 +5743,27 @@ export class EqubWorkspaceService {
       return this.workspace(await tx.equbWorkspace.findFirstOrThrow({ where: { equbWorkspaceId: workspaceId } }));
     });
   }
+
+  async renameWorkspace(headers: Headers, tenantId: string, workspaceId: string, input: unknown) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      const parsed = SharedValidation.WorkspaceNameUpdateSchema.safeParse(input);
+      if (!parsed.success) throw new BadRequestException("Organization name must be between 2 and 200 characters.");
+      const existing = await tx.equbWorkspace.findFirst({
+        where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+        select: { name: true },
+      });
+      if (!existing) throw new NotFoundException();
+      if (existing.name === parsed.data.name) return { workspaceId, name: existing.name };
+      const updated = await tx.equbWorkspace.update({
+        where: { equbWorkspaceId: workspaceId },
+        data: { name: parsed.data.name },
+        select: { name: true },
+      });
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_RENAMED", {
+        previousName: existing.name,
+        name: updated.name,
+      });
+      return { workspaceId, name: updated.name };
+    });
+  }
 }

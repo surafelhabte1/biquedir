@@ -1,20 +1,27 @@
 import { router } from "expo-router";
-import { ArrowLeftRight, Building2 } from "lucide-react-native";
+import { ArrowLeftRight, Building2, Pencil } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { Button as PaperButton, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { useTranslation } from "react-i18next";
-import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Text } from "@/src/components/ui/text";
+import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { MemberAvatar } from "@/src/components/common/member-avatar";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
+import { useModalStore } from "@/src/store/modal.store";
+import { getErrorMessage } from "@/src/utils/error-message";
+import Toast from "@/src/utils/toast";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution";
+import type { ProductCode } from "../../../../../packages/contracts/src/platform/product";
+import { WorkspaceNameUpdateSchema } from "../../../../../packages/validation/src/shared/workspace";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 type ProfileData = {
   avatarUri: string | null;
@@ -23,6 +30,7 @@ type ProfileData = {
 export function ProfileSection() {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const openModal = useModalStore((state) => state.openModal);
   const user = useUserStore((state) => state.userData);
   const tenant = useTenantStore((state) => state.tenant);
   const activeTenantId = tenant?.id;
@@ -38,7 +46,9 @@ export function ProfileSection() {
     queryKey: ["platform-profile", activeTenantId, user.id],
     queryFn: () => {
       if (!activeTenantId) {
-        throw new Error("An active tenant is required to load the profile avatar.");
+        throw new Error(
+          "An active tenant is required to load the profile avatar.",
+        );
       }
       return apiRequest<ProfileData>(
         `/api/platform/profile?tenantId=${encodeURIComponent(activeTenantId)}`,
@@ -50,11 +60,15 @@ export function ProfileSection() {
   });
   useEffect(() => {
     if (profileQuery.error) {
-      console.error("Could not load the current member avatar.", profileQuery.error);
+      console.error(
+        "Could not load the current member avatar.",
+        profileQuery.error,
+      );
     }
   }, [profileQuery.error]);
 
-  const name = user.name?.trim() || t(translateKey(en.more.profile.unknownName));
+  const name =
+    user.name?.trim() || t(translateKey(en.more.profile.unknownName));
   const accountEmail = user.email?.trim();
   const contact =
     user.phone?.trim() ||
@@ -76,6 +90,9 @@ export function ProfileSection() {
   const organizationName =
     tenant?.name?.trim() ||
     t(translateKey(en.more.profile.organizationUnavailable));
+  const canRenameOrganization =
+    tenant?.audience === "ADMIN" &&
+    Boolean(tenant.product && tenant.workspaceId && tenant.id);
 
   const switchOrganization = () => {
     if (tenant?.product) {
@@ -87,6 +104,34 @@ export function ProfileSection() {
     }
 
     router.replace("/contexts");
+  };
+
+  const openRenameDialog = () => {
+    if (!tenant?.product || !tenant.workspaceId || !tenant.id) {
+      Toast.show({
+        type: "error",
+        text1: t(translateKey(en.more.profile.organizationRenameFailed)),
+        text2: t(translateKey(en.common.somethingWentWrong)),
+      });
+      return;
+    }
+    openModal({
+      showLoadingSpin: false,
+      widthPercent: 90,
+      header: {
+        show: true,
+        title: translateKey(en.more.profile.organizationNameTitle),
+        showCloseIcon: true,
+      },
+      content: (
+        <RenameOrganizationForm
+          tenantId={tenant.id}
+          workspaceId={tenant.workspaceId}
+          product={tenant.product}
+          currentName={tenant.name ?? ""}
+        />
+      ),
+    });
   };
 
   return (
@@ -132,7 +177,7 @@ export function ProfileSection() {
         <Text
           style={[styles.roleLabel, { color: colors.onSecondaryContainer }]}
         >
-          {translateKey(en.common.role)}
+          {i18n.t(translateKey(en.common.role))}
         </Text>
         <Text
           disableTranslation
@@ -143,37 +188,150 @@ export function ProfileSection() {
         </Text>
       </View>
 
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={`${t(translateKey(en.more.profile.switchOrganization))}: ${organizationName}`}
-        onPress={switchOrganization}
-        style={[styles.organization, { borderTopColor: colors.outline }]}
-      >
-        <Building2 size={20} color={colors.primary} />
-        <View style={styles.copy}>
-          <Text
-            style={[
-              styles.organizationLabel,
-              { color: colors.onSurfaceVariant },
-            ]}
-          >
-            {translateKey(en.more.profile.organization)}
-          </Text>
-          <Text
-            disableTranslation
-            numberOfLines={1}
-            style={[styles.organizationName, { color: colors.onSurface }]}
-          >
-            {organizationName}
-          </Text>
+      <View style={[styles.organization, { borderTopColor: colors.outline }]}>
+        <View style={styles.organizationDetails}>
+          <Building2 size={20} color={colors.primary} />
+          <View style={styles.copy}>
+            <Text
+              style={[
+                styles.organizationLabel,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {i18n.t(translateKey(en.more.profile.organization))}
+            </Text>
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.organizationName, { color: colors.onSurface }]}
+            >
+              {organizationName}
+            </Text>
+          </View>
         </View>
-        <View style={styles.switchAction}>
-          <Text style={[styles.switchLabel, { color: colors.primary }]}>
-            {translateKey(en.more.profile.switchOrganization)}
-          </Text>
-          <ArrowLeftRight size={16} color={colors.primary} />
+        <View style={styles.organizationActions}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`${t(translateKey(en.more.profile.switchOrganization))}: ${organizationName}`}
+            onPress={switchOrganization}
+            style={styles.organizationAction}
+          >
+            <Text style={[styles.switchLabel, { color: colors.primary }]}>
+              {i18n.t(translateKey(en.more.profile.switchOrganization))}
+            </Text>
+            <ArrowLeftRight size={16} color={colors.primary} />
+          </TouchableOpacity>
+          {canRenameOrganization && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t(
+                translateKey(en.more.profile.editOrganizationName),
+              )}
+              onPress={openRenameDialog}
+              style={styles.organizationAction}
+            >
+              <Pencil size={16} color={colors.primary} />
+              <Text style={[styles.editLabel, { color: colors.primary }]}>
+                {i18n.t(translateKey(en.more.profile.editOrganizationName))}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
-      </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+function RenameOrganizationForm({
+  tenantId,
+  workspaceId,
+  product,
+  currentName,
+}: {
+  tenantId: string;
+  workspaceId: string;
+  product: ProductCode;
+  currentName: string;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const closeModal = useModalStore((state) => state.closeModal);
+  const updateTenantName = useTenantStore((state) => state.updateTenantName);
+  const [name, setName] = useState(currentName);
+  const [nameError, setNameError] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const saveOrganizationName = async () => {
+    const parsed = WorkspaceNameUpdateSchema.safeParse({ name });
+    if (!parsed.success) {
+      setNameError(t(translateKey(en.more.profile.organizationNameInvalid)));
+      return;
+    }
+
+    setNameError("");
+    setSavingName(true);
+    try {
+      const result = await apiRequest<{ name: string }>(
+        `/api/${product.toLowerCase()}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/name`,
+        {
+          method: "PATCH",
+          data: JSON.stringify({ name: parsed.data.name }),
+          suppressGlobalErrorToast: true,
+        },
+      );
+      updateTenantName(result.name);
+      await queryClient.invalidateQueries({
+        queryKey: ["workspace-resolution"],
+      });
+      closeModal();
+      Toast.show({
+        type: "success",
+        text1: t(translateKey(en.more.profile.organizationNameUpdated)),
+      });
+    } catch (error) {
+      console.error("Could not rename the current organization.", error);
+      Toast.show({
+        type: "error",
+        text1: t(translateKey(en.more.profile.organizationRenameFailed)),
+        text2: getErrorMessage(
+          error,
+          t(translateKey(en.common.somethingWentWrong)),
+        ),
+      });
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  return (
+    <View style={styles.renameForm}>
+      <TextInput
+        label={translateKey(en.more.profile.organizationNameField)}
+        value={name}
+        onChangeText={(value) => {
+          setName(value);
+          setNameError("");
+        }}
+        mode={textInputMode.OUTLINE}
+        maxLength={200}
+        error={Boolean(nameError)}
+        errorMessage={nameError}
+        autoCapitalize="words"
+        disabled={savingName}
+      />
+      <View style={styles.renameActions}>
+        <PaperButton mode="text" onPress={closeModal} disabled={savingName}>
+          {i18n.t(translateKey(en.common.cancel))}
+        </PaperButton>
+        <PaperButton
+          mode="contained"
+          onPress={() => void saveOrganizationName()}
+          loading={savingName}
+          disabled={savingName || name.trim() === currentName}
+        >
+          {i18n.t(translateKey(en.edir.member.save))}
+        </PaperButton>
+      </View>
     </View>
   );
 }
@@ -222,9 +380,22 @@ const styles = StyleSheet.create({
   organization: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
+    gap: 10,
+  },
+  organizationDetails: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+  },
+  organizationActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 16,
+    marginLeft: 30,
+    justifyContent: "space-between",
+    paddingRight: 10,
+    paddingBottom: 5,
   },
   organizationLabel: {
     fontSize: scale(10),
@@ -233,7 +404,7 @@ const styles = StyleSheet.create({
     fontSize: scale(12),
     fontFamily: "PlusJakartaSansSemiBold",
   },
-  switchAction: {
+  organizationAction: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
@@ -241,5 +412,18 @@ const styles = StyleSheet.create({
   switchLabel: {
     fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
+  },
+  editLabel: {
+    fontSize: scale(10),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  renameForm: {
+    gap: 12,
+  },
+  renameActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
   },
 });
