@@ -268,6 +268,7 @@
     "loadingOlder": "Loading...",
     "retry": "Try again",
     "justNow": "Just now",
+    "viewDetails": "Tap to view details",
     "details": {
       "organization": "Organization",
       "member": "Member",
