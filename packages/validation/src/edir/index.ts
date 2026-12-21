@@ -8,7 +8,11 @@
 import { z } from "zod";
 import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.ts";
 import { InstallmentAmountSchema, PaymentMethodSchema, PaymentMethodValues, PaymentRecordingFields } from "../finance/index.ts";
-import { IdentifierTypeSchema, PersonNameSchema } from "../platform/person.ts";
+import {
+  IdentifierTypeSchema,
+  PersonNameSchema,
+  SIMULATED_PHONE_OTP_CODE,
+} from "../platform/person.ts";
 import { addisCalendarDate } from "../shared/time.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 const workspaceName = z.string().trim().min(2).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
@@ -302,6 +306,7 @@ export const MembershipUpdate = z.strictObject({
   role: MembershipRole.optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   phone: EthiopianPhoneSchema.nullable().optional(),
+  phoneVerificationCode: z.literal(SIMULATED_PHONE_OTP_CODE).optional(),
   alternatePhone: EthiopianPhoneSchema.nullable().optional(),
   email: z.email().nullable().optional(),
   identityType: MemberIdentifierTypeSchema.nullable().optional(),
@@ -340,6 +345,7 @@ const FamilyRelationshipFields = {
  */
 const FamilyMemberPhoneFields = {
   phone: EthiopianPhoneSchema.optional(),
+  phoneVerificationCode: z.literal(SIMULATED_PHONE_OTP_CODE).optional(),
   noPhone: z.literal(true).optional(),
   confirmedPersonId: z.uuid().optional(),
 };

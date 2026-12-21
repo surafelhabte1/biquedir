@@ -1,24 +1,28 @@
 import { FormWrapper, type FieldConfig } from "@/src/components/forms/form-wrapper";
-import { Text } from "@/src/components/ui/text";
 import Toast from "@/src/utils/toast";
-import { useMemo, useState } from "react";
-import { useTheme } from "react-native-paper";
+import {
+  MemberRegistrationComplete,
+  MemberRegistrationStepHeader,
+  memberFullName,
+} from "@/src/components/common/member-registration";
+import type { PersonIdentity } from "../../../../../../../packages/contracts/src/platform/person";
+import { useState } from "react";
 import { z } from "zod";
 import { SavingPlanField } from "../fields/saving-plan-field";
-import { checkIdentity, emailField, personFields, profileShape, roleField, savingPlanSchema } from "../member-form-schema";
-import { createPerson, enrollParticipant, updateProfile } from "../members-data";
+import { emailField, profileShape, roleField, savingPlanSchema } from "../member-form-schema";
+import { enrollParticipant, updateProfile } from "../members-data";
 import {
   emptySavingPlan,
   isShared,
   positionCountOf,
   resolvedName,
-  toE164,
   type MemberResolution,
   type MembersScope,
   type SavingPlan,
 } from "../types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 type RegisterValues = {
   name: string;
@@ -31,38 +35,23 @@ type RegisterValues = {
   saving: SavingPlan;
 };
 
-function registerSchema(isNew: boolean) {
-  const saving = savingPlanSchema("add");
-  if (!isNew) {
-    // Existing accounts keep their details, except for an optional email update.
-    return z.object({
-      name: z.string(),
-      phone: z.string(),
-      alternatePhone: z.string(),
-      email: profileShape.email,
-      identityType: z.string(),
-      identityValue: z.string(),
-      role: profileShape.role,
-      saving,
-    });
-  }
-  return z.object({ ...profileShape, saving }).superRefine(checkIdentity);
-}
+const registerSchema = z.object({
+  name: z.string(),
+  phone: z.string(),
+  alternatePhone: z.string(),
+  email: profileShape.email,
+  identityType: z.string(),
+  identityValue: z.string(),
+  role: profileShape.role,
+  saving: savingPlanSchema("add"),
+});
 
-function splitName(fullName: string) {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  return {
-    givenName: parts[0],
-    fatherName: parts[1],
-    grandfatherName: parts.slice(2).join(" ") || undefined,
-  };
-}
-
-// Step two of adding a member: the person (new ones only), their role, how
-// they save, and which positions they take.
+// Step three: choose the member's role and how they save.
 export function RegisterMemberForm({
   scope,
   resolution,
+  createdPerson,
+  onChangePerson,
   capacity,
   holders,
   officerRoles,
@@ -70,22 +59,29 @@ export function RegisterMemberForm({
 }: {
   scope: MembersScope;
   resolution: MemberResolution;
+  createdPerson?: PersonIdentity;
+  onChangePerson: () => void;
   capacity: number;
   holders: Map<number, { name: string }>;
   officerRoles?: string[];
   onDone: () => Promise<void>;
 }) {
-  const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
-  const [identityUploading, setIdentityUploading] = useState(false);
-  const isNew = resolution.status === "NEW";
-  const schema = useMemo(() => registerSchema(isNew), [isNew]);
-  const name = resolvedName(resolution);
+  const [registeredMember, setRegisteredMember] = useState<{
+    id: string;
+    name: string;
+    avatarUri?: string | null;
+  }>();
+  const name = createdPerson
+    ? memberFullName(createdPerson)
+    : resolvedName(resolution);
+  const phone =
+    createdPerson?.phone ?? resolution.user?.phone ?? resolution.phone;
+  const savedEmail =
+    createdPerson?.email ?? resolution.user?.email ?? "";
 
   const fields: FieldConfig<RegisterValues>[] = [
-    ...(isNew
-      ? personFields<RegisterValues>(scope.tenantId, setIdentityUploading)
-      : [emailField<RegisterValues>()]),
+    ...(!createdPerson ? [emailField<RegisterValues>()] : []),
     roleField<RegisterValues>({ officerRoles }),
     {
       name: "saving",
@@ -97,22 +93,8 @@ export function RegisterMemberForm({
   async function register(values: RegisterValues) {
     setSaving(true);
     try {
-      const phone = isNew ? toE164(values.phone) : resolution.phone;
-      const alternatePhone = values.alternatePhone ? toE164(values.alternatePhone) : "";
-      // An existing account is referenced, not created again: one account per number.
-      const person = resolution.user
-        ? { userId: resolution.user.userId }
-        : await createPerson(scope, {
-            ...Object.fromEntries(
-              Object.entries(splitName(values.name)).filter(([, value]) => value),
-            ),
-            phone,
-            ...(alternatePhone ? { alternatePhone } : {}),
-            ...(values.email.trim() ? { email: values.email.trim() } : {}),
-            ...(values.identityType && values.identityValue.trim()
-              ? { identityType: values.identityType, identityValue: values.identityValue.trim() }
-              : {}),
-          });
+      const person = createdPerson ?? resolution.user;
+      if (!person) throw new Error("Member details are missing. Start again.");
       const plan = values.saving;
       const shared = isShared(plan);
       const enrolled = await enrollParticipant(scope, {
@@ -129,62 +111,82 @@ export function RegisterMemberForm({
             }
           : {}),
       });
-      const emailChanged = values.email.trim() !== (resolution.user?.email ?? "");
-      if ((!isNew && emailChanged) || (values.role && values.role !== "Member")) {
-        // Keep an existing account's name and phone unless those fields are edited here.
+      const emailChanged = values.email.trim() !== savedEmail;
+      if (emailChanged || (values.role && values.role !== "Member")) {
         await updateProfile(scope, enrolled.cycleParticipationId, {
-          name: isNew ? values.name.trim() : name,
+          name,
           phone,
-          ...(alternatePhone ? { alternatePhone } : {}),
           ...(emailChanged ? { email: values.email.trim() } : {}),
           ...(values.role && values.role !== "Member" ? { role: values.role } : {}),
         });
       }
       Toast.show({ type: "success", text1: translateKey(en.equb.members.memberAddedToThisCycle) });
-      await onDone();
-    } catch {
-      // apiRequest's interceptor already surfaces the error toast.
+      setRegisteredMember({
+        id: enrolled.cycleParticipationId,
+        name,
+        avatarUri: enrolled.avatarUri,
+      });
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: translateKey(en.equb.members.couldNotAddMember),
+        text2: getErrorMessage(error, translateKey(en.common.tryAgain)),
+      });
     } finally {
       setSaving(false);
     }
   }
 
-  const notice =
-    resolution.status === "IN_TENANT"
+  if (registeredMember) {
+    return (
+      <MemberRegistrationComplete
+        tenantId={scope.tenantId}
+        name={registeredMember.name}
+        avatarUri={registeredMember.avatarUri}
+        uploadUrl={`/api/equb/tenants/${encodeURIComponent(scope.tenantId)}/workspaces/${encodeURIComponent(scope.workspaceId)}/cycles/${encodeURIComponent(scope.cycleId)}/participants/${encodeURIComponent(registeredMember.id)}/avatar`}
+        onDone={onDone}
+      />
+    );
+  }
+
+  const notice = createdPerson
+    ? translateKey(en.equb.members.personDetailsSavedChooseRoleAndSavingsPlan)
+    : resolution.status === "IN_TENANT"
       ? `${name} is already in this organization — their details stay as they are.`
       : resolution.status === "ACCOUNT_ELSEWHERE"
         ? `${name} already has an account (${resolution.phone}). We'll link it, so they keep one profile across all organizations.`
-        : "No account uses this number yet, so a new member will be registered.";
+        : "Add this person to the cycle.";
 
   return (
     <FormWrapper<RegisterValues>
       headerTitle={translateKey(en.members.addMember)}
       defaultValues={{
-        name: "",
-        phone: resolution.phone,
-        alternatePhone: "",
-        email: resolution.user?.email ?? "",
+        name,
+        phone,
+        alternatePhone: resolution.user?.alternatePhone ?? "",
+        email: savedEmail,
         identityType: "",
         identityValue: "",
         role: "Member",
         saving: emptySavingPlan,
       }}
-      schema={schema}
+      schema={registerSchema}
       fields={fields}
-      buttonTitle={isNew ? "Register member" : "Add to this cycle"}
+      buttonTitle={translateKey(en.equb.members.addToThisCycle)}
       loading={saving}
-      disabled={saving || identityUploading}
+      disabled={saving}
+      onGoBack={onChangePerson}
       onSubmit={(values) => void register(values)}
       onSuccess={() => {}}
       onError={() => {}}
       topElement={
-        <Text
-          disableTranslation
-          className="rounded-xl p-3 text-sm"
-          style={{ backgroundColor: colors.secondaryContainer, color: colors.onSecondaryContainer }}
-        >
-          {notice}
-        </Text>
+        <MemberRegistrationStepHeader
+          eyebrow={translateKey(en.edir.selectedPERSON)}
+          title={name}
+          description={notice}
+          actionLabel={translateKey(en.edir.changePerson)}
+          onAction={onChangePerson}
+        />
       }
     />
   );

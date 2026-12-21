@@ -37,6 +37,13 @@ import { isOfficerRole, officerRoleCodes } from "../../setup/types";
 import { MemberStatusAction } from "./member-status-action";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import { BadgeCheck } from "lucide-react-native";
+import {
+  checkMemberPhoneAvailable,
+  PhoneOtpDialog,
+  SIMULATED_PHONE_OTP_CODE,
+  usePhoneOtpVerification,
+} from "@/src/components/common/phone-otp-verification";
 
 type EditValues = {
   name: string;
@@ -97,12 +104,54 @@ export function EditMemberForm({
   const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
   const [identityUploading, setIdentityUploading] = useState(false);
+  const [phoneDigits, setPhoneDigits] = useState(() =>
+    localDigits(member.phone),
+  );
+  const phoneChanged =
+    localDigits(member.phone) !== localDigits(phoneDigits);
+  const phoneVerification = usePhoneOtpVerification(
+    phoneDigits,
+    () =>
+      checkMemberPhoneAvailable({
+        tenantId: scope.tenantId,
+        product: "EQUB",
+        workspaceId: scope.workspaceId,
+        scopeId: scope.cycleId,
+        memberId: member.cycleParticipationId,
+        phone: toE164(phoneDigits),
+      }),
+  );
   const mine = useMemo(() => ownPositions(member), [member]);
   const participationId = member.cycleParticipationId;
   const memberRoles = memberOfficerRoles(member);
 
+  const profileFields = personFields<EditValues>(
+    scope.tenantId,
+    setIdentityUploading,
+  ).map((field) => {
+    if (field.name !== "phone") return field;
+    return {
+      ...field,
+      props: {
+        ...field.props,
+        disabled: phoneVerification.verified,
+        right:
+          phoneChanged && phoneVerification.verified
+            ? () => <BadgeCheck size={20} color="#2E7D32" />
+            : undefined,
+        rightOnPress:
+          phoneChanged && !phoneVerification.verified
+            ? phoneVerification.open
+            : undefined,
+        rightActionLabel:
+          phoneChanged && !phoneVerification.verified
+            ? translateKey(en.common.sendOtp)
+            : undefined,
+      },
+    };
+  });
   const fields: FieldConfig<EditValues>[] = [
-    ...personFields<EditValues>(scope.tenantId, setIdentityUploading),
+    ...profileFields,
     officerRolesField<EditValues>({
       officerRoles,
       disabled: member.roleEditable === false,
@@ -124,20 +173,36 @@ export function EditMemberForm({
   async function save(values: EditValues) {
     setSaving(true);
     try {
+      const changedPhone =
+        localDigits(member.phone) !== localDigits(values.phone);
+      if (
+        changedPhone &&
+        (!phoneVerification.verified ||
+          phoneDigits !== localDigits(values.phone))
+      ) {
+        Toast.show({
+          type: "error",
+          text1: translateKey(en.common.verifyPhoneBeforeContinue),
+        });
+        return;
+      }
+      const currentRoles = memberOfficerRoles(member);
+      const rolesChanged =
+        [...values.roles].sort().join(",") !== [...currentRoles].sort().join(",");
       const profile = {
         name: values.name.trim(),
         phone: toE164(values.phone),
+        ...(changedPhone
+          ? { phoneVerificationCode: SIMULATED_PHONE_OTP_CODE }
+          : {}),
         alternatePhone: values.alternatePhone
           ? toE164(values.alternatePhone)
           : "",
         email: values.email.trim(),
-        roles: values.roles,
+        ...(rolesChanged ? { role: values.roles[0] ?? "Member" } : {}),
         identityType: values.identityType,
         identityValue: values.identityValue.trim(),
       };
-      const currentRoles = memberOfficerRoles(member);
-      const rolesChanged =
-        [...profile.roles].sort().join(",") !== [...currentRoles].sort().join(",");
       const profileChanged =
         profile.name !== (member.personName ?? "") ||
         profile.phone !==
@@ -195,50 +260,58 @@ export function EditMemberForm({
   }
 
   return (
-    <FormWrapper<EditValues>
-      headerTitle={member.personName ?? "Edit member"}
-      defaultValues={{
-        name: member.personName ?? "",
-        phone: localDigits(member.phone),
-        alternatePhone: localDigits(member.alternatePhone),
-        email: member.email ?? "",
-        identityType: member.identityType ?? "",
-        identityValue: member.identityValue ?? "",
-        roles: memberRoles,
-        saving: savingPlanOf(member),
-      }}
-      schema={schema}
-      fields={fields}
-      buttonTitle={translateKey(en.equb.members.saveChanges)}
-      loading={saving}
-      disabled={saving || identityUploading}
-      onSubmit={(values) => void save(values)}
-      onSuccess={() => {}}
-      onError={() => {}}
-      topElement={
-        member.carriedOver ? (
-          <Text
-            style={{
-              backgroundColor: colors.secondaryContainer,
-              color: colors.onSecondaryContainer,
-              borderRadius: 12,
-              padding: 12,
-            }}
-          >
-            {translateKey(en.equb.members.carriedOverFromPreviousCycle)}
-          </Text>
-        ) : undefined
-      }
-      bottomElement={
-        <MemberStatusAction
-          scope={scope}
-          member={member}
-          canDeactivate={canEditSaving}
-          canReactivate={canReactivate}
-          disabled={saving || identityUploading}
-          onDone={onDone}
-        />
-      }
-    />
+    <>
+      <FormWrapper<EditValues>
+        headerTitle={member.personName ?? "Edit member"}
+        defaultValues={{
+          name: member.personName ?? "",
+          phone: localDigits(member.phone),
+          alternatePhone: localDigits(member.alternatePhone),
+          email: member.email ?? "",
+          identityType: member.identityType ?? "",
+          identityValue: member.identityValue ?? "",
+          roles: memberRoles,
+          saving: savingPlanOf(member),
+        }}
+        schema={schema}
+        fields={fields}
+        buttonTitle={translateKey(en.equb.members.saveChanges)}
+        loading={saving}
+        disabled={
+          saving ||
+          identityUploading ||
+          (phoneChanged && !phoneVerification.verified)
+        }
+        onSubmit={(values) => void save(values)}
+        onValuesChange={(values) => setPhoneDigits(localDigits(values.phone))}
+        onSuccess={() => {}}
+        onError={() => {}}
+        topElement={
+          member.carriedOver ? (
+            <Text
+              style={{
+                backgroundColor: colors.secondaryContainer,
+                color: colors.onSecondaryContainer,
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              {translateKey(en.equb.members.carriedOverFromPreviousCycle)}
+            </Text>
+          ) : undefined
+        }
+        headerRight={
+          <MemberStatusAction
+            scope={scope}
+            member={member}
+            canDeactivate={canEditSaving}
+            canReactivate={canReactivate}
+            disabled={saving || identityUploading}
+            onDone={onDone}
+          />
+        }
+      />
+      <PhoneOtpDialog phone={phoneDigits} verification={phoneVerification} />
+    </>
   );
 }

@@ -1,6 +1,8 @@
 {
   "common": {
     "password": "የይለፍ ቃል",
+    "done": "ጨርስ",
+    "emailAddressPlaceholder": "name@example.com",
     "enterPhoneNumber": "ስልክ ቁጥር ያስገቡ",
     "clearSelection": "ምርጫን አጽዳ",
     "position": "የቦታ ቁጥር",
@@ -27,7 +29,26 @@
     "noResultsFound": "ምንም ውጤት አልተገኘም",
     "pagination": "ገጽ ቁጥር",
     "pageOf": "ገጽ {{page}} ከ {{total}}",
-    "selectPage": "ገጽ ይምረጡ"
+    "selectPage": "ገጽ ይምረጡ",
+    "memberRegistrationDetails": "አባሉን ወደ ቡድኑ ከማከልዎ በፊት ዝርዝሮቹን ያስገቡ።",
+    "memberRegistrationComplete": "አባሉ ተመዝግቧል",
+    "memberRegistrationPhotoPrompt": "ምዝገባው ተጠናቋል። የአባሉን ፎቶ አሁን ያክሉ ወይም በኋላ ያዘምኑ።",
+    "sendOtp": "OTP ላክ",
+    "verifyPhoneNumber": "ስልክ ቁጥሩን ያረጋግጡ",
+    "enterTheCodeSentTo": "የተላከውን ኮድ ያስገቡ፦",
+    "simulatedOtpCode": "የሙከራ ኮድ፦",
+    "codeExpiresIn": "ኮዱ የሚያበቃው በ",
+    "resendCode": "ኮዱን እንደገና ላክ",
+    "verify": "አረጋግጥ",
+    "otpSent": "የማረጋገጫ ኮድ ተልኳል",
+    "otpExpired": "የማረጋገጫ ኮዱ ጊዜው አልፏል። አዲስ ኮድ ይጠይቁ።",
+    "invalidOtp": "የማረጋገጫ ኮዱ ትክክል አይደለም።",
+    "phoneVerified": "ስልክ ቁጥሩ ተረጋግጧል።",
+    "couldNotSendOtp": "የማረጋገጫ ኮዱን መላክ አልተቻለም",
+    "couldNotVerifyOtp": "ስልክ ቁጥሩን ማረጋገጥ አልተቻለም",
+    "invalidPhoneForVerification": "ከማረጋገጥዎ በፊት ትክክለኛ ስልክ ቁጥር ያስገቡ።",
+    "verifyPhoneBeforeContinue": "ከመቀጠልዎ በፊት ስልክ ቁጥሩን ያረጋግጡ።",
+    "phoneAlreadyInUse": "ይህ ስልክ ቁጥር በሌላ መለያ ላይ ጥቅም ላይ ውሏል።"
   },
   "workspace": {
     "scheduleMeeting": "ስብሰባ አቅድ",
@@ -61,7 +82,8 @@
   },
   "evidence": {
     "confirmRemoveDocument": "የተያያዘውን መታወቂያ ወይም ሰነድ ያስወግዱ?",
-    "confirmRemoveDocumentDescription": "ለውጦቹን ሲያስቀምጡ ይህ አባሪ ከአባሉ ይወገዳል።"
+    "confirmRemoveDocumentDescription": "ለውጦቹን ሲያስቀምጡ ይህ አባሪ ከአባሉ ይወገዳል።",
+    "viewIdentityDocument": "{{value0}}ን ይመልከቱ"
   },
   "notifications": {
     "title": "ማሳወቂያዎች",
@@ -324,6 +346,8 @@
       "cycleCapacityUnavailable": "የዙሩ አቅም አልተገኘም",
       "cycleCapacityUnavailableDescription": "የዙሩን አቅም ወይም የተያዙ ቦታዎችን ማረጋገጥ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
       "addMembers": "አባላት ጨምር",
+      "couldNotAddMember": "አባሉን ማከል አልተቻለም",
+      "personDetailsSavedChooseRoleAndSavingsPlan": "የአባሉ ዝርዝሮች ተቀምጠዋል። ሚናውንና የቁጠባ እቅዱን ይምረጡ።",
       "addSingleMember": "አንድ አባል ጨምር",
       "importMembers": "አባላትን አስመጣ",
       "currentCycle": "የአሁኑ እቁብ",

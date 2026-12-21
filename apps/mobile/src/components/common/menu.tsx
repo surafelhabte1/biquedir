@@ -15,6 +15,7 @@ export type MenuItemtype = {
   title: string;
   value: any;
   leadingIcon?: string | ReactElement;
+  titleColor?: string;
   disabled?: boolean;
   onPress: (item: any) => void;
 };
@@ -80,6 +81,9 @@ export const Index = ({
                       ? () => item.leadingIcon
                       : undefined
                 }
+                titleStyle={
+                  item.titleColor ? { color: item.titleColor } : undefined
+                }
                 disabled={item.disabled}
                 onPress={async () => {
                   if (closeBeforePress) {
@@ -113,6 +117,9 @@ export const Index = ({
                   : item?.leadingIcon
                     ? () => item.leadingIcon
                     : undefined
+              }
+              titleStyle={
+                item.titleColor ? { color: item.titleColor } : undefined
               }
               disabled={item.disabled}
               onPress={async () => {

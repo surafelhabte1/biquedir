@@ -6,10 +6,14 @@ import { useTheme } from "react-native-paper";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { LoadingWorkspace, WorkspaceMessage } from "../../workspace-shared";
 import { useAllParticipants, useInvalidateMembers, useReadiness } from "../members-data";
-import { cycleCapacityState, positionHolders, type EqubCycle, type MemberResolution, type MembersScope } from "../types";
+import { cycleCapacityState, positionHolders, toE164, type EqubCycle, type MemberResolution, type MembersScope } from "../types";
 import { AlreadyEnrolled } from "./already-enrolled";
 import { PhoneLookupForm } from "./phone-lookup-form";
 import { RegisterMemberForm } from "./register-member-form";
+import {
+  MemberPersonRegistrationForm,
+} from "@/src/components/common/member-registration";
+import type { PersonIdentity } from "../../../../../../../packages/contracts/src/platform/person";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
@@ -27,6 +31,8 @@ function Shell({ children }: { children: ReactNode }) {
 export function AddMemberScreen({ scope, cycle }: { scope: MembersScope; cycle: EqubCycle }) {
   const { colors } = useTheme();
   const [resolution, setResolution] = useState<MemberResolution>();
+  const [createdPerson, setCreatedPerson] = useState<PersonIdentity>();
+  const [searchPhone, setSearchPhone] = useState("");
   const roster = useAllParticipants(scope);
   const readiness = useReadiness(scope);
   const invalidate = useInvalidateMembers(scope);
@@ -81,9 +87,45 @@ export function AddMemberScreen({ scope, cycle }: { scope: MembersScope; cycle: 
     );
   }
 
-  if (!resolution) return <PhoneLookupForm scope={scope} onResolved={setResolution} />;
+  if (!resolution) {
+    return (
+      <PhoneLookupForm
+        scope={scope}
+        initialPhone={searchPhone}
+        onPhoneSearched={setSearchPhone}
+        onResolved={(result) => {
+          setSearchPhone(result.phone);
+          setCreatedPerson(undefined);
+          setResolution(result);
+        }}
+        onCreate={(phoneDigits) => {
+          setSearchPhone(phoneDigits);
+          setCreatedPerson(undefined);
+          setResolution({ status: "NEW", phone: toE164(phoneDigits) });
+        }}
+      />
+    );
+  }
   if (resolution.alreadyEnrolled) {
-    return <AlreadyEnrolled resolution={resolution} onBack={() => setResolution(undefined)} />;
+    return (
+      <AlreadyEnrolled
+        resolution={resolution}
+        onBack={() => {
+          setCreatedPerson(undefined);
+          setResolution(undefined);
+        }}
+      />
+    );
+  }
+  if (resolution.status === "NEW" && !createdPerson) {
+    return (
+      <MemberPersonRegistrationForm
+        tenantId={scope.tenantId}
+        phone={resolution.phone}
+        onBack={() => setResolution(undefined)}
+        onCreated={setCreatedPerson}
+      />
+    );
   }
 
   const holders = positionHolders(roster.data ?? []);
@@ -94,6 +136,11 @@ export function AddMemberScreen({ scope, cycle }: { scope: MembersScope; cycle: 
     <RegisterMemberForm
       scope={scope}
       resolution={resolution}
+      createdPerson={createdPerson}
+      onChangePerson={() => {
+        setCreatedPerson(undefined);
+        setResolution(undefined);
+      }}
       capacity={capacity}
       holders={holders}
       officerRoles={cycle.snapshot.rules.officerRoles}

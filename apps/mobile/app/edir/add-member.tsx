@@ -3,10 +3,15 @@ import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
+import {
+  MemberPersonRegistrationForm,
+  MemberPhoneLookupScreen,
+  MemberRegistrationComplete,
+  MemberRegistrationStepHeader,
+} from "@/src/components/common/member-registration";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import {
   textInputMode,
-  TextInput,
   PhoneNumberInput,
 } from "@/src/components/ui/text-inputs";
 import { StaticSelect } from "@/src/components/common/static-select";
@@ -14,28 +19,16 @@ import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { loadEdirData } from "@/src/components/edir/data";
-import type { EdirData } from "@/src/components/edir/types";
 import type { Membership } from "../../../../packages/contracts/src/edir";
-import type {
-  PersonCandidate,
-  PersonIdentity,
-} from "../../../../packages/contracts/src/platform/person";
+import type { PersonCandidate } from "../../../../packages/contracts/src/platform/person";
 import * as EdirValidation from "../../../../packages/validation/src/edir/index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import {
-  ArrowLeft,
-  CalendarDays,
-  RefreshCcw,
-  Search,
-  StepBack,
-  UserRoundPlus,
-} from "lucide-react-native";
+import { CalendarDays } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -48,10 +41,6 @@ import { getErrorMessage } from "@/src/utils/error-message";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
-import {
-  personFields,
-  type PersonFormValues,
-} from "@/src/components/edir/person-fields";
 
 type Step = "search" | "create" | "register";
 type RegistrationValues = {
@@ -70,49 +59,6 @@ type MemberResolution = {
     fatherName: string | null;
     grandfatherName: string | null;
   };
-};
-
-const personSchema = z.object({
-  givenName: z
-    .string()
-    .trim()
-    .min(1, translateKey(en.edir.givenNameIsRequired))
-    .max(200),
-  fatherName: z.string().trim().optional(),
-  grandfatherName: z.string().trim().optional(),
-  phone: z.string().regex(
-    /^[79]\d{8}$/,
-    translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
-  ),
-  alternatePhone: z.union([
-    z.literal(""),
-    z.string().regex(
-      /^[79]\d{8}$/,
-      translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
-    ),
-  ]),
-  email: z.union([z.literal(""), z.email()]).optional(),
-  identityType: z.string(),
-  identityValue: z.string().trim().max(200),
-}).superRefine((values, context) => {
-  if (Boolean(values.identityType) !== Boolean(values.identityValue)) {
-    context.addIssue({
-      code: "custom",
-      path: ["identityValue"],
-      message: translateKey(en.equb.members.giveBothTheIdentifierTypeAndItsValueOrNeither),
-    });
-  }
-});
-
-const personDefaults: PersonFormValues = {
-  givenName: "",
-  fatherName: "",
-  grandfatherName: "",
-  phone: "",
-  alternatePhone: "",
-  email: "",
-  identityType: "",
-  identityValue: "",
 };
 
 function personName(person: PersonCandidate) {
@@ -234,75 +180,12 @@ function JoiningDatePicker({
   );
 }
 
-function StepProgress({ activeStep }: { activeStep: number }) {
-  const { colors } = useTheme();
-  const steps = [
-    translateKey(en.edir.findPerson),
-    translateKey(en.common.details),
-    "Register",
-  ];
-
-  return (
-    <View style={styles.stepProgress}>
-      {steps.map((label, index) => {
-        const step = index + 1;
-        const isActive = step === activeStep;
-        const isComplete = step < activeStep;
-
-        return (
-          <View key={label} style={styles.stepItem}>
-            <View
-              style={[
-                styles.stepNumber,
-                {
-                  backgroundColor:
-                    isActive || isComplete
-                      ? colors.primary
-                      : colors.surfaceVariant,
-                },
-              ]}
-            >
-              <Text
-                disableTranslation
-                style={[
-                  styles.stepNumberText,
-                  {
-                    color:
-                      isActive || isComplete
-                        ? colors.onPrimary
-                        : colors.onSurfaceVariant,
-                  },
-                ]}
-              >
-                {step}
-              </Text>
-            </View>
-            <Text
-              disableTranslation
-              style={[
-                styles.stepLabel,
-                {
-                  color: isActive ? colors.primary : colors.onSurfaceVariant,
-                  fontFamily: isActive
-                    ? "PlusJakartaSansSemiBold"
-                    : "PlusJakartaSans",
-                },
-              ]}
-            >
-              {label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 function SearchPeople({
   tenantId,
   workspaceId,
   canSearch,
   canCreate,
+  initialPhone,
   onCreate,
   onPhoneResolved,
 }: {
@@ -310,23 +193,13 @@ function SearchPeople({
   workspaceId: string;
   canSearch: boolean;
   canCreate: boolean;
-  onCreate: () => void;
+  initialPhone: string;
+  onCreate: (phoneDigits: string) => void;
   onPhoneResolved: (resolution: MemberResolution) => void;
 }) {
-  const { colors } = useTheme();
-  const [phone, setPhone] = useState("");
   const [searching, setSearching] = useState(false);
 
-  const search = async () => {
-    const phoneDigits = phone.replace(/\D/g, "");
-    if (!/^[79]\d{8}$/.test(phoneDigits)) {
-      Toast.show({
-        type: "error",
-        text1: translateKey(en.edir.phoneNumberIsIncomplete),
-        text2: translateKey(en.edir.enterAllNineLocalDigitsToSearchByPhone),
-      });
-      return;
-    }
+  const search = async (phoneDigits: string) => {
     setSearching(true);
     try {
       const result = await apiRequest<MemberResolution>(
@@ -352,103 +225,14 @@ function SearchPeople({
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header title={translateKey(en.members.addMember)} />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <StepProgress activeStep={1} />
-        <View
-          style={[
-            styles.introCard,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
-          ]}
-        >
-          <Text
-            disableTranslation
-            style={[styles.eyebrow, { color: colors.primary }]}
-          >
-            {translateKey(en.edir.addAMEMBER)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.title, { color: colors.onSurface }]}
-          >
-            {translateKey(en.edir.findAPerson)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
-          >
-            {canSearch
-              ? translateKey(
-                  en.edir
-                    .searchByPhoneNumberToFindPeopleAlreadyRecordedForYourOrganization,
-                )
-              : translateKey(
-                  en.edir.youCanCreateANewPersonAndThenRegisterTheirMembership,
-                )}
-          </Text>
-        </View>
-        {canSearch && (
-          <View
-            style={[
-              styles.searchCard,
-              { backgroundColor: colors.surface, borderColor: colors.outline },
-            ]}
-          >
-            <Text
-              disableTranslation
-              style={[styles.sectionTitle, { color: colors.onSurface }]}
-            >
-              {translateKey(en.edir.searchExistingPeople)}
-            </Text>
-            <PhoneNumberInput
-              label={translateKey(en.equb.members.phoneNumber)}
-              value={phone}
-              onChangeText={(value) => {
-                setPhone(value);
-              }}
-              mode={textInputMode.OUTLINE}
-              maxLength={9}
-              keyboardType="phone-pad"
-              autoFocus
-              style={{ marginTop: 0, marginBottom: 0 }}
-            />
-
-            <Button
-              title={translateKey(en.edir.searchPeople)}
-              onPress={() => void search()}
-              loading={searching}
-              disabled={searching}
-              icon={() => <Search size={15} color={colors.onPrimary} />}
-              iconPosition="leading"
-              style={styles.action}
-              contentStyle={{ height: 48 }}
-              textColor={colors.onPrimary}
-              labelStyle={{ fontSize: scale(13) }}
-            />
-          </View>
-        )}
-
-        {canCreate && (
-          <Button
-            title={translateKey(en.edir.createNewPerson)}
-            onPress={onCreate}
-            mode={buttonMode.OUTLINE}
-            tranparent
-            icon={() => <UserRoundPlus size={15} color={colors.primary} />}
-            iconPosition="leading"
-            style={{ ...styles.action, borderColor: colors.outline }}
-            textColor={colors.primary}
-            contentStyle={{ height: 48 }}
-            labelStyle={{ fontSize: scale(13) }}
-          />
-        )}
-      </ScrollView>
-    </View>
+    <MemberPhoneLookupScreen
+      canSearch={canSearch}
+      canCreate={canCreate}
+      loading={searching}
+      initialPhone={initialPhone}
+      onSearch={(phoneDigits) => void search(phoneDigits)}
+      onCreate={onCreate}
+    />
   );
 }
 
@@ -468,11 +252,11 @@ export default function AddMember() {
   const [person, setPerson] = useState<PersonCandidate>();
   const [registrationPhone, setRegistrationPhone] = useState("");
   const [saving, setSaving] = useState(false);
-  const [identityUploading, setIdentityUploading] = useState(false);
-  const personFormFields = personFields<PersonFormValues>(
-    tenantId ?? "",
-    setIdentityUploading,
-  );
+  const [registeredMember, setRegisteredMember] = useState<{
+    membershipId: string;
+    name: string;
+    avatarUri?: string | null;
+  }>();
 
   const joinDateSchema = useMemo(() => {
     const minimumDate =
@@ -504,39 +288,6 @@ export default function AddMember() {
     data?.members?.capacity?.maximumRegistrationDate,
     data?.workspace?.rule?.effectiveFrom,
   ]);
-
-  const createPerson = async (values: PersonFormValues) => {
-    if (!tenantId) return;
-    setSaving(true);
-    try {
-      const body = Object.fromEntries(
-        Object.entries(values)
-          .map(([key, value]) => [key, value.trim()])
-          .filter(([key, value]) => key === "givenName" || value !== ""),
-      );
-      if (typeof body.phone === "string") {
-        body.phone = e164Phone(body.phone);
-      }
-      if (typeof body.alternatePhone === "string") {
-        body.alternatePhone = e164Phone(body.alternatePhone);
-      }
-      const created = await apiRequest<PersonIdentity>(
-        `/api/platform/tenants/${encodeURIComponent(tenantId)}/persons`,
-        { method: "POST", data: body },
-      );
-      setPerson(created);
-      setRegistrationPhone(created.phone ?? values.phone);
-      setStep("register");
-    } catch (createError) {
-      Toast.show({
-        type: "error",
-        text1: translateKey(en.edir.couldNotCreatePerson),
-        text2: errorText(createError),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const registerMembership = async (values: RegistrationValues) => {
     const workspace = data?.workspace;
@@ -582,7 +333,7 @@ export default function AddMember() {
           parsed.error.issues[0]?.message ?? "Review the membership details.",
         );
       }
-      await apiRequest<Membership>(
+      const membership = await apiRequest<Membership>(
         `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspace.workspaceId)}/memberships`,
         { method: "POST", data: parsed.data },
       );
@@ -601,7 +352,11 @@ export default function AddMember() {
           en.edir.theNextMemberNumberWasAssignedAutomatically,
         ),
       });
-      router.back();
+      setRegisteredMember({
+        membershipId: membership.membershipId,
+        name: personName(person),
+        avatarUri: membership.person?.avatarUri,
+      });
     } catch (registerError) {
       Toast.show({
         type: "error",
@@ -612,6 +367,28 @@ export default function AddMember() {
       setSaving(false);
     }
   };
+
+  if (registeredMember && tenantId && data?.workspace) {
+    return (
+      <MemberRegistrationComplete
+        tenantId={tenantId}
+        name={registeredMember.name}
+        avatarUri={registeredMember.avatarUri}
+        uploadUrl={`/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(data.workspace.workspaceId)}/memberships/${encodeURIComponent(registeredMember.membershipId)}/avatar`}
+        onDone={async () => {
+          await Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+            }),
+            queryClient.invalidateQueries({
+              queryKey: ["edir-members", tenantId, data.workspace.workspaceId],
+            }),
+          ]);
+          router.back();
+        }}
+      />
+    );
+  }
 
   if (isLoading) {
     return (
@@ -766,6 +543,7 @@ export default function AddMember() {
         workspaceId={data.workspace.workspaceId}
         canSearch={Boolean(data.actions?.findPerson)}
         canCreate={Boolean(data.actions?.createPerson)}
+        initialPhone={registrationPhone}
         onPhoneResolved={(resolution) => {
           if (resolution.alreadyEnrolled) {
             Toast.show({
@@ -804,79 +582,24 @@ export default function AddMember() {
           });
           setStep("register");
         }}
-        onCreate={() => setStep("create")}
+        onCreate={(phoneDigits) => {
+          setRegistrationPhone(phoneDigits);
+          setStep("create");
+        }}
       />
     );
   }
 
   if (step === "create") {
     return (
-      <FormWrapper<PersonFormValues>
-        headerTitle={translateKey(en.edir.createAPerson)}
-        defaultValues={{
-          ...personDefaults,
-          phone: localPhoneNumber(registrationPhone),
-        }}
-        schema={personSchema}
-        fields={personFormFields}
-        buttonTitle={translateKey(en.edir.createContinue)}
-        loading={saving}
-        disabled={saving || identityUploading}
-        topElement={
-          <View style={styles.formIntro}>
-            <StepProgress activeStep={2} />
-            <View
-              style={[
-                styles.introCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.outline,
-                },
-              ]}
-            >
-              <Text
-                disableTranslation
-                style={[styles.eyebrow, { color: colors.primary }]}
-              >
-                {translateKey(en.edir.personDETAILS)}
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.sectionTitle, { color: colors.onSurface }]}
-              >
-                {translateKey(en.edir.createAPerson)}
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.body, { color: colors.onSurfaceVariant }]}
-              >
-                {translateKey(
-                  en.edir.recordThePersonDetailsThenRegisterTheirMembership,
-                )}
-              </Text>
-            </View>
-            <Button
-              title={translateKey(en.edir.backToSearch)}
-              onPress={() => setStep("search")}
-              mode={buttonMode.TEXT}
-              tranparent
-              style={styles.backToSearch}
-              icon={() => <ArrowLeft size={15} color={colors.primary} />}
-              iconPosition="leading"
-              textColor={colors.primary}
-              contentStyle={{ height: 48 }}
-              labelStyle={{ fontSize: scale(13) }}
-            />
-          </View>
-        }
-        onSubmit={(values) => void createPerson(values)}
-        onSuccess={() => {}}
-        onError={(createError) => {
-          Toast.show({
-            type: "error",
-            text1: translateKey(en.edir.couldNotCreatePerson),
-            text2: errorText(createError),
-          });
+      <MemberPersonRegistrationForm
+        tenantId={tenantId}
+        phone={registrationPhone}
+        onBack={() => setStep("search")}
+        onCreated={(created) => {
+          setPerson(created);
+          setRegistrationPhone(created.phone ?? registrationPhone);
+          setStep("register");
         }}
       />
     );
@@ -932,7 +655,7 @@ export default function AddMember() {
 
   return (
     <FormWrapper<RegistrationValues>
-      headerTitle={translateKey(en.edir.registerMembership)}
+      headerTitle={translateKey(en.members.addMember)}
       defaultValues={{
         phone: localPhoneNumber(registrationPhone),
         joinDate: defaultJoinDate,
@@ -943,47 +666,18 @@ export default function AddMember() {
       buttonTitle={translateKey(en.members.addMember)}
       loading={saving}
       disabled={saving}
+      onGoBack={() => setStep("search")}
       topElement={
-        <View style={styles.formIntro}>
-          <StepProgress activeStep={3} />
-          <View
-            style={[
-              styles.introCard,
-              { backgroundColor: colors.surface, borderColor: colors.outline },
-            ]}
-          >
-            <Text
-              disableTranslation
-              style={[styles.eyebrow, { color: colors.primary }]}
-            >
-              {translateKey(en.edir.selectedPERSON)}
-            </Text>
-            <Text
-              disableTranslation
-              style={[styles.selectedName, { color: colors.onSurface }]}
-            >
-              {person ? personName(person) : ""}
-            </Text>
-            <Text style={[styles.body, { color: colors.onSurfaceVariant }]}>
-              {translateKey(
-                en.edir
-                  .biquedirAssignsTheNextMemberNumberWhenRegistrationSucceeds,
-              )}
-            </Text>
-          </View>
-          <Button
-            title={translateKey(en.edir.changePerson)}
-            onPress={() => setStep("search")}
-            mode={buttonMode.TEXT}
-            tranparent
-            style={styles.backToSearch}
-            icon={() => <RefreshCcw size={15} color={colors.primary} />}
-            iconPosition="leading"
-            textColor={colors.primary}
-            contentStyle={{ height: 48 }}
-            labelStyle={{ fontSize: scale(13) }}
-          />
-        </View>
+        <MemberRegistrationStepHeader
+          eyebrow={translateKey(en.edir.selectedPERSON)}
+          title={person ? personName(person) : ""}
+          description={translateKey(
+            en.edir
+              .biquedirAssignsTheNextMemberNumberWhenRegistrationSucceeds,
+          )}
+          actionLabel={translateKey(en.edir.changePerson)}
+          onAction={() => setStep("search")}
+        />
       }
       onSubmit={(values) => void registerMembership(values)}
       onSuccess={() => {}}
@@ -1002,64 +696,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  content: {
-    padding: 20,
-    paddingBottom: 32,
-    gap: 16,
-  },
-  formIntro: {
-    gap: 16,
-  },
-  introCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 18,
-    gap: 8,
-  },
-  searchCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
-  },
-  resultsContent: {
-    flex: 1,
-    gap: 12,
-    paddingBottom: 24,
-  },
-  candidateList: {
-    gap: 12,
-  },
-  messageCard: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 16,
-    gap: 4,
-  },
-  stepProgress: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  stepItem: {
-    alignItems: "center",
-    gap: 6,
-  },
-  stepNumber: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepNumberText: {
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  stepLabel: {
-    fontSize: scale(10),
-  },
   center: {
     flex: 1,
     alignItems: "center",
@@ -1067,28 +703,9 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 12,
   },
-  title: {
-    fontSize: scale(17),
-    lineHeight: scale(23),
-    fontFamily: "PlusJakartaSansBold",
-  },
-  sectionTitle: {
-    fontSize: scale(12),
-    lineHeight: scale(20),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  selectedName: {
-    fontSize: scale(16),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
   body: {
     fontSize: scale(12),
     lineHeight: scale(21),
-  },
-  searchHint: {
-    fontSize: scale(11),
-    lineHeight: scale(17),
-    marginTop: -4,
   },
   datePickerField: {
     gap: 6,
@@ -1114,39 +731,5 @@ const styles = StyleSheet.create({
     fontSize: scale(11),
     lineHeight: scale(16),
     marginLeft: 12,
-  },
-  candidate: {
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-  },
-  candidateName: {
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  action: {
-    marginBottom: 0,
-  },
-  selectButton: {
-    marginBottom: 0,
-    alignSelf: "flex-end",
-    width: 120,
-  },
-  selectContent: {
-    height: 38,
-  },
-  selectLabel: {
-    fontSize: scale(12),
-  },
-  eyebrow: {
-    fontSize: scale(10),
-    letterSpacing: 1.5,
-    fontFamily: "PlusJakartaSansBold",
-  },
-  backToSearch: {
-    alignSelf: "flex-start",
-    marginBottom: 0,
-    marginLeft: -8,
   },
 });

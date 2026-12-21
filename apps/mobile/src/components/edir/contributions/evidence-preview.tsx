@@ -23,14 +23,18 @@ export function EvidencePreview({
   tenantId,
   fileId,
   filename,
+  label,
 }: {
   tenantId: string;
   fileId: string;
   filename?: string | null;
+  label?: string;
 }) {
   const { colors } = useTheme();
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<EvidencePreviewFile | null>(null);
+  const displayLabel =
+    label ?? (filename || translateKey(en.edir.contributions.viewEvidence));
 
   async function open() {
     setLoading(true);
@@ -94,9 +98,12 @@ export function EvidencePreview({
     <>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={i18n.t(translateKey(en.evidence.previewValue), {
-          value0: filename ?? "evidence",
-        })}
+        accessibilityLabel={
+          label ??
+          i18n.t(translateKey(en.evidence.previewValue), {
+            value0: filename ?? "evidence",
+          })
+        }
         onPress={() => void open()}
         disabled={loading}
         style={[styles.chip, { borderColor: colors.outline }]}
@@ -111,7 +118,7 @@ export function EvidencePreview({
           numberOfLines={1}
           style={[styles.chipText, { color: colors.primary }]}
         >
-          {filename || translateKey(en.edir.contributions.viewEvidence)}
+          {displayLabel}
         </Text>
       </TouchableOpacity>
       <EvidencePreviewModal

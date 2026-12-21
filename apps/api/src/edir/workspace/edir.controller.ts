@@ -548,6 +548,23 @@ export class EdirController {
       body,
     );
   }
+  @Post(":workspaceId/memberships/:membershipId/phone-availability")
+  @Header("Cache-Control", "no-store")
+  checkMemberPhoneAvailability(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.checkPhoneAvailability(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+      body,
+    );
+  }
   @Patch(":workspaceId/memberships/:membershipId/household-head/status")
   @Header("Cache-Control", "no-store")
   householdHeadLifeStatus(

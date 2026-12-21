@@ -44,10 +44,7 @@ export function OfficerRolesField({
 
   function toggle(role: string) {
     if (disabled) return;
-    const next = new Set(selected);
-    if (next.has(role)) next.delete(role);
-    else next.add(role);
-    onChangeText?.(officerRoleCodes.filter((code) => next.has(code)));
+    onChangeText?.(selected.has(role) ? [] : [role]);
   }
 
   return (

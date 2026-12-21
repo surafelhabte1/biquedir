@@ -18,10 +18,14 @@ import {
   Prisma,
   type TenantTransaction,
 } from "@biquedir/database";
-import { EqubValidation, SharedValidation } from "@biquedir/validation";
+import { EqubValidation, PlatformValidation, SharedValidation } from "@biquedir/validation";
 import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
 import { queueSms, type SmsRecipient } from "../../comms/emit-sms.js";
-import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
+import {
+  changeSignInPhone,
+  phoneComparisonKey,
+} from "../../platform/accounts/sign-in-phone.js";
+import { findPersonByPhone } from "../../platform/accounts/person-by-phone.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   currentEqubFinancialAmountSettings,
@@ -2918,7 +2922,6 @@ export class EqubWorkspaceService {
       if (!canUpdate && !isAuthorizedRole) {
         throw new ForbiddenException("Only Secretary, Chairperson, or Collector can edit participant details.");
       }
-
       const value = this.parse(EqubValidation.UpdateParticipantProfileSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       await this.cycle(tx, tenant, workspaceId, cycleId);
@@ -2926,6 +2929,19 @@ export class EqubWorkspaceService {
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
       });
       if (!participant) throw new NotFoundException();
+
+      const currentPhone = participant.userId
+        ? await tx.platformUserAccount.findUnique({
+            where: { userId: participant.userId },
+            select: { phone: true },
+          })
+        : null;
+      if (
+        phoneComparisonKey(currentPhone?.phone) !== phoneComparisonKey(value.phone) &&
+        value.phoneVerificationCode !== PlatformValidation.SIMULATED_PHONE_OTP_CODE
+      ) {
+        throw new BadRequestException("Verify the new phone number before saving.");
+      }
 
       // A new main phone becomes the sign-in number and must be verified by OTP.
       const phoneChange = participant.userId
@@ -2981,6 +2997,66 @@ export class EqubWorkspaceService {
 
       return { success: true, phoneVerificationRequired: phoneChange.verificationRequired };
     });
+  }
+  checkParticipantPhoneAvailability(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_PARTICIPATION_READ",
+      workspaceId,
+      async (tx, tenant, actor, context) => {
+        const canUpdate =
+          (await this.allowed(tx, context, "EQUB_PARTICIPATION_CREATE", workspaceId)) ||
+          (await this.allowed(tx, context, "PERSON_CREATE"));
+        const actorRoles = await tx.$queryRaw<{ role_code: string }[]>`
+          SELECT r.role_code FROM platform.role_assignment ra
+          JOIN platform.role r ON r.role_id = ra.role_id
+          WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+            AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+        `;
+        const isAuthorizedRole = actorRoles.some((row) =>
+          ["CHAIRPERSON", "SECRETARY", "COLLECTOR"].includes(
+            row.role_code.toUpperCase(),
+          ),
+        );
+        if (!canUpdate && !isAuthorizedRole) {
+          throw new ForbiddenException(
+            "Only Secretary, Chairperson, or Collector can edit participant details.",
+          );
+        }
+
+        if (!SharedValidation.UuidSchema.safeParse(participationId).success) {
+          throw new BadRequestException();
+        }
+        await this.cycle(tx, tenant, workspaceId, cycleId);
+        const participant = await tx.equbCycleParticipation.findFirst({
+          where: {
+            tenantId: tenant,
+            equbCycleId: cycleId,
+            cycleParticipationId: participationId,
+          },
+          select: { userId: true },
+        });
+        if (!participant) throw new NotFoundException();
+
+        const body = input as { phone?: unknown };
+        const parsed = SharedValidation.EthiopianPhoneSchema.safeParse(
+          body?.phone,
+        );
+        if (!parsed.success) {
+          throw new BadRequestException("Enter a valid Ethiopian phone number.");
+        }
+        const owner = await findPersonByPhone(tx, tenant, parsed.data);
+        return { available: !owner || owner.userId === participant.userId };
+      },
+    );
   }
   uploadParticipantAvatar(
     headers: Headers,

@@ -80,6 +80,7 @@ export function personFields<T extends PersonFormValues>(
       element: TextInput,
       props: {
         label: translateKey(en.edir.emailOptional),
+        placeholder: translateKey(en.common.emailAddressPlaceholder),
         mode: textInputMode.OUTLINE,
         maxLength: 254,
         keyboardType: "email-address",

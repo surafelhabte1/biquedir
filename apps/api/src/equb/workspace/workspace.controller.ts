@@ -314,6 +314,25 @@ export class EqubWorkspaceController {
   ) {
     return this.service.updateParticipantProfile(fromNodeHeaders(r.headers), t, w, c, p, b);
   }
+  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/profile/phone-availability")
+  @Header("Cache-Control", "no-store")
+  checkParticipantPhoneAvailability(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.checkParticipantPhoneAvailability(
+      fromNodeHeaders(r.headers),
+      t,
+      w,
+      c,
+      p,
+      b,
+    );
+  }
   @Post(":workspaceId/cycles/:cycleId/participants/:participationId/avatar")
   @Header("Cache-Control", "no-store")
   @UseInterceptors(
