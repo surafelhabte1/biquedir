@@ -4,9 +4,14 @@ import { CalendarDays, ChevronRight } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { EdirMeeting } from "../data";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import { meetingStatusLabel, meetingTypeLabel } from "./meeting-labels";
+import { scale } from "react-native-size-matters";
 
 function dateLabel(value: string | null) {
-  if (!value) return "Not set";
+  if (!value) return i18n.t(translateKey(en.common.notSet));
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
@@ -42,7 +47,8 @@ export function MeetingCard({
           disableTranslation
           style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
         >
-          {meeting.meetingType.replaceAll("_", " ")} · {meeting.status}
+          {meetingTypeLabel(meeting.meetingType)} ·{" "}
+          {meetingStatusLabel(meeting.status)}
         </Text>
         <Text
           disableTranslation
@@ -82,6 +88,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   details: { flex: 1, gap: 4 },
-  title: { fontFamily: "PlusJakartaSansSemiBold", fontSize: 14 },
-  subtitle: { fontSize: 12 },
+  title: { fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(14) },
+  subtitle: { fontSize: scale(12) },
 });

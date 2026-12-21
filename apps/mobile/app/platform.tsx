@@ -1,15 +1,16 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { router } from "expo-router";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { LogOut } from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { useSignOut } from "@/src/hooks/use-sign-out";
 
 export default function Platform() {
   const { colors } = useTheme();
+  const { handleSignOut, signingOut } = useSignOut();
 
   return (
     <ScrollView
@@ -46,8 +47,9 @@ export default function Platform() {
           )}
         </Text>
         <Button
-          title={translateKey(en.app.returnToYourAvailableDestinations)}
-          onPress={() => router.replace("/contexts")}
+          title={translateKey(en.app.signOut)}
+          onPress={handleSignOut}
+          disabled={signingOut}
           mode={buttonMode.OUTLINE}
           tranparent
           style={{
@@ -58,7 +60,7 @@ export default function Platform() {
           textColor={colors.primary}
           labelStyle={styles.linkLabel}
           icon={(props: { color: string; size: number }) => (
-            <ChevronLeft {...props} />
+            <LogOut {...props} />
           )}
           iconPosition="leading"
         />

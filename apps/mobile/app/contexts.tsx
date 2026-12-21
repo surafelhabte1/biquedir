@@ -203,11 +203,7 @@ export default function Contexts() {
 
   const renderSignOut = () => (
     <Button
-      title={
-        signingOut
-          ? translateKey(en.app.signingOut)
-          : translateKey(en.app.signOut)
-      }
+      title={translateKey(en.app.signOut)}
       mode={buttonMode.TEXT}
       tranparent
       icon={(props: { color: string; size: number }) => <LogOut {...props} />}

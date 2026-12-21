@@ -3,37 +3,55 @@ import { EthiopianPhoneSchema } from "../../../packages/validation/src/shared/wo
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
-export const loginSchema = z.object({
-  // The selected login mode validates this identifier before dispatching sign-in.
-  identifier: z
-    .string()
-    .nonempty({
-      message: translateKey(en.validation.required, "validation.required"),
-    }),
+export type LoginMethod = "email" | "phone";
 
-  password: z
-    .string()
-    .nonempty({
-      message: translateKey(en.validation.required, "validation.required"),
-    })
-    .min(8, {
-      message: translateKey(
-        en.validation.passwordMin,
-        "validation.passwordMin",
+export const loginSchema = (method: LoginMethod) =>
+  z.object({
+    identifier: z
+      .string()
+      .trim()
+      .min(1, {
+        message: translateKey(en.validation.required, "validation.required"),
+      })
+      .refine(
+        (identifier) =>
+          !identifier ||
+          (method === "email"
+            ? z.string().email().safeParse(identifier).success
+            : EthiopianPhoneSchema.safeParse(identifier).success),
+        {
+          message:
+            method === "email"
+              ? translateKey(en.common.invalidEmailAddress)
+              : translateKey(
+                  en.auth.login.invalidPhone,
+                  "auth.login.invalidPhone",
+                ),
+        },
       ),
-    })
-    .regex(
-      /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-      {
+    password: z
+      .string()
+      .nonempty({
+        message: translateKey(en.validation.required, "validation.required"),
+      })
+      .min(8, {
         message: translateKey(
-          en.validation.passwordComplexity,
-          "validation.passwordComplexity",
+          en.validation.passwordMin,
+          "validation.passwordMin",
         ),
-      },
-    ),
-  rememberMe: z.boolean().optional(),
-});
-export type LoginForm = z.infer<typeof loginSchema>;
+      })
+      .regex(
+        /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
+        {
+          message: translateKey(
+            en.validation.passwordComplexity,
+            "validation.passwordComplexity",
+          ),
+        },
+      ),
+    rememberMe: z.boolean().optional(),
+  });
+export type LoginForm = z.infer<ReturnType<typeof loginSchema>>;
 
 export const forgetPasswordSchema = z.object({
   email: z

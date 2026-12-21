@@ -1,35 +1,30 @@
-import FlatList from "@/src/components/common/flat-list";
-import { StaticSelect } from "@/src/components/common/static-select";
 import { Text } from "@/src/components/ui/text";
+import { Index as Loading } from "@/src/components/common/loading";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { ActivityIndicator, Button } from "react-native-paper";
+import { Button, useTheme } from "react-native-paper";
 import { StyleSheet, View } from "react-native";
 import { loadGovernanceData } from "../data";
-import {
-  GovernanceSection,
-  type GovernanceSectionData,
-} from "./governance-section";
+import { GovernanceRecordList } from "./governance-record-list";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
-
-const governanceActions = [
-  { value: "decision", label: translateKey(en.edir.governance.recordDecision) },
-  { value: "committee", label: translateKey(en.edir.governance.addCommittee) },
-  { value: "office", label: translateKey(en.edir.governance.appointOfficeHolder) },
-];
+import { TabScreen, Tabs, TabsProvider } from "react-native-paper-tabs";
 
 export function Governance({
   tenantId,
   workspaceId,
   canManage,
+  canReadMembers,
+  canReadGovernance,
 }: {
   tenantId: string;
   workspaceId: string;
   canManage: boolean;
+  canReadMembers: boolean;
+  canReadGovernance: boolean;
 }) {
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { colors } = useTheme();
+  const { data, isLoading, isRefetching, isError, error, refetch } = useQuery({
     queryKey: ["edir-governance", tenantId, workspaceId],
     queryFn: () => loadGovernanceData(tenantId, workspaceId),
     retry: false,
@@ -37,9 +32,12 @@ export function Governance({
 
   if (isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <Loading
+        className="flex-1"
+        showLoadingSpin
+        loadingText={translateKey(en.common.loading)}
+        spinnerSize="large"
+      />
     );
   }
   if (isError || !data) {
@@ -48,65 +46,68 @@ export function Governance({
         <Text disableTranslation>
           {error instanceof Error
             ? error.message
-            : translateKey(en.edir.governance.governanceRecordsCouldNotBeLoaded)}
+            : translateKey(
+                en.edir.governance.governanceRecordsCouldNotBeLoaded,
+              )}
         </Text>
         <Button mode="outlined" onPress={() => void refetch()}>
-          {i18n.t(translateKey(en.common.tryAgain))}</Button>
+          {i18n.t(translateKey(en.common.tryAgain))}
+        </Button>
       </View>
     );
   }
 
-  const sections: GovernanceSectionData[] = [
-    { kind: "decisions", data: data.decisions },
-    { kind: "committees", data: data.committees },
-    { kind: "officeHolders", data: data.officeHolders },
-  ];
-
   return (
-    <FlatList<GovernanceSectionData>
-      data={sections}
-      alternateRowStyle={false}
-      keyExtractor={(section) => section.kind}
-      emptyDataTitle={translateKey(en.edir.governance.noGovernanceRecordsAreAvailable)}
-      contentContainerStyle={styles.listContent}
-      header={
-        <View style={styles.heading}>
-          <Text disableTranslation variant="titleLarge">
-            {translateKey(en.edir.governance.governance, "edir.governance.governance")}
-          </Text>
-          {canManage ? (
-            <View style={styles.actionPicker}>
-              <StaticSelect
-                label={translateKey(en.edir.governance.manageGovernance)}
-                placeholder={translateKey(en.edir.governance.addRecord)}
-                value=""
-                options={governanceActions}
-                onChangeText={(form) => {
-                  if (
-                    form === "decision" ||
-                    form === "committee" ||
-                    form === "office"
-                  ) {
-                    router.push({
-                      pathname: "/edir/governance-form",
-                      params: { form },
-                    });
-                  }
-                }}
-              />
-            </View>
-          ) : null}
-        </View>
-      }
-      renderItem={({ item }) => (
-        <GovernanceSection
-          section={item}
-          tenantId={tenantId}
-          workspaceId={workspaceId}
-          canManage={canManage}
-        />
-      )}
-    />
+    <TabsProvider defaultIndex={0}>
+      <Tabs
+        uppercase={false}
+        style={{
+          backgroundColor: colors.surfaceVariant,
+          borderRadius: 12,
+          overflow: "hidden",
+        }}
+        tabHeaderStyle={{ marginHorizontal: 16, marginTop: 12 }}
+        tabLabelStyle={{ letterSpacing: 0 }}
+        mode="fixed"
+      >
+        <TabScreen
+          label={i18n.t(translateKey(en.edir.governance.committeesTitle))}
+        >
+          <View style={styles.tabContent}>
+            <GovernanceRecordList
+              kind="committees"
+              committees={data.committees}
+              officeHolders={[]}
+              tenantId={tenantId}
+              workspaceId={workspaceId}
+              canManage={canManage}
+              canReadMembers={canReadMembers}
+              canReadGovernance={canReadGovernance}
+              refreshing={isRefetching}
+              onRefresh={() => void refetch()}
+            />
+          </View>
+        </TabScreen>
+        <TabScreen
+          label={i18n.t(translateKey(en.edir.governance.officeHolders))}
+        >
+          <View style={styles.tabContent}>
+            <GovernanceRecordList
+              kind="officeHolders"
+              committees={[]}
+              officeHolders={data.officeHolders}
+              tenantId={tenantId}
+              workspaceId={workspaceId}
+              canManage={canManage}
+              canReadMembers={canReadMembers}
+              canReadGovernance={canReadGovernance}
+              refreshing={isRefetching}
+              onRefresh={() => void refetch()}
+            />
+          </View>
+        </TabScreen>
+      </Tabs>
+    </TabsProvider>
   );
 }
 
@@ -118,13 +119,5 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  listContent: { padding: 16, paddingBottom: 24 },
-  heading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-    gap: 8,
-  },
-  actionPicker: { width: 185 },
+  tabContent: { flex: 1 },
 });

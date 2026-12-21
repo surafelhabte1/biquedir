@@ -443,6 +443,7 @@ export const ModelName = {
   EdirAttendance: 'EdirAttendance',
   EdirGovernanceDecision: 'EdirGovernanceDecision',
   EdirCommittee: 'EdirCommittee',
+  EdirCommitteeMember: 'EdirCommitteeMember',
   EdirOfficeHolderAssignment: 'EdirOfficeHolderAssignment',
   EdirDeathEvent: 'EdirDeathEvent',
   EdirEventAssistanceAssignment: 'EdirEventAssistanceAssignment',
@@ -536,7 +537,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformProfilePhotoRequest" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "platformMobilePushToken" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
+    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformProfilePhotoRequest" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirCommitteeMember" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "platformMobilePushToken" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3941,6 +3942,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.EdirCommitteeCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.EdirCommitteeCountAggregateOutputType> | number
+        }
+      }
+    }
+    EdirCommitteeMember: {
+      payload: Prisma.$EdirCommitteeMemberPayload<ExtArgs>
+      fields: Prisma.EdirCommitteeMemberFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EdirCommitteeMemberFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EdirCommitteeMemberFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>
+        }
+        findFirst: {
+          args: Prisma.EdirCommitteeMemberFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EdirCommitteeMemberFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>
+        }
+        findMany: {
+          args: Prisma.EdirCommitteeMemberFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>[]
+        }
+        create: {
+          args: Prisma.EdirCommitteeMemberCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>
+        }
+        createMany: {
+          args: Prisma.EdirCommitteeMemberCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EdirCommitteeMemberCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>[]
+        }
+        delete: {
+          args: Prisma.EdirCommitteeMemberDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>
+        }
+        update: {
+          args: Prisma.EdirCommitteeMemberUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>
+        }
+        deleteMany: {
+          args: Prisma.EdirCommitteeMemberDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EdirCommitteeMemberUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EdirCommitteeMemberUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>[]
+        }
+        upsert: {
+          args: Prisma.EdirCommitteeMemberUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EdirCommitteeMemberPayload>
+        }
+        aggregate: {
+          args: Prisma.EdirCommitteeMemberAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEdirCommitteeMember>
+        }
+        groupBy: {
+          args: Prisma.EdirCommitteeMemberGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EdirCommitteeMemberGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EdirCommitteeMemberCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EdirCommitteeMemberCountAggregateOutputType> | number
         }
       }
     }
@@ -10516,6 +10591,18 @@ export const EdirCommitteeScalarFieldEnum = {
 export type EdirCommitteeScalarFieldEnum = (typeof EdirCommitteeScalarFieldEnum)[keyof typeof EdirCommitteeScalarFieldEnum]
 
 
+export const EdirCommitteeMemberScalarFieldEnum = {
+  committeeMemberId: 'committeeMemberId',
+  tenantId: 'tenantId',
+  edirWorkspaceId: 'edirWorkspaceId',
+  committeeId: 'committeeId',
+  edirMembershipId: 'edirMembershipId',
+  createdAt: 'createdAt'
+} as const
+
+export type EdirCommitteeMemberScalarFieldEnum = (typeof EdirCommitteeMemberScalarFieldEnum)[keyof typeof EdirCommitteeMemberScalarFieldEnum]
+
+
 export const EdirOfficeHolderAssignmentScalarFieldEnum = {
   officeHolderAssignmentId: 'officeHolderAssignmentId',
   tenantId: 'tenantId',
@@ -12218,6 +12305,7 @@ export type GlobalOmitConfig = {
   edirAttendance?: Prisma.EdirAttendanceOmit
   edirGovernanceDecision?: Prisma.EdirGovernanceDecisionOmit
   edirCommittee?: Prisma.EdirCommitteeOmit
+  edirCommitteeMember?: Prisma.EdirCommitteeMemberOmit
   edirOfficeHolderAssignment?: Prisma.EdirOfficeHolderAssignmentOmit
   edirDeathEvent?: Prisma.EdirDeathEventOmit
   edirEventAssistanceAssignment?: Prisma.EdirEventAssistanceAssignmentOmit

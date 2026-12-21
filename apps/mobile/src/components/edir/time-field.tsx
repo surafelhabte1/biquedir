@@ -7,6 +7,7 @@ import { TimePickerModal } from "react-native-paper-dates";
 import i18n from "@/i18n";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { scale } from "react-native-size-matters";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -39,7 +40,11 @@ export function TimeField({
     <View style={{ marginTop: 10 }}>
       <Text
         variant="labelLarge"
-        style={{ color: colors.onSurfaceVariant, fontFamily: "PlusJakartaSansMedium", fontSize: 12 }}
+        style={{
+          color: colors.onSurfaceVariant,
+          fontFamily: "PlusJakartaSansMedium",
+          fontSize: scale(12),
+        }}
       >
         {label}
       </Text>
@@ -57,12 +62,18 @@ export function TimeField({
           contentStyle={{ justifyContent: "flex-start", height: 48 }}
           labelStyle={{
             fontFamily: "PlusJakartaSans",
-            fontSize: 14,
+            fontSize: scale(14),
             marginHorizontal: 14,
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
-          {value || i18n.t(translateKey(en.edir.timefieldtsx.chooseTime, "edir.timefieldtsx.chooseTime"))}
+          {value ||
+            i18n.t(
+              translateKey(
+                en.edir.timefieldtsx.chooseTime,
+                "edir.timefieldtsx.chooseTime",
+              ),
+            )}
         </Button>
         <IconButton
           accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {

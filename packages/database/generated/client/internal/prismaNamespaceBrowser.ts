@@ -97,6 +97,7 @@ export const ModelName = {
   EdirAttendance: 'EdirAttendance',
   EdirGovernanceDecision: 'EdirGovernanceDecision',
   EdirCommittee: 'EdirCommittee',
+  EdirCommitteeMember: 'EdirCommitteeMember',
   EdirOfficeHolderAssignment: 'EdirOfficeHolderAssignment',
   EdirDeathEvent: 'EdirDeathEvent',
   EdirEventAssistanceAssignment: 'EdirEventAssistanceAssignment',
@@ -952,6 +953,18 @@ export const EdirCommitteeScalarFieldEnum = {
 } as const
 
 export type EdirCommitteeScalarFieldEnum = (typeof EdirCommitteeScalarFieldEnum)[keyof typeof EdirCommitteeScalarFieldEnum]
+
+
+export const EdirCommitteeMemberScalarFieldEnum = {
+  committeeMemberId: 'committeeMemberId',
+  tenantId: 'tenantId',
+  edirWorkspaceId: 'edirWorkspaceId',
+  committeeId: 'committeeId',
+  edirMembershipId: 'edirMembershipId',
+  createdAt: 'createdAt'
+} as const
+
+export type EdirCommitteeMemberScalarFieldEnum = (typeof EdirCommitteeMemberScalarFieldEnum)[keyof typeof EdirCommitteeMemberScalarFieldEnum]
 
 
 export const EdirOfficeHolderAssignmentScalarFieldEnum = {

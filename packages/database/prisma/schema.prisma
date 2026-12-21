@@ -126,6 +126,7 @@ model PlatformTenant {
   edirattendanceByTenantId                  EdirAttendance[]                  @relation("EdirAttendance_tenantId")
   edirgovernancedecisionByTenantId          EdirGovernanceDecision[]          @relation("EdirGovernanceDecision_tenantId")
   edircommitteeByTenantId                   EdirCommittee[]                   @relation("EdirCommittee_tenantId")
+  edircommitteeMemberByTenantId             EdirCommitteeMember[]             @relation("EdirCommitteeMember_tenantId")
   edirofficeholderassignmentByTenantId      EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_tenantId")
   edirdeatheventByTenantId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_tenantId")
   edireventassistanceByTenantId             EdirEventAssistanceAssignment[]   @relation("EdirEventAssistanceAssignment_tenantId")
@@ -646,6 +647,7 @@ model EdirWorkspace {
   edirmeetingByEdirWorkspaceId                 EdirMeeting[]                    @relation("EdirMeeting_edirWorkspaceId")
   edirgovernancedecisionByEdirWorkspaceId      EdirGovernanceDecision[]         @relation("EdirGovernanceDecision_edirWorkspaceId")
   edircommitteeByEdirWorkspaceId               EdirCommittee[]                  @relation("EdirCommittee_edirWorkspaceId")
+  edircommitteeMemberByEdirWorkspaceId         EdirCommitteeMember[]            @relation("EdirCommitteeMember_edirWorkspaceId")
   edirofficeholderassignmentByEdirWorkspaceId  EdirOfficeHolderAssignment[]     @relation("EdirOfficeHolderAssignment_edirWorkspaceId")
   edirdeatheventByEdirWorkspaceId              EdirDeathEvent[]                 @relation("EdirDeathEvent_edirWorkspaceId")
   edirbenefitcaseByEdirWorkspaceId             EdirBenefitCase[]                @relation("EdirBenefitCase_edirWorkspaceId")
@@ -820,6 +822,7 @@ model EdirMembership {
   edirexemptionByEdirMembershipId               EdirExemption[]                  @relation("EdirExemption_edirMembershipId")
   edirattendanceByEdirMembershipId              EdirAttendance[]                 @relation("EdirAttendance_edirMembershipId")
   edirofficeholderassignmentByEdirMembershipId  EdirOfficeHolderAssignment[]     @relation("EdirOfficeHolderAssignment_edirMembershipId")
+  edircommitteeMemberByEdirMembershipId       EdirCommitteeMember[]             @relation("EdirCommitteeMember_edirMembershipId")
   edirdeatheventBySubjectMembershipId           EdirDeathEvent[]                 @relation("EdirDeathEvent_subjectMembershipId")
   edireventassistanceByEdirMembershipId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirMembershipId")
   coordinatedEventAssistanceAssignments         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceCoordinatorMembership")
@@ -1191,9 +1194,28 @@ model EdirCommittee {
   createdAt                               DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                               PlatformTenant               @relation("EdirCommittee_tenantId", fields: [tenantId], references: [tenantId])
   edirWorkspaceRef                        EdirWorkspace                @relation("EdirCommittee_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  committeeMembers                        EdirCommitteeMember[]         @relation("EdirCommitteeMember_committeeId")
   edirofficeholderassignmentByCommitteeId EdirOfficeHolderAssignment[] @relation("EdirOfficeHolderAssignment_committeeId")
 
   @@map("committee")
+  @@schema("edir")
+}
+
+model EdirCommitteeMember {
+  committeeMemberId String          @id @default(dbgenerated("gen_random_uuid()")) @map("committee_member_id") @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  edirWorkspaceId   String          @map("edir_workspace_id") @db.Uuid
+  committeeId       String          @map("committee_id") @db.Uuid
+  edirMembershipId  String          @map("edir_membership_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef         PlatformTenant  @relation("EdirCommitteeMember_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef  EdirWorkspace   @relation("EdirCommitteeMember_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId], onDelete: Cascade)
+  committeeRef      EdirCommittee   @relation("EdirCommitteeMember_committeeId", fields: [committeeId], references: [committeeId], onDelete: Cascade)
+  edirMembershipRef EdirMembership @relation("EdirCommitteeMember_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId], onDelete: Cascade)
+
+  @@unique([tenantId, edirWorkspaceId, committeeId, edirMembershipId], map: "uq_edir_committee_member")
+  @@index([tenantId, edirWorkspaceId, committeeId], map: "ix_edir_committee_member")
+  @@map("committee_member")
   @@schema("edir")
 }
 

@@ -8,8 +8,11 @@ import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { useModalStore } from "@/src/store/modal.store";
 
 export function useSignOut() {
+  const openModal = useModalStore((state) => state.openModal);
+  const closeModal = useModalStore((state) => state.closeModal);
   const clearPersistedUserData = useUserStore(
     (state) => state.clearPersistedUserData,
   );
@@ -19,6 +22,15 @@ export function useSignOut() {
 
   const handleSignOut = async () => {
     setSigningOut(true);
+    openModal({
+      showLoadingSpin: true,
+      loadingText: translateKey(en.app.signingOut),
+      content: undefined,
+      search: undefined,
+      dismissable: false,
+      widthPercent: 50,
+      header: { show: false, showCloseIcon: false },
+    });
     try {
       try {
         await unregisterDevicePushToken();
@@ -43,6 +55,7 @@ export function useSignOut() {
         ),
       });
     } finally {
+      closeModal();
       setSigningOut(false);
     }
   };

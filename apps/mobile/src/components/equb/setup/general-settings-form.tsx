@@ -42,6 +42,7 @@ import {
 } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { scale } from "react-native-size-matters";
 
 type GeneralValues = {
   contributionAmount: string;
@@ -256,7 +257,11 @@ function OfficerRolesField({
         {label}
       </Text>
       <Text
-        style={{ color: colors.onSurfaceVariant, fontSize: 12, marginTop: 4 }}
+        style={{
+          color: colors.onSurfaceVariant,
+          fontSize: scale(12),
+          marginTop: 4,
+        }}
       >
         {translateKey(en.equb.setup.assignedRolesMustStayEnabled)}
       </Text>
@@ -369,7 +374,7 @@ function BankAccountsField({
                 style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
               >
                 <Copy size={16} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: 12 }}>
+                <Text style={{ color: colors.primary, fontSize: scale(12) }}>
                   {i18n.t(translateKey(en.equb.setup.copyAccountNumber))}
                 </Text>
               </TouchableOpacity>

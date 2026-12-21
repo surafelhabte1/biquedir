@@ -370,7 +370,13 @@ export class CredentialSetupService {
     const successorPending = existing
       ? await prisma.authVerification.findFirst({ where: { identifier: `successor-verification:${existing.id}`, value: "REQUIRED" }, select: { id: true } })
       : null;
-    if (existing && !successorPending)
+    const existingCredential = existing
+      ? await prisma.authAccount.findFirst({
+          where: { userId: existing.id, providerId: "credential" },
+          select: { password: true },
+        })
+      : null;
+    if (existing && !successorPending && existingCredential?.password)
       throw new ConflictException({
         code: "ACCOUNT_ALREADY_EXISTS",
         message: "An account already exists for this phone number.",

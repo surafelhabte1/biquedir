@@ -12,7 +12,7 @@ import { useTenantStore } from "@/src/store/tenant.store";
 import { router } from "expo-router";
 import { apiRequest } from "@/src/services/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarDays } from "lucide-react-native";
+import { CalendarDays, PlusCircle } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -31,6 +31,7 @@ import { EvidencePreview } from "../contributions/evidence-preview";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { getErrorMessage } from "@/src/utils/error-message";
+import i18n from "@/i18n";
 
 function MemberEventRow({
   group,
@@ -190,9 +191,7 @@ export function MemberEdirEventsSupport({
     () =>
       (data?.cases ?? [])
         .filter((item) => item.status === "OPEN")
-        .sort(
-          (a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt),
-        ),
+        .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt)),
     [data?.cases],
   );
   const caseRows: SupportCaseRow[] = openCases.map((item) => ({
@@ -256,7 +255,8 @@ export function MemberEdirEventsSupport({
           }}
         />
       ),
-      snapPoints: ["80%"],
+      snapPoints: "auto",
+      fitToContents: true,
       scrollableContent: false,
       containerStyle: {
         body: { paddingHorizontal: 0 },
@@ -426,10 +426,24 @@ export function MemberEdirEventsSupport({
   }
 
   return (
-    <View className="flex-1">
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <Header
         title={translateKey(en.edir.eventsupport.eventsAndSupport)}
         showBackIcon={false}
+        actions={
+          data?.memberships.length
+            ? [
+                {
+                  icon: <PlusCircle size={22} color={colors.onPrimary} />,
+                  onPress: openReportForm,
+                  animated: false,
+                  accessibilityLabel: translateKey(
+                    en.edir.eventsupport.reportADeath,
+                  ),
+                },
+              ]
+            : []
+        }
       />
       <SearchableFilterListScreen<EventGroup | SupportCaseRow>
         collapsible
@@ -446,27 +460,29 @@ export function MemberEdirEventsSupport({
         clientSidePagination
         title={
           showOpenCases
-            ? translateKey(en.edir.eventsupport.openBenefitCases)
-            : translateKey(en.edir.eventsupport.memberEvents)
+            ? i18n.t(translateKey(en.edir.eventsupport.openBenefitCases))
+            : i18n.t(translateKey(en.edir.eventsupport.memberEvents))
         }
         itemLabel={
           showOpenCases
-            ? translateKey(en.edir.eventsupport.openBenefitCases)
-            : translateKey(en.edir.eventsupport.eventsAndSupport)
+            ? i18n.t(translateKey(en.edir.eventsupport.openBenefitCases))
+            : i18n.t(translateKey(en.edir.eventsupport.eventsAndSupport))
         }
-        searchPlaceholder={translateKey(
-          en.edir.eventsupport.searchMembersOrPeopleAffected,
+        searchPlaceholder={i18n.t(
+          translateKey(en.edir.eventsupport.searchMembersOrPeopleAffected),
         )}
-        searchAccessibilityLabel={translateKey(
-          en.edir.eventsupport.searchEdirEventsAndSupportCases,
+        searchAccessibilityLabel={i18n.t(
+          translateKey(en.edir.eventsupport.searchEdirEventsAndSupportCases),
         )}
-        filterLabel={translateKey(en.edir.eventsupport.eventAndSupportType)}
-        filterSheetTitle={translateKey(
-          en.edir.eventsupport.filterEventsAndSupport,
+        filterLabel={i18n.t(
+          translateKey(en.edir.eventsupport.eventAndSupportType),
+        )}
+        filterSheetTitle={i18n.t(
+          translateKey(en.edir.eventsupport.filterEventsAndSupport),
         )}
         filterOptions={filterOptions}
-        allFilterLabel={translateKey(
-          en.edir.eventsupport.allEventsAndSupportTypes,
+        allFilterLabel={i18n.t(
+          translateKey(en.edir.eventsupport.allEventsAndSupportTypes),
         )}
         matchesFilter={(item, value) => {
           if (item.kind === "SUPPORT_CASE") {
@@ -496,16 +512,22 @@ export function MemberEdirEventsSupport({
         }
         emptyTitle={
           showOpenCases
-            ? translateKey(en.edir.eventsupport.noOpenBenefitCases)
-            : translateKey(en.edir.eventsupport.noEventsYet)
+            ? i18n.t(translateKey(en.edir.eventsupport.noOpenBenefitCases))
+            : i18n.t(translateKey(en.edir.eventsupport.noEventsYet))
         }
-        emptyMessage={translateKey(
-          showOpenCases
-            ? en.edir.eventsupport.yourOpenSupportCasesWillAppearHere
-            : en.edir.eventsupport.yourReportedEventsWillAppearHere,
-        )}
-        noResultsMessage={translateKey(
-          en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters,
+        // emptyMessage={i18n.t(
+        //   translateKey(
+        //     showOpenCases
+        //       ? en.edir.eventsupport.yourOpenSupportCasesWillAppearHere
+        //       : en.edir.eventsupport.yourReportedEventsWillAppearHere,
+        //   ),
+        // )}
+        noResultsMessage={i18n.t(
+          i18n.t(
+            translateKey(
+              en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters,
+            ),
+          ),
         )}
         loading={query.isFetching && !query.data}
         refreshing={query.isFetching}
@@ -514,23 +536,16 @@ export function MemberEdirEventsSupport({
           query.isError && query.data
             ? getErrorMessage(
                 query.error,
-                translateKey(
-                  en.edir.eventsupport
-                    .weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain,
+                i18n.t(
+                  translateKey(
+                    en.edir.eventsupport
+                      .weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain,
+                  ),
                 ),
               )
             : undefined
         }
         onRetry={() => void query.refetch()}
-        headerActions={
-          data?.memberships.length ? (
-            <Button
-              title={translateKey(en.edir.eventsupport.reportADeath)}
-              onPress={openReportForm}
-              className="mb-0"
-            />
-          ) : null
-        }
       />
     </View>
   );

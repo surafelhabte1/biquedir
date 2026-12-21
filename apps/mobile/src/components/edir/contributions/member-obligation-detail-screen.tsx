@@ -8,7 +8,8 @@ import { EvidencePreview } from "./evidence-preview";
 import { PaymentHistory } from "./payment-history";
 import { PaymentStatusBadge } from "./payment-status-badge";
 import type { MemberContributionRouteContext } from "./member-contribution-route-shell";
-import { openMemberPaymentRequest } from "./contribution-routes";
+import { MemberPaymentRequestForm } from "./member-payment-request-form";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import {
   formatDate,
   formatEtb,
@@ -28,6 +29,10 @@ export function MemberObligationDetailScreen({
   obligationId: string;
 }) {
   const { colors } = useTheme();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
   const obligation = context.data.obligations.find(
     (item) => item.obligationId === obligationId,
   );
@@ -211,7 +216,29 @@ export function MemberObligationDetailScreen({
       {requestableAmount > 0 ? (
         <Button
           title={translateKey(en.edir.contributions.requestPayment)}
-          onPress={() => openMemberPaymentRequest(obligation.obligationId)}
+          onPress={() =>
+            openBottomSheet({
+              title: translateKey(en.edir.contributions.requestPayment),
+              snapPoints: "auto",
+              fitToContents: true,
+              scrollableContent: true,
+              keyboardBehavior: "extend",
+              showCloseIcon: true,
+              containerStyle: {
+                header: { paddingHorizontal: 10 },
+                body: { paddingHorizontal: 10 },
+              },
+              children: (
+                <MemberPaymentRequestForm
+                  tenantId={context.tenantId}
+                  obligation={obligation}
+                  maxAmount={requestableAmount}
+                  bottomSheetMode
+                  onDone={closeBottomSheet}
+                />
+              ),
+            })
+          }
           style={styles.action}
         />
       ) : null}

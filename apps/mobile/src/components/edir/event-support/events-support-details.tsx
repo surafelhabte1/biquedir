@@ -26,6 +26,7 @@ import {
 import { EvidencePreview } from "../contributions/evidence-preview";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { scale } from "react-native-size-matters";
 
 function SectionHeading({
   title,
@@ -175,17 +176,17 @@ export function EventDetailsHeader({ group }: { group: EventGroup }) {
           className="text-sm"
           style={{ color: colors.onPrimaryContainer }}
         >
-          {translateKey(
-            en.edir.memberstsx.member,
-          )}{group.memberNumber} · {group.eventCount} {translateKey(
-            en.edir.eventsupport.familyEvent,
-          )}
+          {translateKey(en.edir.memberstsx.member)}
+          {group.memberNumber} · {group.eventCount}{" "}
+          {translateKey(en.edir.eventsupport.familyEvent)}
           {group.eventCount === 1 ? "" : "s"}
         </Text>
       </View>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={translateKey(en.edir.eventsupport.closeEventDetails)}
+        accessibilityLabel={translateKey(
+          en.edir.eventsupport.closeEventDetails,
+        )}
         onPress={closeBottomSheet}
         className="h-9 w-9 items-center justify-center rounded-full"
         style={{ backgroundColor: colors.surface }}
@@ -272,7 +273,13 @@ function SupportCaseCard({
           {[
             { label: translateKey(en.common.total), value: supportTotal },
             { label: translateKey(en.edir.contributions.paid3), value: paid },
-            { label: translateKey(en.edir.eventsupport.remaining2, "edir.eventsupport.remaining2"), value: remaining },
+            {
+              label: translateKey(
+                en.edir.eventsupport.remaining2,
+                "edir.eventsupport.remaining2",
+              ),
+              value: remaining,
+            },
           ].map((amount) => (
             <View
               key={amount.label}
@@ -393,7 +400,7 @@ function SupportCaseCard({
           title={approved ? "Record next payment" : "Record payment for report"}
           onPress={() => onRecordSupport(event, item, remaining)}
           className="mb-0"
-          labelStyle={{ fontSize: 14, fontWeight: "600" }}
+          labelStyle={{ fontSize: scale(14), fontWeight: "600" }}
         />
       ) : null}
     </View>
@@ -427,7 +434,10 @@ export function EventDetails({
     amount: number,
   ) => void;
   onAssignObligation?: (event: DeathEvent) => void;
-  onReviewDeathReport?: (event: DeathEvent, decision: "CONFIRM" | "REJECT") => void;
+  onReviewDeathReport?: (
+    event: DeathEvent,
+    decision: "CONFIRM" | "REJECT",
+  ) => void;
   onEditObligation?: (item: EventAssistance) => void;
   onRemoveObligation?: (item: EventAssistance) => void;
 }) {
@@ -505,12 +515,8 @@ export function EventDetails({
                   {canManageSupport && onReviewDeathReport ? (
                     <View className="flex-row gap-2">
                       <Button
-                        title={translateKey(
-                          en.edir.eventsupport.confirmReport,
-                        )}
-                        onPress={() =>
-                          onReviewDeathReport(event, "CONFIRM")
-                        }
+                        title={translateKey(en.edir.eventsupport.confirmReport)}
+                        onPress={() => onReviewDeathReport(event, "CONFIRM")}
                         className="mb-0 flex-1"
                       />
                       <Button
@@ -541,7 +547,10 @@ export function EventDetails({
                 />
                 <InfoTile
                   icon={<Clock3 size={14} color={colors.primary} />}
-                  label={translateKey(en.edir.eventsupport.reported, "edir.eventsupport.reported")}
+                  label={translateKey(
+                    en.edir.eventsupport.reported,
+                    "edir.eventsupport.reported",
+                  )}
                   value={new Date(event.reportedAt).toLocaleDateString()}
                 />
               </View>
@@ -555,7 +564,8 @@ export function EventDetails({
                   className="flex-1 text-sm"
                   style={{ color: colors.onSurfaceVariant }}
                 >
-                  {event.description || translateKey(en.edir.eventsupport.noDescriptionProvided)}
+                  {event.description ||
+                    translateKey(en.edir.eventsupport.noDescriptionProvided)}
                 </Text>
               </View>
               {canManageSupport &&
@@ -566,13 +576,15 @@ export function EventDetails({
                   title={translateKey(en.edir.eventsupport.assignObligation)}
                   onPress={() => onAssignObligation(event)}
                   className="mb-0"
-                  labelStyle={{ fontSize: 14, fontWeight: "600" }}
+                  labelStyle={{ fontSize: scale(14), fontWeight: "600" }}
                 />
               ) : null}
               {eventAssistance.length ? (
                 <View className="gap-3">
                   <SectionHeading
-                    title={translateKey(en.edir.eventsupport.assignedActivities)}
+                    title={translateKey(
+                      en.edir.eventsupport.assignedActivities,
+                    )}
                     count={eventAssistance.length}
                     icon={<UsersRound size={17} color={colors.primary} />}
                   />
@@ -610,7 +622,8 @@ export function EventDetails({
                           className="text-xs"
                           style={{ color: colors.onSurfaceVariant }}
                         >
-                          #{item.memberNumber} · {formatLabel(item.activityType)}
+                          #{item.memberNumber} ·{" "}
+                          {formatLabel(item.activityType)}
                         </Text>
                         <Text
                           disableTranslation
@@ -619,7 +632,9 @@ export function EventDetails({
                         >
                           {item.scheduledDate
                             ? new Date(item.scheduledDate).toLocaleString()
-                            : translateKey(en.edir.eventsupport.scheduleUnavailable)}
+                            : translateKey(
+                                en.edir.eventsupport.scheduleUnavailable,
+                              )}
                           {item.note ? ` · ${item.note}` : ""}
                         </Text>
                       </View>
@@ -631,11 +646,16 @@ export function EventDetails({
                               accessibilityLabel={translateKey(en.common.edit)}
                               onPress={() => onEditObligation(item)}
                               className="rounded-full px-2 py-1"
-                              style={{ backgroundColor: colors.primaryContainer }}
+                              style={{
+                                backgroundColor: colors.primaryContainer,
+                              }}
                             >
                               <Text
                                 disableTranslation
-                                style={{ color: colors.onPrimaryContainer, fontSize: 11 }}
+                                style={{
+                                  color: colors.onPrimaryContainer,
+                                  fontSize: scale(11),
+                                }}
                               >
                                 {translateKey(en.common.edit)}
                               </Text>
@@ -644,14 +664,19 @@ export function EventDetails({
                           {onRemoveObligation ? (
                             <TouchableOpacity
                               accessibilityRole="button"
-                              accessibilityLabel={translateKey(en.common.remove)}
+                              accessibilityLabel={translateKey(
+                                en.common.remove,
+                              )}
                               onPress={() => onRemoveObligation(item)}
                               className="rounded-full px-2 py-1"
                               style={{ backgroundColor: colors.errorContainer }}
                             >
                               <Text
                                 disableTranslation
-                                style={{ color: colors.onErrorContainer, fontSize: 11 }}
+                                style={{
+                                  color: colors.onErrorContainer,
+                                  fontSize: scale(11),
+                                }}
                               >
                                 {translateKey(en.common.remove)}
                               </Text>
@@ -685,14 +710,15 @@ export function EventDetails({
                     color: colors.onSurfaceVariant,
                   }}
                 >
-                  {translateKey(en.edir.eventsupport.noSupportCaseIsLinkedToThisReport)}
+                  {translateKey(
+                    en.edir.eventsupport.noSupportCaseIsLinkedToThisReport,
+                  )}
                 </Text>
               )}
             </View>
           </View>
         );
       })}
-
     </View>
   );
 }

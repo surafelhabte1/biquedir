@@ -18,6 +18,7 @@ export default function EdirAmountSettingsFormRoute() {
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
   const selectedWorkspaceId = tenant?.workspaceId;
+  const isMember = tenant?.role?.toUpperCase() === "MEMBER";
   const { section } = useLocalSearchParams<{ section?: string }>();
   const { data, isLoading } = useQuery({
     queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
@@ -57,7 +58,9 @@ export default function EdirAmountSettingsFormRoute() {
     <AmountSettingsFormScreen
       scope={{ tenantId, workspaceId }}
       section={section}
-      canManage={data?.actions?.configureContributionSchedule === true}
+      canManage={
+        !isMember && data?.actions?.configureContributionSchedule === true
+      }
     />
   );
 }
