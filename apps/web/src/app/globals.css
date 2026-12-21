@@ -4488,6 +4488,7 @@ a { color: var(--ui-primary); }
   background: var(--ui-warning-bg, #fff8e6);
 }
 .sms-quota-banner strong { color: var(--ui-danger, #b42318); }
+.edir-subscription-expiry-reminder--soon > div > strong { color: var(--ui-warning, #b54708); }
 .edir-subscription-expiry-reminder--overdue strong {
   color: var(--ui-danger, #b42318);
 }
@@ -4502,6 +4503,51 @@ a { color: var(--ui-primary); }
   font-size: 0.9rem;
 }
 
+.edir-subscription-expiry-reminder > div.ui-countdown { margin-left: auto; }
+/* Compact one-line timer: 05 days : 21 hrs : 43 min : 09 sec */
+.ui-countdown {
+  --countdown-accent: var(--ui-danger, #b42318);
+  --countdown-border: var(--ui-danger-border, #f1a8a8);
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--countdown-border);
+  border-radius: 999px;
+  background: var(--ui-surface, #fff);
+  white-space: nowrap;
+}
+.ui-countdown--warning {
+  --countdown-accent: var(--ui-warning, #b54708);
+  --countdown-border: var(--ui-warning-border, #f0cb76);
+}
+.ui-countdown .ui-countdown-caption {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.ui-countdown-parts, .ui-countdown-group { display: inline-flex; align-items: baseline; }
+.ui-countdown .ui-countdown-sep {
+  padding: 0 0.3rem;
+  color: var(--countdown-accent);
+  font-size: 0.85rem;
+  opacity: 0.45;
+}
+.ui-countdown-part { display: inline-flex; align-items: baseline; gap: 0.2rem; }
+.ui-countdown .ui-countdown-part strong {
+  color: var(--countdown-accent);
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ui-countdown .ui-countdown-part small {
+  color: var(--ui-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.ui-countdown.is-urgent .ui-countdown-group:last-child strong { animation: ui-countdown-pulse 1s ease-in-out infinite; }
+@keyframes ui-countdown-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-countdown.is-urgent .ui-countdown-group:last-child strong { animation: none; }
+}
 .edir-subscription-expiry-reminder a {
   flex: 0 0 auto;
   color: var(--ui-primary);
@@ -4626,6 +4672,7 @@ a { color: var(--ui-primary); }
     align-items: flex-start;
     flex-direction: column;
   }
+  .edir-subscription-expiry-reminder > div.ui-countdown { margin-left: 0; }
 
   .platform-subscription-card > header {
     flex-direction: column;

@@ -4,7 +4,7 @@ import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
-import { edirOperation, ownedWorkspace, audit, requireEdirChairperson } from "../workspace/edir-operation.js";
+import { edirOperation, ownedWorkspace, audit, requireEdirOfficer } from "../workspace/edir-operation.js";
 import { paymentSmsText, queueSms, renderSmsTemplate } from "../../comms/emit-sms.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
 import { assertEdirFeature, edirSubscriptionPeriod, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
@@ -604,7 +604,7 @@ export class EdirContributionService {
 
   addOneOffMembers(headers: Headers, tenant: string, workspace: string, batchId: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       const parsed = EdirValidation.OneOffObligationMembersAdd.safeParse({
         ...(body && typeof body === "object" ? body as Record<string, unknown> : {}),
         batchId,
@@ -703,7 +703,7 @@ export class EdirContributionService {
 
   updateOneOffBatch(headers: Headers, tenant: string, workspace: string, batchId: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       if (!SharedValidation.UuidSchema.safeParse(batchId).success) throw new NotFoundException("This Penalty Fee assignment was not found.");
       const parsed = EdirValidation.OneOffObligationUpdate.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the Penalty Fee details.");
@@ -779,7 +779,7 @@ export class EdirContributionService {
 
   cancelPenaltyBatch(headers: Headers, tenant: string, workspace: string, batchId: string) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       if (!SharedValidation.UuidSchema.safeParse(batchId).success) {
         throw new NotFoundException("This Penalty Fee assignment was not found.");
       }
@@ -870,7 +870,7 @@ export class EdirContributionService {
    */
   removeOneOffMember(headers: Headers, tenant: string, workspace: string, obligationId: string) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now, context) => {
-      await requireEdirChairperson(tx, context, workspace, now);
+      await requireEdirOfficer(tx, context, workspace, now);
       if (!SharedValidation.UuidSchema.safeParse(obligationId).success) throw new NotFoundException("The selected fee is unavailable.");
       await tx.$queryRaw`SELECT edir_obligation_id FROM edir.contribution_obligation WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_obligation_id=${obligationId}::uuid FOR UPDATE`;
       const obligation = await tx.edirContributionObligation.findFirst({

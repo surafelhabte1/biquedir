@@ -8,6 +8,7 @@ import { serverTranslator } from "../../i18n/server";
 import { dateLocale, type Locale } from "../../i18n/config";
 import { formatEthiopian, ethiopianMonthKeyLabel } from "../../i18n/ethiopian.ts";
 import { SmsQuotaBanner } from "../workspace/sms-quota-banner";
+import { Countdown } from "../../components/ui/countdown";
 
 function meetingDate(value: string, locale: Locale) {
   const date = new Date(value);
@@ -56,10 +57,16 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   const unpaidObligationItems = dashboard.unpaidObligationItems ?? [];
   const subscriptionExpiry = dashboard.subscriptionExpiry;
   const reminderDays = subscriptionExpiry?.daysRemaining;
-  const showExpiryReminder = typeof reminderDays === "number" && reminderDays >= 0 && reminderDays <= 10;
+  // Day counts are calendar days (Addis), so "0 days" covers all of the last day. Whether
+  // the plan has expired is decided by the exact end time, not by the day count.
+  const renderedAt = Date.now();
+  const expiresAtMs = subscriptionExpiry ? Date.parse(subscriptionExpiry.expiresAt) : Number.NaN;
+  const graceEndsAtMs = subscriptionExpiry?.graceEndsAt ? Date.parse(subscriptionExpiry.graceEndsAt) : Number.NaN;
+  const planExpired = !Number.isNaN(expiresAtMs) && expiresAtMs <= renderedAt;
+  const showExpiryReminder = !planExpired && typeof reminderDays === "number" && reminderDays >= 0 && reminderDays <= 10;
   // Expired but still inside the grace period: the EDIR is read-only and suspension is coming.
-  const graceDays = subscriptionExpiry?.graceDaysRemaining;
-  const inGracePeriod = typeof reminderDays === "number" && reminderDays < 0 && typeof graceDays === "number" && graceDays > 0;
+  const graceDays = Math.max(subscriptionExpiry?.graceDaysRemaining ?? 0, 0);
+  const inGracePeriod = planExpired && !Number.isNaN(graceEndsAtMs) && graceEndsAtMs > renderedAt;
   const addisDate = (value: string) => formatEthiopian(value, locale);
   const attentionCards = [
     { label: "Payments awaiting review", count: dashboard.pendingPaymentReviews, tone: "blue", href: contributionsHref, items: paymentReviewItems.map((item) => {
@@ -84,10 +91,12 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   return <div className="demo-dashboard edir-live-dashboard">
     {inGracePeriod && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--overdue" role="alert">
       <div><strong>{t("Pay for your next subscription")}</strong><span>{t("Your EDIR plan expired on {expired}. The EDIR is read-only and will be suspended in {days} ({suspended}). After that, officers and members cannot sign in until the plan is renewed.", { expired: addisDate(subscriptionExpiry.expiresAt), days: days(graceDays), suspended: addisDate(subscriptionExpiry.graceEndsAt) })}</span></div>
+      {subscriptionExpiry.graceEndsAt && <Countdown target={subscriptionExpiry.graceEndsAt} label={t("Time left before suspension")} />}
       <a href={subscriptionHref}>{t("View subscription")}</a>
     </aside>}
-    {showExpiryReminder && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--overdue" role="status">
+    {showExpiryReminder && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--soon" role="status">
       <div><strong>{t("EDIR plan expires in {days}", { days: days(reminderDays) })}</strong><span>{t("Plan period ends {date}.", { date: addisDate(subscriptionExpiry.expiresAt) })}</span></div>
+      <Countdown tone="warning" target={subscriptionExpiry.expiresAt} label={t("Time left before the plan expires")} />
       <a href={subscriptionHref}>{t("View subscription")}</a>
     </aside>}
     <section className="member-dashboard-metrics edir-dashboard-metrics" aria-label={t("EDIR summary")}>
