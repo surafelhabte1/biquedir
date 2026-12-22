@@ -205,7 +205,7 @@
         "otp": "ወደ {{phone}} የተላከውን ባለስድስት አሃዝ ኮድ ያስገቡ።",
         "password": "ቢያንስ 8 ቁምፊ ያለው፣ አቢይ ፊደል፣ ቁጥርና ልዩ ምልክት የያዘ የይለፍ ቃል ይምረጡ።"
       },
-      "existingAccountConfirmation": "ለዚህ ስልክ ቁጥር መለያ አስቀድሞ አለ። በምትኩ የይለፍ ቃልዎን ዳግም ማስጀመር ይፈልጋሉ?",
+      "existingAccountConfirmation": "በዚህ ስልክ ቁጥር መለያ አስቀድሞ አለ። አዲስ የይለፍ ቃል ማዘጋጀት ይፈልጋሉ?",
       "phone": "የተመዘገበ ስልክ ቁጥር",
       "phonePlaceholder": "09XXXXXXXX ወይም +2519XXXXXXXX",
       "sendOtp": "OTP ላክ",
@@ -242,7 +242,10 @@
         "passwordUppercase": "የይለፍ ቃሉ አቢይ ፊደል ሊይዝ ይገባል።",
         "passwordNumber": "የይለፍ ቃሉ ቁጥር ሊይዝ ይገባል።",
         "passwordSpecial": "የይለፍ ቃሉ ልዩ ምልክት ሊይዝ ይገባል።"
-      }
+      },
+      "existingAccountTitle": "መለያው አስቀድሞ አለ",
+      "setNewPassword": "አዲስ የይለፍ ቃል ያዘጋጁ",
+      "resetExistingDescription": "ለመለያዎ አዲስ የይለፍ ቃል ያዘጋጁ። ሲያስቀምጡት መለያዎ ከሁሉም መሣሪያዎች ይወጣል።"
     },
     "resetPassword": {
       "eyebrow": "የመለያ መልሶ ማግኛ",

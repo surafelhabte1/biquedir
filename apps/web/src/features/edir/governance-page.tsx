@@ -9,6 +9,7 @@ import { edirAction } from "./actions";
 import type { Operation } from "../../lib/edir";
 import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";
 import { DecisionDetails } from "./decision-details";
+import { DecisionEditor } from "./decision-editor";
 
 type Member = { membershipId: string; memberNumber: string; name: string; phone?: string | null; role?: string };
 type Attendance = { membershipId: string; memberNumber: string; memberName: string; status: string };
@@ -306,9 +307,15 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
       <Field id="meeting-penalty-amount" label={t("Penalty amount (ETB) per member")} required><Input name="penaltyAmount" type="number" value={data.amountSettings?.penaltyAmounts.MEETING_ABSENCE ?? ""} readOnly required /></Field>
       <Button type="submit" disabled={busy}>{busy ? t("Assigning penalties...") : t("Assign penalties")}</Button>
     </form></Dialog>}
-    {dialog === "decision" && <Dialog title={t("Record meeting decision")} size="wide" className="edir-decision-dialog" onClose={() => setDialog(null)} busy={busy}><form className="ui-form" onSubmit={formSubmit("governanceDecision", (form) => ({ meetingId: form.get("meetingId") || undefined, body: { meetingId: form.get("meetingId") || undefined, decisionType: form.get("decisionType"), decisionText: form.get("decisionText"), effectiveDate: form.get("effectiveDate") || undefined } }))}>
+    {dialog === "decision" && <Dialog title={t("Record meeting decision")} size="wide" className="edir-decision-dialog" onClose={() => setDialog(null)} busy={busy}><form className="ui-form" onSubmit={(event) => {
+        const decisionText = String(new FormData(event.currentTarget).get("decisionText") ?? "");
+        const words = decisionText.replace(/<[^>]*>/g, " ").replace(/&[a-z]+;|&#\d+;/gi, " ").replace(/\s+/g, " ").trim();
+        if (words.length < 3) { event.preventDefault(); setFormError(t("Write the decision details.")); return; }
+        if (decisionText.length > 10000) { event.preventDefault(); setFormError(t("The decision details are too long. Shorten them or remove some formatting.")); return; }
+        return formSubmit("governanceDecision", (form) => ({ meetingId: form.get("meetingId") || undefined, body: { meetingId: form.get("meetingId") || undefined, decisionType: form.get("decisionType"), decisionText: form.get("decisionText"), effectiveDate: form.get("effectiveDate") || undefined } }))(event);
+      }}>
       {formError && <p role="alert" className="ui-alert">{formError}</p>}
       {decisionMeetingId ? <><Field id="decision-meeting" label={t("Meeting")} required><Select value={decisionMeetingId} disabled onChange={() => {}}><option value={decisionMeetingId}>{data.meetings.find((meeting) => meeting.meetingId === decisionMeetingId)?.title ?? t("Selected meeting")}</option></Select></Field><input type="hidden" name="meetingId" value={decisionMeetingId} /></> : <Field id="decision-meeting" label={t("Meeting")} optional><Select name="meetingId" defaultValue=""><option value="">{t("General decision")}</option>{data.meetings.map((meeting) => <option key={meeting.meetingId} value={meeting.meetingId}>{meeting.title}</option>)}</Select></Field>}
-      <Field id="decision-type" label={t("Decision type")} required><Input name="decisionType" required minLength={2} maxLength={120} /></Field><Field id="decision-text" label={t("Decision details")} required className="edir-decision-details-field"><textarea name="decisionText" required minLength={3} maxLength={10000} rows={5} /></Field><Field id="decision-effective" label={t("Effective date")} optional><Input name="effectiveDate" type="date" /></Field><Button type="submit" disabled={busy}>{t("Save decision")}</Button></form></Dialog>}
+      <Field id="decision-type" label={t("Decision type")} required><Input name="decisionType" required minLength={2} maxLength={120} /></Field><Field id="decision-text" label={t("Decision details")} required className="edir-decision-details-field"><DecisionEditor name="decisionText" disabled={busy} /></Field><Field id="decision-effective" label={t("Effective date")} optional><Input name="effectiveDate" type="date" /></Field><Button type="submit" disabled={busy}>{t("Save decision")}</Button></form></Dialog>}
   </main>;
 }
