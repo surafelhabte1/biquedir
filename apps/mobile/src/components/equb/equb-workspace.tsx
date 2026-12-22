@@ -49,6 +49,9 @@ function EqubWorkspace() {
   const tenant = useTenantStore((state) => state.tenant);
   const userId = useUserStore((state) => state.userData.id);
   const historicalCycle = useTenantStore((state) => state.historicalCycle);
+  const setHistoricalCycle = useTenantStore(
+    (state) => state.setHistoricalCycle,
+  );
   const params = useLocalSearchParams<{ tab?: string }>();
   const requestedTab = [
     "overview",
@@ -190,16 +193,14 @@ function EqubWorkspace() {
       focusedIcon: () => <LayoutGridCircles color={colors.primary} />,
       unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
     },
+    {
+      key: "collection",
+      title: t(translateKey(en.common.collection, "common.collection")),
+      focusedIcon: () => <CalendarDays color={colors.primary} />,
+      unfocusedIcon: () => <CalendarDays color={colors.primary} />,
+    },
     ...(data?.cycle
       ? [
-          {
-            key: "collection",
-            title: t(
-              translateKey(en.common.collection, "common.collection"),
-            ),
-            focusedIcon: () => <CalendarDays color={colors.primary} />,
-            unfocusedIcon: () => <CalendarDays color={colors.primary} />,
-          },
           {
             key: "draw",
             title: t(translateKey(en.common.draw, "common.draw")),
@@ -376,6 +377,22 @@ function EqubWorkspace() {
                   <EqubMemberOverview
                     tenantId={tenantId}
                     selectedCycleId={cycleContext?.cycleId}
+                    onOpenCollections={({ cycleId, cycleName }) => {
+                      const selectedWorkspaceId =
+                        data.workspace?.equbWorkspaceId ?? tenant?.workspaceId;
+                      if (
+                        selectedWorkspaceId &&
+                        data.cycle?.equbCycleId !== cycleId
+                      ) {
+                        setHistoricalCycle({
+                          tenantId,
+                          workspaceId: selectedWorkspaceId,
+                          cycleId,
+                          cycleName,
+                        });
+                      }
+                      setActiveTab("collection");
+                    }}
                   />
                 );
               }

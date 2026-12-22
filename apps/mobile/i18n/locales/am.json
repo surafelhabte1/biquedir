@@ -301,6 +301,21 @@
     "passwordMismatch": "የይለፍ ቃሎቹ አይዛመዱም"
   },
   "equb": {
+    "memberOverview": {
+      "welcome": "እንኳን ደህና መጡ",
+      "welcomeMember": "እንኳን ደህና መጡ፣ {{name}}",
+      "totalPaid": "ጠቅላላ የተከፈለ",
+      "confirmedPayments": "የተረጋገጡ ክፍያዎች",
+      "totalRemaining": "ጠቅላላ ቀሪ",
+      "remainingAcrossAllRounds": "በሁሉም ዙሮች የቀረ",
+      "duePayments": "የሚከፈሉ ክፍያዎች",
+      "roundNumber": "ዙር {{number}}",
+      "partiallyPaid": "በከፊል ተከፍሏል",
+      "inReview": "በግምገማ ላይ",
+      "unpaid": "ያልተከፈለ",
+      "noOpenedRoundsUnpaidBalance": "በተከፈቱ ዙሮች ውስጥ ያልተከፈለ ቀሪ የለም።",
+      "openCollections": "ክፍያዎችን ይመልከቱ"
+    },
     "setup": {
       "officerRoles": "የባለሥልጣናት ሚናዎች",
       "chairperson": "ሰብሳቢ",

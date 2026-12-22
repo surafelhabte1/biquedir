@@ -5,7 +5,12 @@ import { apiRequest } from "@/src/services/api";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { useUserStore } from "@/src/store/auth.store";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useTheme } from "react-native-paper";
 import Svg, { Circle } from "react-native-svg";
 import en from "@/i18n/locales/en.json";
@@ -18,6 +23,7 @@ import {
   WorkspaceMessage,
 } from "./workspace-shared";
 import { scale } from "react-native-size-matters";
+import { formatWeekdayDate } from "../edir/contributions/types";
 
 type MemberSavingRound = {
   obligationId: string;
@@ -25,6 +31,8 @@ type MemberSavingRound = {
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
+  additionalOutstandingAmount?: string;
+  penaltyOutstandingAmount?: string;
   status: string;
 };
 
@@ -34,41 +42,48 @@ type MemberSavingCycle = {
   cycleStatus: string;
   cycleParticipationId: string;
   currency: string;
+  myShare?: number;
+  savingPerRound?: string;
+  additionalPerRound?: string;
+  totalRounds?: number;
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
+  additionalPaidAmount?: string;
   penaltyOutstandingAmount?: string;
+  penaltyPaidAmount?: string;
   additionalChargedAmount?: string;
   additionalOutstandingAmount?: string;
+  advancePaidAmount?: string;
+  advanceSavingPaidAmount?: string;
+  advanceAdditionalPaidAmount?: string;
+  advancePaidRounds?: number[];
   rounds: MemberSavingRound[];
 };
-
-function sum(
-  positions: MemberSavingCycle[],
-  select: (position: MemberSavingCycle) => string | undefined,
-) {
-  return positions.reduce(
-    (total, position) => total + Number(select(position) ?? 0),
-    0,
-  );
-}
 
 function memberMoney(value: string, currency: string) {
   return new Intl.NumberFormat("en-ET", {
     style: "currency",
     currency,
+    maximumFractionDigits: 0,
   }).format(Number(value));
 }
 
 export function EqubMemberOverview({
   tenantId,
   selectedCycleId,
+  onOpenCollections,
 }: {
   tenantId: string;
   selectedCycleId?: string;
+  onOpenCollections: (cycle: {
+    cycleId: string;
+    cycleName: string;
+  }) => void;
 }) {
   const { colors } = useTheme();
   const userId = useUserStore((state) => state.userData.id);
+  const memberName = useUserStore((state) => state.userData.name?.trim());
   const query = useQuery({
     queryKey: ["equb-member-savings", userId, tenantId],
     queryFn: () =>
@@ -132,86 +147,116 @@ export function EqubMemberOverview({
         .map((cycle) => [cycle.cycleParticipationId, cycle]),
     ).values(),
   ];
-  const expected = sum(positions, (position) => position.expectedAmount);
-  const paid = sum(positions, (position) => position.paidAmount);
-  const outstanding = sum(positions, (position) => position.outstandingAmount);
-  const penaltyOwed = sum(
-    positions,
-    (position) => position.penaltyOutstandingAmount,
+  const weightedSum = (
+    select: (position: MemberSavingCycle) => string | undefined,
+  ) =>
+    positions.reduce(
+      (total, position) =>
+        total + Number(select(position) ?? 0) * (position.myShare ?? 1),
+      0,
+    );
+  const totalPaid =
+    weightedSum((position) => position.paidAmount) +
+    weightedSum((position) => position.additionalPaidAmount) +
+    weightedSum((position) => position.penaltyPaidAmount) +
+    weightedSum((position) => position.advancePaidAmount);
+  const roundsTotal = Math.max(
+    0,
+    ...positions.map((position) => position.totalRounds ?? 0),
   );
-  const additionalCharged = sum(
-    positions,
-    (position) => position.additionalChargedAmount,
-  );
-  const additionalOwed = sum(
-    positions,
-    (position) => position.additionalOutstandingAmount,
-  );
-  const roundsByNumber = new Map<string, MemberSavingRound[]>();
-  for (const position of positions) {
-    for (const round of position.rounds) {
-      const key =
-        round.roundNo === null ? round.obligationId : String(round.roundNo);
-      roundsByNumber.set(key, [...(roundsByNumber.get(key) ?? []), round]);
-    }
-  }
-  const roundsTotal = roundsByNumber.size;
-  const roundsPaid = [...roundsByNumber.values()].filter((rounds) =>
-    rounds.every((round) => round.status === "PAID"),
-  ).length;
+  const baseRoundAmount =
+    weightedSum((position) => position.savingPerRound) * roundsTotal;
+  const expectedFutureAdditional = positions.reduce((total, position) => {
+    const openedRounds = new Set(
+      position.rounds
+        .map((round) => round.roundNo)
+        .filter((roundNo): roundNo is number => roundNo !== null),
+    ).size;
+    const unopenedRounds = Math.max(0, roundsTotal - openedRounds);
+    return (
+      total +
+      Number(position.additionalPerRound ?? 0) *
+        unopenedRounds *
+        (position.myShare ?? 1)
+    );
+  }, 0);
+  const remainingBase =
+    baseRoundAmount -
+    weightedSum((position) => position.paidAmount) -
+    weightedSum(
+      (position) =>
+        position.advanceSavingPaidAmount ?? position.advancePaidAmount,
+    );
+  const remainingFutureAdditional =
+    expectedFutureAdditional -
+    weightedSum((position) => position.advanceAdditionalPaidAmount);
+  const totalRemaining =
+    Math.max(0, remainingBase) +
+    Math.max(0, remainingFutureAdditional) +
+    weightedSum((position) => position.additionalOutstandingAmount) +
+    weightedSum((position) => position.penaltyOutstandingAmount);
+  const roundsPaid = Array.from({ length: roundsTotal }, (_, index) => index + 1)
+    .filter((roundNo) =>
+      positions.every((position) => {
+        const openedRound = position.rounds.find(
+          (round) => round.roundNo === roundNo,
+        );
+        return (
+          openedRound?.status === "PAID" ||
+          position.advancePaidRounds?.includes(roundNo) === true
+        );
+      }),
+    ).length;
   const roundsRemaining = Math.max(0, roundsTotal - roundsPaid);
   const paidPercent = roundsTotal ? (roundsPaid / roundsTotal) * 100 : 0;
-  const ringSize = 112;
+  const dueRounds = new Map<number, { outstanding: number; status: string }>();
+  for (const position of positions) {
+    for (const round of position.rounds) {
+      if (round.roundNo === null) continue;
+      const current = dueRounds.get(round.roundNo) ?? {
+        outstanding: 0,
+        status: "UNPAID",
+      };
+      current.outstanding +=
+        (Number(round.outstandingAmount) +
+          Number(round.additionalOutstandingAmount ?? 0) +
+          Number(round.penaltyOutstandingAmount ?? 0)) *
+        (position.myShare ?? 1);
+      if (
+        round.status === "IN_REVIEW" ||
+        (current.status !== "IN_REVIEW" && round.status === "PARTIALLY_PAID")
+      ) {
+        current.status = round.status;
+      }
+      dueRounds.set(round.roundNo, current);
+    }
+  }
+  const unpaidRounds = [...dueRounds.entries()]
+    .filter(([, round]) => round.outstanding > 0)
+    .sort(([first], [second]) => first - second);
+  const ringSize = 88;
   const ringCenter = ringSize / 2;
-  const ringRadius = 42;
-  const ringStroke = 12;
+  const ringRadius = 32;
+  const ringStroke = 9;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const currency = selectedCycle.currency;
   const metrics = [
     {
-      label: translateKey(en.equb.memberOverview.savedSoFar),
-      value: memberMoney(String(paid), currency),
-      hint: i18n.t(translateKey(en.equb.memberOverview.ofExpected), {
-        amount: memberMoney(String(expected), currency),
-      }),
+      label: translateKey(en.equb.memberOverview.totalPaid),
+      value: memberMoney(String(totalPaid), currency),
+      hint: translateKey(en.equb.memberOverview.confirmedPayments),
     },
     {
-      label: translateKey(en.equb.memberOverview.stillToPay),
-      value: memberMoney(String(outstanding), currency),
-      hint: translateKey(en.equb.memberOverview.acrossYourRounds),
-    },
-    {
-      label: translateKey(en.equb.memberOverview.penaltyOwed),
-      value: memberMoney(String(penaltyOwed), currency),
-      hint: translateKey(en.equb.memberOverview.outstandingPenalties),
-    },
-    ...(additionalCharged > 0
-      ? [
-          {
-            label: translateKey(en.equb.memberOverview.additionalSaving),
-            value: memberMoney(String(additionalOwed), currency),
-            hint: i18n.t(translateKey(en.equb.memberOverview.ofCharged), {
-              amount: memberMoney(String(additionalCharged), currency),
-            }),
-          },
-        ]
-      : []),
-    {
-      label: translateKey(en.equb.memberOverview.roundsPaid),
-      value: i18n.t(translateKey(en.equb.memberOverview.paidOfTotal), {
-        paid: roundsPaid,
-        total: roundsTotal,
-      }),
-      hint: i18n.t(translateKey(en.equb.memberOverview.roundsRemaining), {
-        count: roundsRemaining,
-      }),
+      label: translateKey(en.equb.memberOverview.totalRemaining),
+      value: memberMoney(String(totalRemaining), currency),
+      hint: translateKey(en.equb.memberOverview.remainingAcrossAllRounds),
     },
   ];
 
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, componentStyles.content]}
       refreshControl={
         <RefreshControl
           refreshing={query.isRefetching}
@@ -223,9 +268,14 @@ export function EqubMemberOverview({
       showsVerticalScrollIndicator={false}
     >
       <SectionTitle
-        eyebrow={translateKey(en.equb.memberOverview.myEqub)}
-        title={translateKey(en.equb.memberOverview.myOverview)}
-        description={selectedCycle.cycleName}
+        title={
+          memberName
+            ? i18n.t(translateKey(en.equb.memberOverview.welcomeMember), {
+                name: memberName,
+              })
+            : translateKey(en.equb.memberOverview.welcome)
+        }
+        description={formatWeekdayDate(new Date().toISOString())}
       />
       {Array.from({ length: Math.ceil(metrics.length / 2) }, (_, index) => {
         const row = metrics.slice(index * 2, index * 2 + 2);
@@ -233,7 +283,7 @@ export function EqubMemberOverview({
           <View key={`metric-row-${index}`} style={componentStyles.metricRow}>
             {row.map((metric) => (
               <View key={metric.label} style={componentStyles.metricCell}>
-                <Metric {...metric} />
+                <Metric {...metric} compact />
               </View>
             ))}
             {row.length === 1 ? (
@@ -245,6 +295,7 @@ export function EqubMemberOverview({
       <View
         style={[
           styles.card,
+          componentStyles.roundCard,
           { backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
       >
@@ -333,28 +384,155 @@ export function EqubMemberOverview({
           </View>
         </View>
       </View>
+      <View
+        style={[
+          styles.card,
+          componentStyles.dueCard,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          {translateKey(en.equb.memberOverview.duePayments)}
+        </Text>
+        {unpaidRounds.length ? (
+          <>
+            {unpaidRounds.map(([roundNo, round], index) => {
+              const statusKey =
+                round.status === "IN_REVIEW"
+                  ? en.equb.memberOverview.inReview
+                  : round.status === "PARTIALLY_PAID"
+                    ? en.equb.memberOverview.partiallyPaid
+                    : en.equb.memberOverview.unpaid;
+              const statusColors =
+                round.status === "IN_REVIEW"
+                  ? {
+                      backgroundColor: colors.tertiaryContainer,
+                      color: colors.onTertiaryContainer,
+                    }
+                  : round.status === "PARTIALLY_PAID"
+                    ? {
+                        backgroundColor: colors.secondaryContainer,
+                        color: colors.onSecondaryContainer,
+                      }
+                    : {
+                        backgroundColor: colors.errorContainer,
+                        color: colors.onErrorContainer,
+                      };
+              return (
+                <View
+                  key={roundNo}
+                  style={[
+                    componentStyles.dueRoundRow,
+                    {
+                      borderBottomColor: colors.outlineVariant,
+                      borderBottomWidth:
+                        index === unpaidRounds.length - 1
+                          ? 0
+                          : StyleSheet.hairlineWidth,
+                    },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.dueRoundLabel,
+                      { color: colors.onSurface },
+                    ]}
+                  >
+                    {i18n.t(
+                      translateKey(en.equb.memberOverview.roundNumber),
+                      { number: roundNo },
+                    )}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.dueRoundAmount,
+                      { color: colors.onSurface },
+                    ]}
+                  >
+                    {memberMoney(String(round.outstanding), currency)}
+                  </Text>
+                  <View
+                    style={[
+                      componentStyles.statusBadge,
+                      { backgroundColor: statusColors.backgroundColor },
+                    ]}
+                  >
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.statusText,
+                        { color: statusColors.color },
+                      ]}
+                    >
+                      {translateKey(statusKey)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+            <Button
+              title={translateKey(en.equb.memberOverview.openCollections)}
+              onPress={() =>
+                onOpenCollections({
+                  cycleId: selectedCycle.cycleId,
+                  cycleName: selectedCycle.cycleName,
+                })
+              }
+              style={componentStyles.collectionButton}
+              contentStyle={componentStyles.collectionButtonContent}
+            />
+          </>
+        ) : (
+          <Text
+            disableTranslation
+            style={[
+              componentStyles.noDuePayments,
+              { color: colors.onSurfaceVariant },
+            ]}
+          >
+            {translateKey(
+              en.equb.memberOverview.noOpenedRoundsUnpaidBalance,
+            )}
+          </Text>
+        )}
+      </View>
     </ScrollView>
   );
 }
 
 const componentStyles = StyleSheet.create({
+  content: {
+    padding: 14,
+    paddingBottom: 24,
+    gap: 10,
+  },
   metricRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   metricCell: {
     flex: 1,
   },
+  roundCard: {
+    padding: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
   roundProgress: {
-    minHeight: 140,
+    minHeight: 100,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 18,
+    gap: 12,
   },
   roundChart: {
-    width: 112,
-    height: 112,
+    width: 88,
+    height: 88,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -372,7 +550,44 @@ const componentStyles = StyleSheet.create({
   },
   roundLegend: {
     flex: 1,
-    gap: 12,
+    gap: 8,
+  },
+  dueCard: {
+    gap: 6,
+  },
+  dueRoundRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 6,
+  },
+  dueRoundLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: scale(11),
+  },
+  dueRoundAmount: {
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  statusBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  statusText: {
+    fontSize: scale(9),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  noDuePayments: {
+    fontSize: scale(11),
+  },
+  collectionButton: {
+    marginBottom: 0,
+  },
+  collectionButtonContent: {
+    height: 44,
   },
   legendRow: {
     flexDirection: "row",

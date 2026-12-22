@@ -135,6 +135,7 @@ export function Metric({
             ? styles.compactMetricList
             : styles.compactMetricWithIcon
           : undefined,
+        compact && !Icon ? styles.compactMetric : undefined,
         {
           backgroundColor: colors.surface,
           borderColor: Icon ? colors.primary : colors.outline,
@@ -171,19 +172,31 @@ export function Metric({
         <>
           <Text
             disableTranslation
-            style={[styles.metricLabel, { color: colors.onSurfaceVariant }]}
+            style={[
+              styles.metricLabel,
+              compact ? styles.compactMetricLabel : undefined,
+              { color: colors.onSurfaceVariant },
+            ]}
           >
             {label}
           </Text>
           <Text
             disableTranslation
-            style={[styles.metricValue, { color: colors.onSurface }]}
+            style={[
+              styles.metricValue,
+              compact ? styles.compactMetricValue : undefined,
+              { color: colors.onSurface },
+            ]}
           >
             {value}
           </Text>
           <Text
             disableTranslation
-            style={[styles.metricHint, { color: colors.onSurfaceVariant }]}
+            style={[
+              styles.metricHint,
+              compact ? styles.compactMetricHint : undefined,
+              { color: colors.onSurfaceVariant },
+            ]}
           >
             {hint}
           </Text>
@@ -487,6 +500,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
   },
+  compactMetric: {
+    minHeight: 88,
+    padding: 12,
+    borderRadius: 12,
+    justifyContent: "center",
+    gap: 2,
+  },
   compactMetricWithIcon: {
     minHeight: 100,
     padding: 10,
@@ -647,15 +667,29 @@ const styles = StyleSheet.create({
     fontSize: scale(11),
     fontFamily: "PlusJakartaSansMedium",
   },
+  compactMetricLabel: {
+    fontSize: scale(10.5),
+    lineHeight: scale(14),
+  },
   metricValue: {
     fontSize: scale(16),
     fontFamily: "PlusJakartaSansBold",
     marginTop: 6,
   },
+  compactMetricValue: {
+    fontSize: scale(15),
+    lineHeight: scale(20),
+    marginTop: 3,
+  },
   metricHint: {
     fontSize: scale(11),
     lineHeight: scale(16),
     marginTop: 4,
+  },
+  compactMetricHint: {
+    fontSize: scale(10),
+    lineHeight: scale(14),
+    marginTop: 2,
   },
   infoRow: {
     borderTopWidth: StyleSheet.hairlineWidth,

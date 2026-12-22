@@ -178,6 +178,17 @@ function EqubHistoryScreen({
         <EqubMemberOverview
           tenantId={tenantId}
           selectedCycleId={selectedCycleId}
+          onOpenCollections={({ cycleId, cycleName }) => {
+            setHistoricalCycle(
+              cycleId === currentCycle?.equbCycleId
+                ? undefined
+                : { tenantId, workspaceId, cycleId, cycleName },
+            );
+            router.replace({
+              pathname: "/home",
+              params: { tab: "collection" },
+            });
+          }}
         />
       );
     }
