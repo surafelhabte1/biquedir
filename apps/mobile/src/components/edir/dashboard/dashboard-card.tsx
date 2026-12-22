@@ -18,6 +18,7 @@ export function DashboardCard({
   accessory,
   linkLabel,
   onLinkPress,
+  compact = false,
   expanded,
   onToggle,
   children,
@@ -27,6 +28,7 @@ export function DashboardCard({
   accessory?: ReactNode;
   linkLabel?: string;
   onLinkPress?: () => void;
+  compact?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
   children: ReactNode;
@@ -39,6 +41,7 @@ export function DashboardCard({
     <View
       style={[
         styles.card,
+        compact ? styles.compactCard : undefined,
         { backgroundColor: colors.surface, borderColor: colors.outline },
       ]}
     >
@@ -51,19 +54,27 @@ export function DashboardCard({
               onPress: onToggle,
             }
           : {})}
-        style={styles.head}
+        style={[styles.head, compact ? styles.compactHead : undefined]}
       >
         <View style={styles.copy}>
           <Text
             disableTranslation
-            style={[styles.title, { color: colors.onSurface }]}
+            style={[
+              styles.title,
+              compact ? styles.compactTitle : undefined,
+              { color: colors.onSurface },
+            ]}
           >
             {title}
           </Text>
           {description ? (
             <Text
               disableTranslation
-              style={[styles.description, { color: colors.onSurfaceVariant }]}
+              style={[
+                styles.description,
+                compact ? styles.compactDescription : undefined,
+                { color: colors.onSurfaceVariant },
+              ]}
             >
               {description}
             </Text>
@@ -72,7 +83,10 @@ export function DashboardCard({
         {accessory}
         {collapsible ? (
           <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}>
-            <ChevronDown size={20} color={colors.onSurfaceVariant} />
+            <ChevronDown
+              size={compact ? 17 : 20}
+              color={colors.onSurfaceVariant}
+            />
           </View>
         ) : null}
       </Head>
@@ -85,15 +99,19 @@ export function DashboardCard({
             value1: title,
           })}
           onPress={onLinkPress}
-          style={styles.link}
+          style={[styles.link, compact ? styles.compactLink : undefined]}
         >
           <Text
             disableTranslation
-            style={[styles.linkText, { color: colors.primary }]}
+            style={[
+              styles.linkText,
+              compact ? styles.compactLinkText : undefined,
+              { color: colors.primary },
+            ]}
           >
             {linkLabel}
           </Text>
-          <ArrowRight size={14} color={colors.primary} />
+          <ArrowRight size={compact ? 12 : 14} color={colors.primary} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -128,17 +146,23 @@ export function DashboardEmpty({
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
+  compactCard: { borderRadius: 12, padding: 12, gap: 8 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  compactHead: { gap: 8 },
   copy: { flex: 1, gap: 2 },
   title: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+  compactTitle: { fontSize: scale(12.5) },
   description: { fontSize: scale(11), lineHeight: scale(16) },
+  compactDescription: { fontSize: scale(10), lineHeight: scale(14) },
   link: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     alignSelf: "flex-start",
   },
+  compactLink: { gap: 3 },
   linkText: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  compactLinkText: { fontSize: scale(11) },
   empty: { paddingVertical: 8, gap: 2 },
   emptyTitle: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
 });

@@ -306,8 +306,21 @@ export function buildEqubReconciliationHtml(report: EqubReconciliationReport) {
 </html>`;
 }
 
-export function equbReportFilename(cycleId: string, generatedAt: string, extension: "csv" | "pdf") {
-  const cycleToken = cycleId.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 8) || "cycle";
-  const timestamp = generatedAt.replace(/\D/g, "").slice(0, 17) || "report";
-  return `biquedir-equb-${cycleToken}-${timestamp}.${extension}`;
+export function equbReportFilename(cycleName: string, generatedAt: string, extension: "xlsx" | "pdf", kind: "reconciliation" | "close-equb" = "reconciliation") {
+  const name = cycleName.normalize("NFC").replace(/[^\p{L}\p{N}-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "equb";
+  return `${kind}_${name}_${generatedAt.slice(0, 10)}.${extension}`;
+}
+
+export async function buildEqubReconciliationExcel(report: EqubReconciliationReport, worksheetName: string) {
+  // The default browser bundle installs core-js Promise patches that recurse
+  // in Hermes. Use the browser build without global polyfills in Expo Go.
+  const ExcelJS = (await import("exceljs/dist/exceljs.bare.min.js")).default;
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(worksheetName);
+  for (const row of reportRows(report)) {
+    // Assign text as strings, never as Excel formula objects.
+    sheet.addRow(row.map((cell) => cell.protectFormula ? cell.value : Number(cell.value)));
+  }
+  sheet.columns.forEach((column) => { column.width = 28; });
+  return new Uint8Array(await workbook.xlsx.writeBuffer());
 }

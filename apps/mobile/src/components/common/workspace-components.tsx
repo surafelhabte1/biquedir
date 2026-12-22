@@ -17,19 +17,124 @@ export function Metric({
   value,
   hint,
   icon,
+  compact = false,
+  layout = "grid",
 }: {
   label: string;
   value: string;
   hint: string;
   icon?: LucideIcon;
+  compact?: boolean;
+  layout?: "grid" | "list";
 }) {
   const { colors } = useTheme();
   const Icon = icon;
+  const iconSection = Icon ? (
+    <View
+      style={[
+        styles.metricIconSection,
+        compact ? styles.compactMetricIconSection : undefined,
+        compact && layout === "list"
+          ? styles.compactMetricListIconSection
+          : undefined,
+        { backgroundColor: colors.primaryContainer },
+      ]}
+    >
+      <View
+        style={[
+          styles.metricIcon,
+          compact ? styles.compactMetricIcon : undefined,
+          compact && layout === "list"
+            ? styles.compactMetricListIcon
+            : undefined,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <Icon
+          size={compact ? (layout === "list" ? 13 : 15) : 17}
+          color={colors.primary}
+          strokeWidth={2}
+        />
+      </View>
+    </View>
+  ) : null;
+  const metricContent = Icon ? (
+    <View
+      style={[
+        styles.metricContentWithIcon,
+        compact ? styles.compactMetricContentWithIcon : undefined,
+        compact && layout === "list"
+          ? styles.compactMetricListText
+          : undefined,
+      ]}
+    >
+      <Text
+        disableTranslation
+        style={[
+          styles.metricValueWithIcon,
+          compact
+            ? layout === "list"
+              ? styles.compactMetricListValue
+              : styles.compactMetricValueWithIcon
+            : undefined,
+          { color: colors.onSurface },
+        ]}
+      >
+        {value}
+      </Text>
+      <Text
+        disableTranslation
+        style={[
+          styles.metricLabelWithIcon,
+          compact
+            ? layout === "list"
+              ? styles.compactMetricListLabel
+              : styles.compactMetricLabelWithIcon
+            : undefined,
+          { color: colors.onSurface },
+        ]}
+      >
+        {label}
+      </Text>
+    </View>
+  ) : null;
+  const metricHint = Icon ? (
+    <View
+      style={[
+        styles.metricHintBadge,
+        compact ? styles.compactMetricHintBadge : undefined,
+        compact && layout === "list"
+          ? styles.compactMetricListHintBadge
+          : undefined,
+        { backgroundColor: colors.surfaceVariant },
+      ]}
+    >
+      <Text
+        disableTranslation
+        style={[
+          styles.metricHintWithIcon,
+          compact ? styles.compactMetricHintWithIcon : undefined,
+          { color: colors.onSurfaceVariant },
+        ]}
+      >
+        {hint}
+      </Text>
+    </View>
+  ) : null;
+
   return (
     <View
       style={[
         styles.metric,
         Icon ? styles.metricWithIcon : undefined,
+        compact && Icon
+          ? layout === "list"
+            ? styles.compactMetricList
+            : styles.compactMetricWithIcon
+          : undefined,
         {
           backgroundColor: colors.surface,
           borderColor: Icon ? colors.primary : colors.outline,
@@ -37,58 +142,31 @@ export function Metric({
       ]}
     >
       {Icon ? (
-        <View
-          style={[
-            styles.metricIconSection,
-            { backgroundColor: colors.primaryContainer },
-          ]}
-        >
-          <View
-            style={[
-              styles.metricIcon,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.outlineVariant,
-              },
-            ]}
-          >
-            <Icon size={17} color={colors.primary} strokeWidth={2} />
-          </View>
-        </View>
-      ) : null}
-      {Icon ? (
-        <>
-          <View style={styles.metricContentWithIcon}>
-            <Text
-              disableTranslation
-              style={[styles.metricValueWithIcon, { color: colors.onSurface }]}
-            >
-              {value}
-            </Text>
-            <Text
-              disableTranslation
-              style={[styles.metricLabelWithIcon, { color: colors.onSurface }]}
-            >
-              {label}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.metricHintBadge,
-              { backgroundColor: colors.surfaceVariant },
-            ]}
-          >
-            <Text
-              disableTranslation
-              style={[
-                styles.metricHintWithIcon,
-                { color: colors.onSurfaceVariant },
-              ]}
-            >
-              {hint}
-            </Text>
-          </View>
-        </>
+        compact ? (
+          layout === "list" ? (
+            <>
+              {iconSection}
+              <View style={styles.compactMetricListContent}>
+                {metricContent}
+                {metricHint}
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.compactMetricSummary}>
+                {iconSection}
+                {metricContent}
+              </View>
+              {metricHint}
+            </>
+          )
+        ) : (
+          <>
+            {iconSection}
+            {metricContent}
+            {metricHint}
+          </>
+        )
       ) : (
         <>
           <Text
@@ -409,6 +487,44 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
   },
+  compactMetricWithIcon: {
+    minHeight: 100,
+    padding: 10,
+    borderRadius: 14,
+    alignItems: "stretch",
+    justifyContent: "center",
+    gap: 8,
+  },
+  compactMetricSummary: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  compactMetricList: {
+    minHeight: 58,
+    padding: 6,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: 7,
+  },
+  compactMetricListContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  compactMetricListText: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  compactMetricListValue: {
+    fontSize: scale(18),
+    lineHeight: scale(22),
+  },
   metricIconSection: {
     width: "100%",
     minHeight: 60,
@@ -418,6 +534,19 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 15,
     borderTopRightRadius: 15,
   },
+  compactMetricIconSection: {
+    width: 36,
+    height: 36,
+    minHeight: 36,
+    padding: 0,
+    borderRadius: 11,
+  },
+  compactMetricListIconSection: {
+    width: 30,
+    height: 30,
+    minHeight: 30,
+    borderRadius: 9,
+  },
   metricIcon: {
     width: 36,
     height: 36,
@@ -426,12 +555,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
   },
+  compactMetricIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+  },
+  compactMetricListIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+  },
   metricContentWithIcon: {
     alignSelf: "stretch",
     alignItems: "center",
     gap: 2,
     marginTop: 8,
     paddingHorizontal: 12,
+  },
+  compactMetricContentWithIcon: {
+    flex: 1,
+    minWidth: 0,
+    alignSelf: "auto",
+    alignItems: "flex-start",
+    gap: 1,
+    marginTop: 0,
+    paddingHorizontal: 0,
   },
   metricValueWithIcon: {
     fontSize: scale(22),
@@ -440,16 +588,38 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSansBold",
     textAlign: "center",
   },
+  compactMetricValueWithIcon: {
+    fontSize: scale(20),
+    lineHeight: scale(24),
+    letterSpacing: -0.3,
+    textAlign: "left",
+  },
+  compactMetricListLabel: {
+    fontSize: scale(10),
+    lineHeight: scale(13),
+    textAlign: "left",
+    flexShrink: 1,
+  },
   metricLabelWithIcon: {
     fontSize: scale(11),
     lineHeight: scale(15),
     fontFamily: "PlusJakartaSansSemiBold",
     textAlign: "center",
   },
+  compactMetricLabelWithIcon: {
+    fontSize: scale(10.5),
+    lineHeight: scale(14),
+    textAlign: "left",
+  },
   metricHintWithIcon: {
     fontSize: scale(10),
     lineHeight: scale(13),
     textAlign: "center",
+  },
+  compactMetricHintWithIcon: {
+    fontSize: scale(10),
+    lineHeight: scale(12),
+    textAlign: "left",
   },
   metricHintBadge: {
     alignSelf: "center",
@@ -459,6 +629,19 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
+  },
+  compactMetricHintBadge: {
+    alignSelf: "stretch",
+    marginTop: 0,
+    marginBottom: 0,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  compactMetricListHintBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   metricLabel: {
     fontSize: scale(11),

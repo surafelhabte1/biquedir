@@ -157,7 +157,7 @@ function base64ToBytes(value: string) {
 }
 
 async function loadExcel() {
-  return (await import("exceljs")).default;
+  return (await import("exceljs/dist/exceljs.bare.min.js")).default;
 }
 
 function addListValidation(

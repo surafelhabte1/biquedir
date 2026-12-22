@@ -1,4 +1,6 @@
 import { Text } from "@/src/components/ui/text";
+import { OverviewViewToggle } from "@/src/components/common/overview-view-toggle";
+import { useOverviewViewStore } from "@/src/store/overview-view.store";
 import {
   CheckCircle2,
   CreditCard,
@@ -26,11 +28,84 @@ type MetricItem = {
   attention?: boolean;
 };
 
-function MetricTile({ metric }: { metric: MetricItem }) {
+function MetricTile({
+  metric,
+  view,
+}: {
+  metric: MetricItem;
+  view: "grid" | "list";
+}) {
   const { colors } = useTheme();
   const Icon = metric.icon;
   const highlighted = Boolean(metric.attention);
   const valueText = metric.value.toLocaleString();
+
+  const iconSection = (
+    <View
+      style={[
+        styles.iconSection,
+        view === "list" ? styles.listIconSection : undefined,
+        { backgroundColor: colors.primaryContainer },
+      ]}
+    >
+      <View
+        style={[
+          styles.icon,
+          view === "list" ? styles.listIcon : undefined,
+          { backgroundColor: colors.surface },
+        ]}
+      >
+        <Icon
+          size={view === "list" ? 13 : 15}
+          color={colors.primary}
+          strokeWidth={2.2}
+        />
+      </View>
+    </View>
+  );
+  const body = (
+    <View style={[styles.body, view === "list" ? styles.listBody : undefined]}>
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={[
+          styles.value,
+          view === "list" ? styles.listValue : undefined,
+          { color: highlighted ? colors.primary : colors.onSurface },
+        ]}
+      >
+        {valueText}
+      </Text>
+      <Text
+        disableTranslation
+        numberOfLines={2}
+        style={[
+          styles.label,
+          view === "list" ? styles.listLabel : undefined,
+          { color: colors.onSurface },
+        ]}
+      >
+        {metric.label}
+      </Text>
+    </View>
+  );
+  const hint = (
+    <View
+      style={[
+        styles.hintBadge,
+        view === "list" ? styles.listHintBadge : undefined,
+        { backgroundColor: colors.surfaceVariant },
+      ]}
+    >
+      <Text
+        disableTranslation
+        numberOfLines={2}
+        style={[styles.hint, { color: colors.onSurfaceVariant }]}
+      >
+        {metric.hint}
+      </Text>
+    </View>
+  );
 
   return (
     <View
@@ -42,64 +117,51 @@ function MetricTile({ metric }: { metric: MetricItem }) {
       })}
       style={[
         styles.tile,
+        view === "grid" ? styles.tileGrid : styles.tileList,
         {
           backgroundColor: colors.surface,
           borderColor: highlighted ? colors.primary : colors.primary,
         },
       ]}
     >
-      {highlighted ? (
+      {highlighted && view === "grid" ? (
         <View style={[styles.dot, { backgroundColor: colors.primary }]} />
       ) : null}
 
-      <View
-        style={[
-          styles.iconSection,
-          { backgroundColor: colors.primaryContainer },
-        ]}
-      >
-        <View style={[styles.icon, { backgroundColor: colors.surface }]}>
-          <Icon size={19} color={colors.primary} strokeWidth={2.2} />
-        </View>
-      </View>
-
-      <View style={styles.body}>
-        <Text
-          disableTranslation
-          numberOfLines={1}
+      {view === "grid" ? (
+        <>
+          <View
+            style={[
+              styles.summary,
+              highlighted ? styles.summaryWithAttention : undefined,
+            ]}
+          >
+            {iconSection}
+            {body}
+          </View>
+          {hint}
+        </>
+      ) : (
+        <View
           style={[
-            styles.value,
-            { color: highlighted ? colors.primary : colors.onSurface },
+            styles.listContent,
+            highlighted ? styles.listContentWithAttention : undefined,
           ]}
         >
-          {valueText}
-        </Text>
-        <Text
-          disableTranslation
-          numberOfLines={2}
-          style={[styles.label, { color: colors.onSurface }]}
-        >
-          {metric.label}
-        </Text>
-      </View>
-
-      <View
-        style={[styles.hintBadge, { backgroundColor: colors.surfaceVariant }]}
-      >
-        <Text
-          disableTranslation
-          numberOfLines={2}
-          style={[styles.hint, { color: colors.onSurfaceVariant }]}
-        >
-          {metric.hint}
-        </Text>
-      </View>
+          <View style={styles.summary}>
+            {iconSection}
+            {body}
+          </View>
+          {hint}
+        </View>
+      )}
     </View>
   );
 }
 
 // Summary tiles, wrapping to fill each row.
 export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
+  const view = useOverviewViewStore((state) => state.view);
   const metrics: MetricItem[] = [
     {
       label: translateKey(en.edir.dashboard.activeMembers),
@@ -140,86 +202,155 @@ export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
       attention: dashboard.openBenefitCases > 0,
     },
   ];
+  const metricRows = Array.from(
+    { length: Math.ceil(metrics.length / 2) },
+    (_, index) => metrics.slice(index * 2, index * 2 + 2),
+  );
   return (
     <View
       accessibilityLabel={i18n.t(translateKey(en.edir.dashboard.edirSummary))}
-      style={styles.grid}
+      style={styles.container}
     >
-      {metrics.map((metric) => (
-        <MetricTile key={metric.label} metric={metric} />
-      ))}
+      <View style={styles.viewToggleHeader}>
+        <OverviewViewToggle />
+      </View>
+      {view === "grid" ? (
+        <View style={styles.grid}>
+          {metricRows.map((row, rowIndex) => (
+            <View key={`metric-row-${rowIndex}`} style={styles.gridRow}>
+              {row.map((metric) => (
+                <MetricTile
+                  key={metric.label}
+                  metric={metric}
+                  view="grid"
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      ) : (
+        <View style={styles.list}>
+          {metrics.map((metric) => (
+            <MetricTile key={metric.label} metric={metric} view="list" />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 12 },
+  container: { gap: 8 },
+  viewToggleHeader: { alignItems: "flex-end" },
+  grid: { gap: 8 },
+  gridRow: { flexDirection: "row", gap: 8 },
+  list: { gap: 8 },
   tile: {
-    flexBasis: "45%",
-    flexGrow: 1,
-    minHeight: 160,
-    alignItems: "center",
-    justifyContent: "space-between",
+    minHeight: 100,
+    gap: 8,
     borderWidth: 1,
-    borderRadius: 20,
-    paddingBottom: 14,
+    borderRadius: 14,
+    padding: 10,
     overflow: "hidden",
+  },
+  tileGrid: { flex: 1 },
+  tileList: {
+    width: "100%",
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 6,
   },
   dot: {
     position: "absolute",
-    top: 12,
-    right: 12,
-    width: 8,
-    height: 8,
+    top: 9,
+    right: 9,
+    width: 7,
+    height: 7,
     borderRadius: 4,
   },
-  icon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  summaryWithAttention: { paddingRight: 10 },
+  listContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  listContentWithAttention: { paddingRight: 10 },
+  iconSection: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
-  iconSection: {
-    width: "100%",
-    minHeight: 72,
+  listIconSection: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+  },
+  icon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
-    padding: 12,
-    borderTopLeftRadius: 19,
-    borderTopRightRadius: 19,
+  },
+  listIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
   },
   body: {
-    alignSelf: "stretch",
-    alignItems: "center",
-    gap: 2,
-    marginTop: 12,
-    paddingHorizontal: 14,
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  listBody: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: 6,
   },
   value: {
-    fontSize: scale(26),
-    lineHeight: scale(32),
-    letterSpacing: -0.5,
+    fontSize: scale(20),
+    lineHeight: scale(24),
+    letterSpacing: -0.3,
     fontFamily: "PlusJakartaSansBold",
-    textAlign: "center",
+  },
+  listValue: {
+    fontSize: scale(18),
+    lineHeight: scale(22),
   },
   label: {
-    fontSize: scale(12),
-    lineHeight: scale(16),
-    fontFamily: "PlusJakartaSansSemiBold",
-    textAlign: "center",
-  },
-  hint: {
     fontSize: scale(10.5),
     lineHeight: scale(14),
-    textAlign: "center",
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  listLabel: {
+    fontSize: scale(10),
+    lineHeight: scale(13),
+    flexShrink: 1,
+  },
+  hint: {
+    fontSize: scale(10),
+    lineHeight: scale(12),
+    textAlign: "left",
   },
   hintBadge: {
-    alignSelf: "center",
-    marginTop: 6,
-    maxWidth: "100%",
-    borderRadius: 999,
-    paddingHorizontal: 10,
+    borderRadius: 8,
+    paddingHorizontal: 7,
     paddingVertical: 4,
+  },
+  listHintBadge: {
+    alignSelf: "stretch",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
 });

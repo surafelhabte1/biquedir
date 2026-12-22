@@ -22,7 +22,7 @@ export function AttentionSection({ dashboard }: { dashboard: EdirDashboard }) {
       accessibilityLabel={i18n.t(
         translateKey(en.edir.dashboard.needsAttention),
       )}
-      style={{ gap: 12 }}
+      style={{ gap: 8 }}
     >
       <AttentionCard
         label={translateKey(en.edir.dashboard.paymentsAwaitingReview)}
