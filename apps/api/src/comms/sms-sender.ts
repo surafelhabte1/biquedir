@@ -8,6 +8,8 @@
 //     (invalid number, no credit, unapproved sender): throw, no retry.
 //   - Success: returns { sent: true, providerReference }.
 
+import { SMS_TEST_BODY, normalizePhone, smsTestBodyEnabled, smsTestRecipients } from "./sms-test-mode.js";
+
 const BASE_URL = process.env.AFROMESSAGE_BASE_URL ?? "https://api.afromessage.com/api";
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -29,6 +31,8 @@ export interface SendSmsResult {
   sent: boolean;
   /** True when the send was skipped because no API key is configured (not an error). */
   skipped?: boolean;
+  /** True when test mode allows only listed numbers and this one is not listed. Never retried. */
+  notTestRecipient?: boolean;
   /** Provider message id for the delivery ledger, when available. */
   providerReference?: string;
 }
@@ -39,14 +43,26 @@ interface AfroMessageEnvelope {
   error?: unknown;
 }
 
-export async function sendSms({ to, message }: { to: string; message: string }): Promise<SendSmsResult> {
+export async function sendSms({
+  to,
+  message,
+  testMessage,
+}: {
+  to: string;
+  message: string;
+  /** Body used instead of SMS_TEST_BODY while the test body is on (e.g. the test body plus an OTP code). */
+  testMessage?: string;
+}): Promise<SendSmsResult> {
   const apiKey = process.env.AFROMESSAGE_API_KEY;
   if (!apiKey) {
     // Graceful skip: a missing key must never break the flow that queued the SMS.
     return { sent: false, skipped: true };
   }
 
-  const body: Record<string, unknown> = { to, message };
+  // Test mode: only listed numbers are texted, and the body can be replaced.
+  const allowed = smsTestRecipients();
+  if (allowed && !allowed.has(normalizePhone(to))) return { sent: false, notTestRecipient: true };
+  const body: Record<string, unknown> = { to, message: smsTestBodyEnabled() ? (testMessage ?? SMS_TEST_BODY) : message };
   if (process.env.AFROMESSAGE_SENDER_NAME) body.sender = process.env.AFROMESSAGE_SENDER_NAME;
   if (process.env.AFROMESSAGE_IDENTIFIER_ID) body.from = process.env.AFROMESSAGE_IDENTIFIER_ID;
 

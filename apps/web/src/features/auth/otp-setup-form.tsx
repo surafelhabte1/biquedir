@@ -1,10 +1,13 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Input, Notice } from "../../components/ui";
+import { Button, ConfirmationDialog, Field, Input, Notice } from "../../components/ui";
 import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.ts";
-import { requestCredentialOtp, verifyCredentialOtp } from "./credential-setup-actions";
+import { checkCredentialAccount, requestCredentialOtp, verifyCredentialOtp } from "./credential-setup-actions";
 import { useT } from "../../i18n/client";
+
+const passwordPage = (phone: string, token: string, reset: boolean) =>
+  `/configure-password?phone=${encodeURIComponent(phone)}&token=${encodeURIComponent(token)}${reset ? "&reset=1" : ""}`;
 
 export function OtpSetupForm({ initialPhone = "" }: { initialPhone?: string } = {}) {
   const t = useT();
@@ -14,17 +17,31 @@ export function OtpSetupForm({ initialPhone = "" }: { initialPhone?: string } = 
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The phone already has an account: ask before sending a code, and after the
+  // person agrees, the verified code leads to setting a new password.
+  const [askReset, setAskReset] = useState<null | { phone: string; token?: string }>(null);
+  const [resetConfirmed, setResetConfirmed] = useState(false);
+
+  async function sendOtp(verifiedPhone: string) {
+    setPending(true); setError("");
+    const result = await requestCredentialOtp(verifiedPhone);
+    setPending(false);
+    if (!result.ok) { setError(t(result.message)); return; }
+    setPhone(verifiedPhone);
+    setSent(true);
+  }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedPhone = EthiopianPhoneSchema.safeParse(phone.trim());
     if (!parsedPhone.success) { setError(t("Enter a valid registered phone number.")); return; }
     setPending(true); setError("");
-    const result = await requestCredentialOtp(parsedPhone.data);
+    const check = await checkCredentialAccount(parsedPhone.data);
     setPending(false);
-    if (!result.ok) { setError(t(result.message)); return; }
-    setPhone(parsedPhone.data);
-    setSent(true);
+    if (!check.ok) { setError(t(check.message)); return; }
+    if (check.accountExists) { setAskReset({ phone: parsedPhone.data }); return; }
+    setResetConfirmed(false);
+    await sendOtp(parsedPhone.data);
   }
 
   async function verify(event: FormEvent<HTMLFormElement>) {
@@ -33,9 +50,27 @@ export function OtpSetupForm({ initialPhone = "" }: { initialPhone?: string } = 
     setPending(true); setError("");
     const result = await verifyCredentialOtp(phone.trim(), code);
     setPending(false);
-    if (!result.ok) { setError(t(result.message)); return; }
+    if (!result.ok) {
+      if ("existingAccountToken" in result && result.existingAccountToken) {
+        // Agreed before the code was sent; otherwise (a password was set meanwhile) ask now.
+        if (resetConfirmed) router.push(passwordPage(phone.trim(), result.existingAccountToken, true));
+        else setAskReset({ phone: phone.trim(), token: result.existingAccountToken });
+        return;
+      }
+      setError(t(result.message));
+      return;
+    }
     if (!result.token) { setError(t("Phone verification did not complete. Request a new OTP.")); return; }
-    router.push(`/configure-password?phone=${encodeURIComponent(phone.trim())}&token=${encodeURIComponent(result.token)}`);
+    router.push(passwordPage(phone.trim(), result.token, resetConfirmed));
+  }
+
+  function confirmReset() {
+    if (!askReset) return;
+    const { phone: confirmedPhone, token } = askReset;
+    setAskReset(null);
+    setResetConfirmed(true);
+    if (token) router.push(passwordPage(confirmedPhone, token, true));
+    else void sendOtp(confirmedPhone);
   }
 
   return (
@@ -51,7 +86,15 @@ export function OtpSetupForm({ initialPhone = "" }: { initialPhone?: string } = 
       </>}
       {error && <Notice tone="error">{error}</Notice>}
       <Button type="submit" disabled={pending}>{pending ? t("Please wait...") : sent ? t("Verify phone") : t("Send OTP")}</Button>
-      {sent && <Button type="button" variant="ghost" disabled={pending} onClick={() => { setSent(false); setCode(""); setError(""); }}>{t("Change phone number")}</Button>}
+      {sent && <Button type="button" variant="ghost" disabled={pending} onClick={() => { setSent(false); setCode(""); setError(""); setResetConfirmed(false); }}>{t("Change phone number")}</Button>}
+      {askReset && <ConfirmationDialog
+        title={t("Account already exists")}
+        description={t("An account already exists for this phone number. Do you want to set a new password for it?")}
+        confirmLabel={t("Set new password")}
+        cancelLabel={t("Cancel")}
+        onCancel={() => setAskReset(null)}
+        onConfirm={confirmReset}
+      />}
     </form>
   );
 }

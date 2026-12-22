@@ -37,6 +37,7 @@ type CredentialSetupResponse = {
   message?: string | string[];
   token?: string;
   code?: string;
+  accountExists?: boolean;
 };
 
 class CredentialSetupHttpError extends Error {
@@ -115,6 +116,9 @@ export default function ForgetPassword() {
   >(null);
   const [isResettingExistingPassword, setIsResettingExistingPassword] =
     useState(false);
+  // The phone already has an account and the person chose to set a new password
+  // before the code was sent: the verified code then leads straight to that step.
+  const [resetConfirmed, setResetConfirmed] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
@@ -134,22 +138,45 @@ export default function ForgetPassword() {
     });
   };
 
-  const showExistingAccountConfirmation = (verifiedToken: string) => {
+  const goToNewPassword = (verifiedToken: string) => {
+    setToken(verifiedToken);
+    setExistingAccountResetToken(null);
+    setIsResettingExistingPassword(true);
+    setStep("password");
+  };
+
+  /**
+   * Asked before any code is sent (no token yet: agreeing sends the code), or after
+   * verifying when a password was set meanwhile (agreeing opens the password step).
+   */
+  const showExistingAccountConfirmation = (
+    forPhone: string,
+    verifiedToken?: string,
+  ) => {
     openConfirmationModal({
-      title: t(translateKey(en.common.confirmation)),
+      title: t(
+        translateKey(
+          en.auth.forgotPassword.existingAccountTitle,
+          "auth.forgotPassword.existingAccountTitle",
+        ),
+      ),
       content: t(
         translateKey(
           en.auth.forgotPassword.existingAccountConfirmation,
           "auth.forgotPassword.existingAccountConfirmation",
         ),
       ),
-      okButtonText: t(translateKey(en.auth.resetPassword.reset)),
+      okButtonText: t(
+        translateKey(
+          en.auth.forgotPassword.setNewPassword,
+          "auth.forgotPassword.setNewPassword",
+        ),
+      ),
       cancelButtonText: t(translateKey(en.common.cancel)),
       onOk: () => {
-        setToken(verifiedToken);
-        setExistingAccountResetToken(null);
-        setIsResettingExistingPassword(true);
-        setStep("password");
+        setResetConfirmed(true);
+        if (verifiedToken) goToNewPassword(verifiedToken);
+        else void requestCode(forPhone);
       },
       onCancel: () => {},
     });
@@ -158,6 +185,19 @@ export default function ForgetPassword() {
       showLoadingSpin: false,
       widthPercent: 90,
     });
+  };
+
+  const requestCode = async (forPhone: string) => {
+    setPending(true);
+    try {
+      await postCredentialSetup("otp/request", { phone: forPhone });
+      setPhone(forPhone);
+      setStep("otp");
+    } catch (error) {
+      showError(error, translateKey(en.auth.forgotPassword.error.requestAgain));
+    } finally {
+      setPending(false);
+    }
   };
 
   const sendOtp = async () => {
@@ -170,9 +210,17 @@ export default function ForgetPassword() {
     setPhoneError("");
     setPending(true);
     try {
-      await postCredentialSetup("otp/request", { phone: parsed.data.phone });
-      setPhone(parsed.data.phone);
-      setStep("otp");
+      // Checked before any SMS is sent, as on web.
+      const check = await postCredentialSetup("account-check", {
+        phone: parsed.data.phone,
+      });
+      setPending(false);
+      if (check.accountExists) {
+        showExistingAccountConfirmation(parsed.data.phone);
+        return;
+      }
+      setResetConfirmed(false);
+      await requestCode(parsed.data.phone);
     } catch (error) {
       showError(error, translateKey(en.auth.forgotPassword.error.requestAgain));
     } finally {
@@ -182,7 +230,7 @@ export default function ForgetPassword() {
 
   const verifyOtp = async () => {
     if (existingAccountResetToken) {
-      showExistingAccountConfirmation(existingAccountResetToken);
+      showExistingAccountConfirmation(phone, existingAccountResetToken);
       return;
     }
 
@@ -204,6 +252,10 @@ export default function ForgetPassword() {
           ),
         );
       }
+      if (resetConfirmed) {
+        goToNewPassword(result.token);
+        return;
+      }
       setToken(result.token);
       setStep("password");
     } catch (error) {
@@ -213,8 +265,12 @@ export default function ForgetPassword() {
         error.code === "ACCOUNT_ALREADY_EXISTS" &&
         error.token
       ) {
-        setExistingAccountResetToken(error.token);
-        showExistingAccountConfirmation(error.token);
+        if (resetConfirmed) {
+          goToNewPassword(error.token);
+        } else {
+          setExistingAccountResetToken(error.token);
+          showExistingAccountConfirmation(phone, error.token);
+        }
       } else {
         showError(
           error,
@@ -277,6 +333,7 @@ export default function ForgetPassword() {
     setToken("");
     setExistingAccountResetToken(null);
     setIsResettingExistingPassword(false);
+    setResetConfirmed(false);
     setCodeError("");
     setPhoneError("");
   };
@@ -320,8 +377,8 @@ export default function ForgetPassword() {
               )
             : isResettingExistingPassword
               ? translateKey(
-                  en.auth.resetPassword.description,
-                  "auth.resetPassword.description",
+                  en.auth.forgotPassword.resetExistingDescription,
+                  "auth.forgotPassword.resetExistingDescription",
                 )
               : translateKey(
                   en.auth.forgotPassword.description.password,

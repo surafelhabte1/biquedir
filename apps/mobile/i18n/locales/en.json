@@ -402,7 +402,7 @@
         "otp": "Enter the six-digit code sent to {{phone}}.",
         "password": "Choose a password with at least 8 characters, including an uppercase letter, a number, and a special character."
       },
-      "existingAccountConfirmation": "An account already exists for this phone number. Would you like to reset your password instead?",
+      "existingAccountConfirmation": "An account already exists for this phone number. Do you want to set a new password for it?",
       "phone": "Registered phone number",
       "phonePlaceholder": "09XXXXXXXX or +2519XXXXXXXX",
       "sendOtp": "Send OTP",
@@ -439,7 +439,10 @@
         "passwordUppercase": "Password must include an uppercase letter.",
         "passwordNumber": "Password must include a number.",
         "passwordSpecial": "Password must include a special character."
-      }
+      },
+      "existingAccountTitle": "Account already exists",
+      "setNewPassword": "Set new password",
+      "resetExistingDescription": "Set a new password for your account. Saving it signs your account out on every device."
     },
     "resetPassword": {
       "eyebrow": "Account recovery",

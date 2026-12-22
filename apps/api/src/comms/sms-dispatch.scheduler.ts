@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { prisma, withTenantTransaction } from "@biquedir/database";
 import { sendSms } from "./sms-sender.js";
+import { smsTestBodyEnabled, smsTestRecipients } from "./sms-test-mode.js";
 import { hasUnsupportedSmsMarkup } from "../platform/notifications/notification-template.catalog.js";
 
 const SWEEP_INTERVAL_MS = 20_000;
@@ -36,6 +37,7 @@ export class SmsDispatchScheduler implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private running = false;
   private warnedNoKey = false;
+  private announcedTestMode = false;
 
   onModuleInit() {
     this.timer = setInterval(() => void this.sweep(), SWEEP_INTERVAL_MS);
@@ -57,6 +59,12 @@ export class SmsDispatchScheduler implements OnModuleInit, OnModuleDestroy {
         this.warnedNoKey = true;
       }
       return;
+    }
+    if (!this.announcedTestMode) {
+      const recipients = smsTestRecipients();
+      if (recipients || smsTestBodyEnabled())
+        this.logger.warn(`SMS test mode: ${recipients ? `only ${recipients.size} test number(s) are texted` : "all numbers are texted"}${smsTestBodyEnabled() ? "; every SMS uses the test body" : ""}.`);
+      this.announcedTestMode = true;
     }
     this.running = true;
     try {
@@ -143,6 +151,9 @@ export class SmsDispatchScheduler implements OnModuleInit, OnModuleDestroy {
         }
         try {
           const res = await sendSms({ to: item.to, message: item.message });
+          if (res.notTestRecipient) {
+            return { id: item.id, data: { status: "SKIPPED", errorCode: "NOT_TEST_RECIPIENT", errorDetail: "SMS test mode: this number is not in SMS_TEST_RECIPIENTS." } };
+          }
           if (res.skipped) {
             // Key vanished mid-sweep — leave it to retry next time.
             return { id: item.id, data: { status: "QUEUED" } };
@@ -169,8 +180,9 @@ export class SmsDispatchScheduler implements OnModuleInit, OnModuleDestroy {
 
     const sent = results.filter((r) => r.data.status === "SENT").length;
     const failed = results.filter((r) => r.data.status === "FAILED").length;
-    if (sent || failed) {
-      this.logger.log(`SMS dispatch for tenant ${tenantId}: ${sent} sent, ${failed} failed.`);
+    const skipped = results.filter((r) => r.data.status === "SKIPPED").length;
+    if (sent || failed || skipped) {
+      this.logger.log(`SMS dispatch for tenant ${tenantId}: ${sent} sent, ${failed} failed${skipped ? `, ${skipped} skipped (not a test number)` : ""}.`);
     }
   }
 }
