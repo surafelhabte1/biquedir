@@ -5,17 +5,13 @@ import { apiRequest } from "@/src/services/api";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { useUserStore } from "@/src/store/auth.store";
 import { useQuery } from "@tanstack/react-query";
-import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import Svg, { Circle } from "react-native-svg";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import {
+  InfoRow,
   LoadingWorkspace,
   Metric,
   SectionTitle,
@@ -24,10 +20,12 @@ import {
 } from "./workspace-shared";
 import { scale } from "react-native-size-matters";
 import { formatWeekdayDate } from "../edir/contributions/types";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 
 type MemberSavingRound = {
   obligationId: string;
   roundNo: number | null;
+  dueDate?: string | null;
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
@@ -41,6 +39,10 @@ type MemberSavingCycle = {
   cycleName: string;
   cycleStatus: string;
   cycleParticipationId: string;
+  participationNo: number;
+  turnNo: number | null;
+  payoutStatus: "PENDING" | "PAID";
+  roundDetails?: MemberPayoutDetails;
   currency: string;
   myShare?: number;
   savingPerRound?: string;
@@ -61,6 +63,22 @@ type MemberSavingCycle = {
   rounds: MemberSavingRound[];
 };
 
+type MemberPayoutDetails = {
+  roundNo: number;
+  positionNo: number;
+  acquisitionMethod: "PURCHASED" | "NORMAL_SELECTION";
+  purchaseAmount: string | null;
+  scheduledDate: string | null;
+  roundStatus: string;
+  expectedPayoutAmount: string;
+  deductionsAmount: string;
+  netPayoutAmount: string;
+  payoutStatus: "PENDING" | "PARTIALLY_PAID" | "PAID";
+  paymentDate: string | null;
+  paymentMethod: string | null;
+  transactionReference: string | null;
+};
+
 function memberMoney(value: string, currency: string) {
   return new Intl.NumberFormat("en-ET", {
     style: "currency",
@@ -76,12 +94,10 @@ export function EqubMemberOverview({
 }: {
   tenantId: string;
   selectedCycleId?: string;
-  onOpenCollections: (cycle: {
-    cycleId: string;
-    cycleName: string;
-  }) => void;
+  onOpenCollections: (cycle: { cycleId: string; cycleName: string }) => void;
 }) {
   const { colors } = useTheme();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const userId = useUserStore((state) => state.userData.id);
   const memberName = useUserStore((state) => state.userData.name?.trim());
   const query = useQuery({
@@ -92,6 +108,8 @@ export function EqubMemberOverview({
       ),
     enabled: Boolean(tenantId && userId),
     retry: false,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   if (query.isLoading) return <LoadingWorkspace />;
@@ -195,18 +213,20 @@ export function EqubMemberOverview({
     Math.max(0, remainingFutureAdditional) +
     weightedSum((position) => position.additionalOutstandingAmount) +
     weightedSum((position) => position.penaltyOutstandingAmount);
-  const roundsPaid = Array.from({ length: roundsTotal }, (_, index) => index + 1)
-    .filter((roundNo) =>
-      positions.every((position) => {
-        const openedRound = position.rounds.find(
-          (round) => round.roundNo === roundNo,
-        );
-        return (
-          openedRound?.status === "PAID" ||
-          position.advancePaidRounds?.includes(roundNo) === true
-        );
-      }),
-    ).length;
+  const roundsPaid = Array.from(
+    { length: roundsTotal },
+    (_, index) => index + 1,
+  ).filter((roundNo) =>
+    positions.every((position) => {
+      const openedRound = position.rounds.find(
+        (round) => round.roundNo === roundNo,
+      );
+      return (
+        openedRound?.status === "PAID" ||
+        position.advancePaidRounds?.includes(roundNo) === true
+      );
+    }),
+  ).length;
   const roundsRemaining = Math.max(0, roundsTotal - roundsPaid);
   const paidPercent = roundsTotal ? (roundsPaid / roundsTotal) * 100 : 0;
   const dueRounds = new Map<number, { outstanding: number; status: string }>();
@@ -292,6 +312,152 @@ export function EqubMemberOverview({
           </View>
         );
       })}
+      <View
+        style={[
+          styles.card,
+          componentStyles.payoutSummaryCard,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          {translateKey(en.equb.memberOverview.payoutSummary)}
+        </Text>
+        {positions.map((position, index) => {
+          const paid = position.payoutStatus === "PAID";
+          const roundDetails = position.roundDetails;
+          return (
+            <View
+              key={position.cycleParticipationId}
+              style={[
+                componentStyles.payoutSummaryPosition,
+                index > 0 && {
+                  borderTopColor: colors.outlineVariant,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  paddingTop: 8,
+                },
+              ]}
+            >
+              <View style={componentStyles.payoutSummaryRow}>
+                <View style={componentStyles.payoutSummaryFields}>
+                  <View style={componentStyles.payoutSummaryField}>
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.payoutSummaryLabel,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {translateKey(en.equb.memberOverview.winningRound)}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.payoutSummaryValue,
+                        { color: colors.onSurface },
+                      ]}
+                    >
+                      {position.turnNo
+                        ? i18n.t(
+                            translateKey(en.equb.memberOverview.roundNumber),
+                            { number: position.turnNo },
+                          )
+                        : translateKey(en.equb.memberOverview.notAssigned)}
+                    </Text>
+                  </View>
+                  <View style={componentStyles.payoutSummaryField}>
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.payoutSummaryLabel,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {translateKey(en.equb.memberOverview.position)}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.payoutSummaryValue,
+                        { color: colors.onSurface },
+                      ]}
+                    >
+                      #{position.participationNo}
+                    </Text>
+                  </View>
+                </View>
+                <View style={componentStyles.payoutStatusField}>
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.payoutSummaryLabel,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {translateKey(en.equb.memberOverview.payoutStatus)}
+                  </Text>
+                  <View
+                    style={[
+                      componentStyles.payoutStatusBadge,
+                      {
+                        backgroundColor: paid
+                          ? colors.tertiaryContainer
+                          : colors.secondaryContainer,
+                      },
+                    ]}
+                  >
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.payoutStatusText,
+                        {
+                          color: paid
+                            ? colors.onTertiaryContainer
+                            : colors.onSecondaryContainer,
+                        },
+                      ]}
+                    >
+                      {translateKey(
+                        paid
+                          ? en.equb.memberOverview.payoutPaid
+                          : en.equb.memberOverview.payoutPending,
+                      )}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+              {roundDetails ? (
+                <Button
+                  title={translateKey(en.equb.memberOverview.viewDetails)}
+                  onPress={() =>
+                    openBottomSheet({
+                      snapPoints: "auto",
+                      fitToContents: true,
+                      children: (
+                        <PayoutDetailsSheet
+                          details={roundDetails}
+                          currency={position.currency}
+                        />
+                      ),
+                      containerStyle: {
+                        header: { paddingHorizontal: 10 },
+                        body: { paddingHorizontal: 20 },
+                      },
+                    })
+                  }
+                  mode={buttonMode.OUTLINE}
+                  tranparent
+                  textColor={colors.primary}
+                  style={componentStyles.viewDetailsButton}
+                  contentStyle={componentStyles.viewDetailsButtonContent}
+                />
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
       <View
         style={[
           styles.card,
@@ -442,10 +608,9 @@ export function EqubMemberOverview({
                       { color: colors.onSurface },
                     ]}
                   >
-                    {i18n.t(
-                      translateKey(en.equb.memberOverview.roundNumber),
-                      { number: roundNo },
-                    )}
+                    {i18n.t(translateKey(en.equb.memberOverview.roundNumber), {
+                      number: roundNo,
+                    })}
                   </Text>
                   <Text
                     disableTranslation
@@ -495,13 +660,165 @@ export function EqubMemberOverview({
               { color: colors.onSurfaceVariant },
             ]}
           >
-            {translateKey(
-              en.equb.memberOverview.noOpenedRoundsUnpaidBalance,
-            )}
+            {translateKey(en.equb.memberOverview.noOpenedRoundsUnpaidBalance)}
           </Text>
         )}
       </View>
     </ScrollView>
+  );
+}
+
+function formatPayoutDate(value: string) {
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+        date,
+      );
+}
+
+function detailStatusLabel(status: string) {
+  const statusKeys: Record<string, string> = {
+    SELECTED: en.equb.memberOverview.roundSelected,
+    AUTHORIZED: en.equb.memberOverview.roundAuthorized,
+    FULFILLED: en.equb.memberOverview.payoutPaid,
+    PARTIALLY_PAID: en.equb.memberOverview.payoutPartiallyPaid,
+    ORDER_ASSIGNED: en.equb.memberOverview.orderAssigned,
+  };
+  const key = statusKeys[status];
+  return key ? translateKey(key) : status.replaceAll("_", " ");
+}
+
+function payoutStatusLabel(status: MemberPayoutDetails["payoutStatus"]) {
+  if (status === "PAID") return translateKey(en.equb.memberOverview.payoutPaid);
+  if (status === "PARTIALLY_PAID") {
+    return translateKey(en.equb.memberOverview.payoutPartiallyPaid);
+  }
+  return translateKey(en.equb.memberOverview.payoutPending);
+}
+
+function paymentMethodLabel(method: string) {
+  if (method === "CASH") return translateKey(en.common.cash);
+  if (method === "MOBILE_TRANSFER") {
+    return translateKey(en.equb.memberOverview.mobileTransfer);
+  }
+  if (method === "BRANCH_TRANSFER") {
+    return translateKey(en.equb.memberOverview.branchTransfer);
+  }
+  return method.replaceAll("_", " ");
+}
+
+function PayoutDetailsSheet({
+  details,
+  currency,
+}: {
+  details: MemberPayoutDetails;
+  currency: string;
+}) {
+  const { colors } = useTheme();
+
+  return (
+    <View style={componentStyles.detailSheet}>
+      <View style={componentStyles.detailSection}>
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          {translateKey(en.equb.memberOverview.roundDetails)}
+        </Text>
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.winningRound)}
+          value={i18n.t(translateKey(en.equb.memberOverview.roundNumber), {
+            number: details.roundNo,
+          })}
+          compact
+        />
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.position)}
+          value={`#${details.positionNo}`}
+          compact
+        />
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.acquisitionMethod)}
+          value={translateKey(
+            details.acquisitionMethod === "PURCHASED"
+              ? en.equb.memberOverview.purchased
+              : en.equb.memberOverview.normalSelection,
+          )}
+          compact
+        />
+        {details.purchaseAmount !== null ? (
+          <InfoRow
+            label={translateKey(en.equb.memberOverview.purchaseAmount)}
+            value={memberMoney(details.purchaseAmount, currency)}
+            compact
+          />
+        ) : null}
+        {details.scheduledDate ? (
+          <InfoRow
+            label={translateKey(en.equb.memberOverview.scheduledDate)}
+            value={formatPayoutDate(details.scheduledDate)}
+            compact
+          />
+        ) : null}
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.roundStatus)}
+          value={detailStatusLabel(details.roundStatus)}
+          compact
+        />
+      </View>
+      <View style={componentStyles.detailSection}>
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          {translateKey(en.equb.memberOverview.payoutDetails)}
+        </Text>
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.expectedPayout)}
+          value={memberMoney(details.expectedPayoutAmount, currency)}
+          compact
+        />
+        {Number(details.deductionsAmount) > 0 ? (
+          <InfoRow
+            label={translateKey(en.equb.memberOverview.deductions)}
+            value={memberMoney(details.deductionsAmount, currency)}
+            compact
+          />
+        ) : null}
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.netPayout)}
+          value={memberMoney(details.netPayoutAmount, currency)}
+          compact
+        />
+        <InfoRow
+          label={translateKey(en.equb.memberOverview.payoutStatus)}
+          value={payoutStatusLabel(details.payoutStatus)}
+          compact
+        />
+        {details.paymentDate ? (
+          <InfoRow
+            label={translateKey(en.equb.memberOverview.paymentDate)}
+            value={formatPayoutDate(details.paymentDate)}
+            compact
+          />
+        ) : null}
+        {details.paymentMethod ? (
+          <InfoRow
+            label={translateKey(en.equb.memberOverview.paymentMethod)}
+            value={paymentMethodLabel(details.paymentMethod)}
+            compact
+          />
+        ) : null}
+        {details.transactionReference ? (
+          <InfoRow
+            label={translateKey(en.equb.memberOverview.transactionReference)}
+            value={details.transactionReference}
+            compact
+          />
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -521,6 +838,64 @@ const componentStyles = StyleSheet.create({
   roundCard: {
     padding: 12,
     borderRadius: 12,
+    gap: 8,
+  },
+  payoutSummaryCard: {
+    padding: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  payoutSummaryPosition: {
+    gap: 4,
+  },
+  payoutSummaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  payoutSummaryFields: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 8,
+  },
+  payoutSummaryField: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  payoutStatusField: {
+    alignItems: "flex-start",
+    gap: 2,
+  },
+  payoutSummaryLabel: {
+    fontSize: scale(9),
+  },
+  payoutSummaryValue: {
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  payoutStatusBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  payoutStatusText: {
+    fontSize: scale(9),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  viewDetailsButton: {
+    width: "100%",
+    marginBottom: 0,
+    marginTop: 10,
+  },
+  viewDetailsButtonContent: {
+    height: 40,
+  },
+  detailSheet: {
+    gap: 14,
+    paddingBottom: 8,
+  },
+  detailSection: {
     gap: 8,
   },
   roundProgress: {

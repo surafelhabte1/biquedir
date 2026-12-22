@@ -210,14 +210,22 @@ export function InfoRow({
   label,
   value,
   rightAccessory,
+  compact = false,
 }: {
   label: string | ReactElement;
   value: string | ReactElement | (() => ReactElement);
   rightAccessory?: ReactNode;
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.infoRow, { borderTopColor: colors.outlineVariant }]}>
+    <View
+      style={[
+        styles.infoRow,
+        compact && styles.compactInfoRow,
+        { borderTopColor: colors.outlineVariant },
+      ]}
+    >
       {label && typeof label === "string" ? (
         <Text
           disableTranslation
@@ -694,6 +702,10 @@ const styles = StyleSheet.create({
   infoRow: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingVertical: 10,
+  },
+  compactInfoRow: {
+    paddingTop: 5,
+    paddingBottom: 2,
   },
   infoLabel: {
     fontSize: scale(11),

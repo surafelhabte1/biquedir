@@ -345,9 +345,169 @@ export class MemberPortalService {
       // still shows on their overview; it is not filtered to only running ones.
       if (!participations.length) return { cycles: [] as unknown[] };
 
+      const participationIds = participations.map(
+        (participation) => participation.cycleParticipationId,
+      );
+      const cycleIds = [...new Set(
+        participations.map((participation) => participation.equbCycleId),
+      )];
+      // Draw payouts predate turn assignments and still own the paid state for those rounds.
+      const [activeTurnAssignments, payoutRecords] = await Promise.all([
+        tx.equbTurnAssignment.findMany({
+          where: {
+            tenantId,
+            cycleParticipationId: { in: participationIds },
+            status: "ACTIVE",
+          },
+          orderBy: { assignedAt: "desc" },
+          select: {
+            cycleParticipationId: true,
+            turnNo: true,
+            assignmentMethod: true,
+            equbpayoutauthorizationByEqubTurnAssignmentId: {
+              select: {
+                status: true,
+                authorizedAmount: true,
+                equbpayoutfulfillmentByPayoutAuthorizationId: {
+                  where: { status: { notIn: ["VOID", "REVERSED", "CANCELLED"] } },
+                  select: {
+                    fulfilledAmount: true,
+                    fulfillmentMethod: true,
+                    externalReference: true,
+                    fulfilledAt: true,
+                    createdAt: true,
+                  },
+                },
+              },
+            },
+          },
+        }),
+        tx.equbPayout.findMany({
+          where: {
+            tenantId,
+            equbCycleId: { in: cycleIds },
+            winnerPosition: { not: null },
+            status: { notIn: ["REVERSED", "CANCELLED", "VOID"] },
+          },
+          orderBy: { period: "desc" },
+          select: {
+            payoutId: true,
+            equbCycleId: true,
+            period: true,
+            winnerPosition: true,
+            status: true,
+            amount: true,
+            selectionMethod: true,
+            payoutDisbursements: {
+              where: { fulfilled: true },
+              orderBy: { fulfilledAt: "desc" },
+              select: {
+                amount: true,
+                fulfilledAt: true,
+                paymentMethod: true,
+                paymentReference: true,
+              },
+            },
+            turnTransfers: {
+              where: { status: "APPROVED" },
+              orderBy: { requestedAt: "desc" },
+              select: { salePrice: true },
+            },
+          },
+        }),
+      ]);
+      const payoutIds = payoutRecords.map((payout) => payout.payoutId);
+      const roundSaleRecords = payoutIds.length
+        ? await tx.equbCycleIncome.findMany({
+            where: {
+              tenantId,
+              payoutId: { in: payoutIds },
+              source: "ROUND_SALE",
+            },
+            orderBy: { createdAt: "desc" },
+            select: { payoutId: true, amount: true },
+          })
+        : [];
+      const roundSaleByPayout = new Map<string, Prisma.Decimal>();
+      for (const income of roundSaleRecords) {
+        if (income.payoutId && !roundSaleByPayout.has(income.payoutId)) {
+          roundSaleByPayout.set(income.payoutId, income.amount);
+        }
+      }
+      const turnAndPayoutByParticipation = new Map<
+        string,
+        { turnNo: number; payoutStatus: "PENDING" | "PAID" }
+      >();
+      const payoutByPosition = new Map<string, (typeof payoutRecords)[number]>();
+      for (const payout of payoutRecords) {
+        if (payout.winnerPosition === null) continue;
+        const key = `${payout.equbCycleId}:${payout.winnerPosition}`;
+        if (!payoutByPosition.has(key)) payoutByPosition.set(key, payout);
+      }
+      const assignmentsByParticipation = new Map<
+        string,
+        typeof activeTurnAssignments
+      >();
+      for (const assignment of activeTurnAssignments) {
+        const assignments =
+          assignmentsByParticipation.get(assignment.cycleParticipationId) ?? [];
+        assignments.push(assignment);
+        assignmentsByParticipation.set(assignment.cycleParticipationId, assignments);
+      }
+      for (const [cycleParticipationId, assignments] of assignmentsByParticipation) {
+        const latestAssignment = assignments[0];
+        if (!latestAssignment) continue;
+        const authorizations = assignments.flatMap(
+          (assignment) =>
+            assignment.equbpayoutauthorizationByEqubTurnAssignmentId,
+        );
+        const authorizedAmount = authorizations.reduce(
+          (total, authorization) => total.plus(authorization.authorizedAmount),
+          new Prisma.Decimal(0),
+        );
+        const fulfilledAmount = authorizations.reduce(
+          (total, authorization) =>
+            total.plus(
+              authorization.equbpayoutfulfillmentByPayoutAuthorizationId.reduce(
+                (sum, fulfillment) => sum.plus(fulfillment.fulfilledAmount),
+                new Prisma.Decimal(0),
+              ),
+            ),
+          new Prisma.Decimal(0),
+        );
+        const paid =
+          authorizations.length > 0 &&
+          (authorizations.some(
+            (authorization) => authorization.status === "FULFILLED",
+          ) || fulfilledAmount.greaterThanOrEqualTo(authorizedAmount));
+        turnAndPayoutByParticipation.set(cycleParticipationId, {
+          turnNo: latestAssignment.turnNo,
+          payoutStatus: paid ? "PAID" : "PENDING",
+        });
+      }
+
       const cycles = [];
       const totalRoundsByCycle = new Map<string, number>();
       for (const participation of participations) {
+        const turnAndPayout = turnAndPayoutByParticipation.get(
+          participation.cycleParticipationId,
+        );
+        const payout = payoutByPosition.get(
+          `${participation.equbCycleId}:${participation.participationNo}`,
+        );
+        const selectedPayout =
+          payout &&
+          (!turnAndPayout || payout.period >= turnAndPayout.turnNo)
+            ? payout
+            : undefined;
+        const turnNo =
+          selectedPayout?.period ?? turnAndPayout?.turnNo ?? null;
+        const payoutStatus: "PENDING" | "PAID" = selectedPayout
+          ? selectedPayout.status === "FULFILLED" ||
+            turnAndPayout?.payoutStatus === "PAID"
+            ? "PAID"
+            : "PENDING"
+          : turnAndPayout?.payoutStatus ?? "PENDING";
         const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
           where: { tenantId, equbCycleId: participation.equbCycleId },
           orderBy: { versionNo: "desc" },
@@ -462,6 +622,144 @@ export class MemberPortalService {
             round.status = "IN_REVIEW";
           }
         }
+        const assignedTurn =
+          assignmentsByParticipation.get(participation.cycleParticipationId)?.[0];
+        const scheduledRound = rounds.find((round) => round.roundNo === turnNo);
+        let roundDetails:
+          | {
+              roundNo: number;
+              positionNo: number;
+              acquisitionMethod: "PURCHASED" | "NORMAL_SELECTION";
+              purchaseAmount: string | null;
+              scheduledDate: string | null;
+              roundStatus: string;
+              expectedPayoutAmount: string;
+              deductionsAmount: string;
+              netPayoutAmount: string;
+              payoutStatus: "PENDING" | "PARTIALLY_PAID" | "PAID";
+              paymentDate: string | null;
+              paymentMethod: string | null;
+              transactionReference: string | null;
+            }
+          | undefined;
+        if (selectedPayout) {
+          const expectedPayout = new Prisma.Decimal(selectedPayout.amount);
+          const paidAmount = selectedPayout.payoutDisbursements.reduce(
+            (total, disbursement) =>
+              total.plus(disbursement.amount ?? new Prisma.Decimal(0)),
+            new Prisma.Decimal(0),
+          );
+          const deductions = new Prisma.Decimal(0);
+          const netPayout = Prisma.Decimal.max(
+            new Prisma.Decimal(0),
+            expectedPayout.minus(deductions),
+          );
+          const latestDisbursement = selectedPayout.payoutDisbursements[0];
+          const purchaseAmount =
+            selectedPayout.turnTransfers[0]?.salePrice ??
+            roundSaleByPayout.get(selectedPayout.payoutId) ??
+            null;
+          const purchased =
+            purchaseAmount !== null || selectedPayout.selectionMethod === "SOLD";
+          const paid =
+            selectedPayout.status === "FULFILLED" ||
+            paidAmount.greaterThanOrEqualTo(netPayout);
+          roundDetails = {
+            roundNo: selectedPayout.period,
+            positionNo: participation.participationNo,
+            acquisitionMethod: purchased ? "PURCHASED" : "NORMAL_SELECTION",
+            purchaseAmount: purchaseAmount?.toString() ?? null,
+            scheduledDate:
+              rounds.find((round) => round.roundNo === selectedPayout.period)
+                ?.dueDate ?? null,
+            roundStatus: selectedPayout.status,
+            expectedPayoutAmount: expectedPayout.toString(),
+            deductionsAmount: deductions.toString(),
+            netPayoutAmount: netPayout.toString(),
+            payoutStatus: paid
+              ? "PAID"
+              : paidAmount.greaterThan(0)
+                ? "PARTIALLY_PAID"
+                : "PENDING",
+            paymentDate: latestDisbursement?.fulfilledAt?.toISOString() ?? null,
+            paymentMethod: latestDisbursement?.paymentMethod ?? null,
+            transactionReference:
+              latestDisbursement?.paymentReference ?? null,
+          };
+        } else if (assignedTurn && turnAndPayout) {
+          const authorizations =
+            assignedTurn.equbpayoutauthorizationByEqubTurnAssignmentId;
+          const expectedAuthorized = authorizations.reduce(
+            (total, authorization) =>
+              total.plus(authorization.authorizedAmount),
+            new Prisma.Decimal(0),
+          );
+          const paidAmount = authorizations.reduce(
+            (total, authorization) =>
+              total.plus(
+                authorization.equbpayoutfulfillmentByPayoutAuthorizationId.reduce(
+                  (sum, fulfillment) =>
+                    sum.plus(fulfillment.fulfilledAmount),
+                  new Prisma.Decimal(0),
+                ),
+              ),
+            new Prisma.Decimal(0),
+          );
+          const expectedPayout = expectedAuthorized.greaterThan(0)
+            ? expectedAuthorized
+            : new Prisma.Decimal(savingPerRound).mul(totalRounds);
+          const deductions = new Prisma.Decimal(0);
+          const netPayout = Prisma.Decimal.max(
+            new Prisma.Decimal(0),
+            expectedPayout.minus(deductions),
+          );
+          const fulfillments = authorizations
+            .flatMap(
+              (authorization) =>
+                authorization.equbpayoutfulfillmentByPayoutAuthorizationId,
+            )
+            .sort(
+              (first, second) =>
+                (second.fulfilledAt?.getTime() ?? second.createdAt.getTime()) -
+                (first.fulfilledAt?.getTime() ?? first.createdAt.getTime()),
+            );
+          const latestFulfillment = fulfillments[0];
+          const paid =
+            authorizations.some(
+              (authorization) => authorization.status === "FULFILLED",
+            ) ||
+            (netPayout.greaterThan(0) &&
+              paidAmount.greaterThanOrEqualTo(netPayout));
+          const purchased = /PURCHAS|BUY|TRANSFER|SOLD/i.test(
+            assignedTurn.assignmentMethod,
+          );
+          roundDetails = {
+            roundNo: assignedTurn.turnNo,
+            positionNo: participation.participationNo,
+            acquisitionMethod: purchased ? "PURCHASED" : "NORMAL_SELECTION",
+            purchaseAmount: null,
+            scheduledDate: scheduledRound?.dueDate ?? null,
+            roundStatus: paid
+              ? "FULFILLED"
+              : paidAmount.greaterThan(0)
+                ? "PARTIALLY_PAID"
+                : authorizations.length
+                  ? "AUTHORIZED"
+                  : "ORDER_ASSIGNED",
+            expectedPayoutAmount: expectedPayout.toString(),
+            deductionsAmount: deductions.toString(),
+            netPayoutAmount: netPayout.toString(),
+            payoutStatus: paid
+              ? "PAID"
+              : paidAmount.greaterThan(0)
+                ? "PARTIALLY_PAID"
+                : "PENDING",
+            paymentDate: latestFulfillment?.fulfilledAt?.toISOString() ?? null,
+            paymentMethod: latestFulfillment?.fulfillmentMethod ?? null,
+            transactionReference:
+              latestFulfillment?.externalReference ?? null,
+          };
+        }
 
         // Penalties charged to this position, net of anything already paid against them.
         const penaltyTotals = await tx.$queryRaw<Array<{ charged: string; paid: string }>>`
@@ -526,6 +824,9 @@ export class MemberPortalService {
           cycleStatus: participation.equbCycleRef.lifecycleStatus,
           cycleParticipationId: participation.cycleParticipationId,
           participationNo: participation.participationNo,
+          turnNo,
+          payoutStatus,
+          roundDetails,
           contributionFraction: Number(participation.contributionFraction),
           myShare: participation.myShare,
           isCoMember: participation.isCoMember,
