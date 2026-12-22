@@ -3,6 +3,8 @@ import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity
 import { Text } from "@/src/components/ui/text";
 import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
 import { statusColors as lightStatusColors } from "@/src/themes/light-theme";
+import { OverviewViewToggle } from "@/src/components/common/overview-view-toggle";
+import { useOverviewViewStore } from "@/src/store/overview-view.store";
 import {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
@@ -85,17 +87,50 @@ const stepDestinations: Record<
   },
 };
 
-const ringSize = 112;
+const ringSize = 96;
 const ringCenter = ringSize / 2;
-const ringRadius = 42;
-const ringStrokeWidth = 12;
+const ringRadius = 36;
+const ringStrokeWidth = 10;
 const ringCircumference = 2 * Math.PI * ringRadius;
 
 const overviewStyles = StyleSheet.create({
+  content: {
+    padding: 14,
+    paddingBottom: 24,
+    gap: 10,
+  },
+  dashboardHeader: {
+    gap: 8,
+    marginBottom: 4,
+  },
+  metricToggleHeader: {
+    alignItems: "flex-end",
+  },
+  metrics: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  metricList: {
+    gap: 8,
+  },
+  card: {
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    gap: 8,
+  },
+  cardTitle: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  cardBody: {
+    fontSize: scale(11),
+    lineHeight: scale(17),
+  },
   roundProgress: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
+    gap: 10,
   },
   roundChart: {
     width: ringSize,
@@ -109,8 +144,8 @@ const overviewStyles = StyleSheet.create({
     justifyContent: "center",
   },
   roundTotal: {
-    fontSize: scale(20),
-    lineHeight: 25,
+    fontSize: scale(18),
+    lineHeight: 22,
     fontFamily: "PlusJakartaSansBold",
   },
   roundUnit: {
@@ -120,19 +155,19 @@ const overviewStyles = StyleSheet.create({
   },
   roundLegend: {
     flex: 1,
-    gap: 10,
+    gap: 7,
   },
   roundLegendRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 6,
   },
   roundLegendLabel: {
     flexDirection: "row",
     alignItems: "center",
     flexShrink: 1,
-    gap: 7,
+    gap: 6,
   },
   roundLegendDot: {
     width: 8,
@@ -140,28 +175,28 @@ const overviewStyles = StyleSheet.create({
     borderRadius: 4,
   },
   roundLegendText: {
-    fontSize: scale(11),
+    fontSize: scale(10.5),
     fontFamily: "PlusJakartaSansMedium",
   },
   roundLegendValue: {
-    fontSize: scale(11),
+    fontSize: scale(10.5),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   stepRow: {
-    minHeight: 46,
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 10,
+    gap: 8,
   },
   stepLabel: {
     flex: 1,
-    fontSize: scale(12),
+    fontSize: scale(11),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   stepBadge: {
-    paddingHorizontal: scale(9),
-    paddingVertical: scale(4),
+    paddingHorizontal: scale(8),
+    paddingVertical: scale(3),
     borderRadius: scale(999),
   },
   stepBadgeText: {
@@ -169,7 +204,7 @@ const overviewStyles = StyleSheet.create({
     fontFamily: "PlusJakartaSansSemiBold",
   },
   stepsComplete: {
-    fontSize: scale(12),
+    fontSize: scale(11),
     fontFamily: "PlusJakartaSansMedium",
   },
 });
@@ -187,6 +222,7 @@ export function EqubOverview({
 }) {
   const theme = useTheme();
   const { colors } = theme;
+  const overviewView = useOverviewViewStore((state) => state.view);
   const { workspace, cycle, overview } = data;
 
   if (!workspace) {
@@ -201,22 +237,22 @@ export function EqubOverview({
   }
   if (!cycle || !overview) {
     return (
-      <View style={styles.content}>
+      <View style={[styles.content, overviewStyles.content]}>
         <View
           style={[
-            styles.card,
+            overviewStyles.card,
             { backgroundColor: colors.surface, borderColor: colors.outline },
           ]}
         >
           <Text
             disableTranslation
-            style={[styles.cardTitle, { color: colors.onSurface }]}
+            style={[overviewStyles.cardTitle, { color: colors.onSurface }]}
           >
             {translateKey(en.equb.overviewtsx.noCurrentCycle)}
           </Text>
           <Text
             disableTranslation
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
+            style={[overviewStyles.cardBody, { color: colors.onSurfaceVariant }]}
           >
             {translateKey(
               en.equb.overviewtsx
@@ -356,7 +392,7 @@ export function EqubOverview({
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, overviewStyles.content]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
@@ -367,25 +403,36 @@ export function EqubOverview({
         />
       }
     >
-      <View style={styles.dashboardHeader}>
-        {metricRows.map((row, rowIndex) => (
-          <View key={`metric-row-${rowIndex}`} style={styles.metrics}>
-            {row.map((metric) => (
-              <Metric key={metric.label} {...metric} />
+      <View style={overviewStyles.dashboardHeader}>
+        <View style={overviewStyles.metricToggleHeader}>
+          <OverviewViewToggle />
+        </View>
+        {overviewView === "grid" ? (
+          metricRows.map((row, rowIndex) => (
+            <View key={`metric-row-${rowIndex}`} style={overviewStyles.metrics}>
+              {row.map((metric) => (
+                <Metric key={metric.label} {...metric} compact />
+              ))}
+            </View>
+          ))
+        ) : (
+          <View style={overviewStyles.metricList}>
+            {metrics.map((metric) => (
+              <Metric key={metric.label} {...metric} compact layout="list" />
             ))}
           </View>
-        ))}
+        )}
       </View>
 
       <View
         style={[
-          styles.card,
+          overviewStyles.card,
           { backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
       >
         <Text
           disableTranslation
-          style={[styles.cardTitle, { color: colors.onSurface }]}
+          style={[overviewStyles.cardTitle, { color: colors.onSurface }]}
         >
           {translateKey(en.equb.overviewtsx.roundProgress)}
         </Text>
@@ -478,13 +525,13 @@ export function EqubOverview({
 
       <View
         style={[
-          styles.card,
+          overviewStyles.card,
           { backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
       >
         <Text
           disableTranslation
-          style={[styles.cardTitle, { color: colors.onSurface }]}
+          style={[overviewStyles.cardTitle, { color: colors.onSurface }]}
         >
           {translateKey(en.equb.overviewtsx.nextSteps)}
         </Text>

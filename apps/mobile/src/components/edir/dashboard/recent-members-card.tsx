@@ -20,6 +20,7 @@ export function RecentMembersCard({
   return (
     <DashboardCard
       title={translateKey(en.edir.dashboard.recentlyAddedMembers)}
+      compact
       description={translateKey(
         en.edir.dashboard.latestEntriesInTheMembershipRegister,
       )}
@@ -81,11 +82,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 8,
+    paddingTop: 6,
   },
-  copy: { flex: 1, gap: 2 },
-  title: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  detail: { fontSize: scale(11) },
+  copy: { flex: 1, gap: 1 },
+  title: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
+  detail: { fontSize: scale(10) },
 });

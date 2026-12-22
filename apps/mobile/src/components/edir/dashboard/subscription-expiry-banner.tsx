@@ -14,7 +14,7 @@ export function SubscriptionExpiryBanner({ expiry }: { expiry: EdirDashboard["su
   if (!expiry || typeof days !== "number" || days < 0 || days > 10) return null;
   return (
     <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: tone.bg }]}>
-      <CalendarClock size={20} color={tone.fg} />
+      <CalendarClock size={18} color={tone.fg} />
       <View style={styles.copy}>
         <Text disableTranslation style={[styles.title, { color: tone.fg }]}>
           {translateKey(en.edir.dashboard.edirPlanExpiresIn)} {days} {days === 1 ? "day" : "days"}
@@ -30,8 +30,8 @@ export function SubscriptionExpiryBanner({ expiry }: { expiry: EdirDashboard["su
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, padding: 12 },
+  banner: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, padding: 10 },
   copy: { flex: 1, gap: 2 },
-  title: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
-  body: { fontSize: scale(11), lineHeight: scale(16) },
+  title: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  body: { fontSize: scale(10), lineHeight: scale(14) },
 });

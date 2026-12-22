@@ -94,6 +94,7 @@ export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
   return (
     <DashboardCard
       title={translateKey(en.edir.dashboard.monthlyCashFlow)}
+      compact
       description={
         expanded
           ? undefined
@@ -177,20 +178,20 @@ export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
 }
 
 const styles = StyleSheet.create({
-  totals: { gap: 8 },
-  total: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 2 },
-  caption: { fontSize: scale(11) },
-  totalValue: { fontSize: scale(15), fontFamily: "PlusJakartaSansBold" },
-  month: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
-  monthTitle: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  series: { flexDirection: "row", alignItems: "center", gap: 8 },
-  seriesLabel: { width: scale(54), fontSize: scale(11) },
-  track: { flex: 1, height: 8, borderRadius: 8, overflow: "hidden" },
+  totals: { gap: 6 },
+  total: { borderWidth: 1, borderRadius: 10, padding: 8, gap: 2 },
+  caption: { fontSize: scale(10) },
+  totalValue: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+  month: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 5 },
+  monthTitle: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
+  series: { flexDirection: "row", alignItems: "center", gap: 6 },
+  seriesLabel: { width: scale(50), fontSize: scale(10) },
+  track: { flex: 1, height: 6, borderRadius: 6, overflow: "hidden" },
   bar: { height: "100%", borderRadius: 8 },
   seriesValue: {
-    minWidth: scale(84),
+    minWidth: scale(78),
     textAlign: "right",
-    fontSize: scale(11),
+    fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
   },
 });

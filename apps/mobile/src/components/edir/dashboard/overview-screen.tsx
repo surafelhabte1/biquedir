@@ -119,6 +119,6 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
+  content: { padding: 14, paddingBottom: 24, gap: 10 },
   loading: { minHeight: 200 },
 });

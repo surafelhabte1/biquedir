@@ -37,6 +37,7 @@ export function AttentionCard({
   return (
     <DashboardCard
       title={label}
+      compact
       accessory={
         <View style={[styles.badge, { backgroundColor: toneColors.bg }]}>
           <Text
@@ -78,7 +79,7 @@ export function AttentionCard({
                 {item.detail}
               </Text>
             </View>
-            <ChevronRight size={16} color={colors.onSurfaceVariant} />
+            <ChevronRight size={14} color={colors.onSurfaceVariant} />
           </TouchableOpacity>
         ))
       ) : count > 0 ? (
@@ -93,7 +94,7 @@ export function AttentionCard({
         </Text>
       ) : (
         <View style={styles.clear}>
-          <CheckCircle2 size={16} color={colors.primary} />
+          <CheckCircle2 size={14} color={colors.primary} />
           <Text
             disableTranslation
             style={[styles.detail, { color: colors.onSurfaceVariant }]}
@@ -108,22 +109,22 @@ export function AttentionCard({
 
 const styles = StyleSheet.create({
   badge: {
-    minWidth: 32,
+    minWidth: 28,
     borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     alignItems: "center",
   },
-  badgeText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  badgeText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 7,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 8,
+    paddingTop: 6,
   },
-  copy: { flex: 1, gap: 2 },
-  title: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  detail: { fontSize: scale(11), lineHeight: scale(16) },
-  clear: { flexDirection: "row", alignItems: "center", gap: 6 },
+  copy: { flex: 1, gap: 1 },
+  title: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
+  detail: { fontSize: scale(10), lineHeight: scale(14) },
+  clear: { flexDirection: "row", alignItems: "center", gap: 5 },
 });

@@ -23,6 +23,8 @@
     "all": "All",
     "show": "Show",
     "hide": "Hide",
+    "gridView": "Grid view",
+    "listView": "List view",
     "showLess": "Show less",
     "invalidEmailAddress": "Invalid email address",
     "newPasswordsDoNotMatch": "New passwords do not match",

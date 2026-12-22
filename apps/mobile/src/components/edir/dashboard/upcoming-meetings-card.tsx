@@ -21,6 +21,7 @@ export function UpcomingMeetingsCard({
   return (
     <DashboardCard
       title={translateKey(en.edir.dashboard.upcomingMeetings)}
+      compact
       description={translateKey(
         en.edir.dashboard.theNextScheduledMeetingsForThisEdir,
       )}
@@ -50,7 +51,7 @@ export function UpcomingMeetingsCard({
                 { backgroundColor: colors.secondaryContainer },
               ]}
             >
-              <CalendarDays size={16} color={colors.primary} />
+              <CalendarDays size={14} color={colors.primary} />
             </View>
             <View style={styles.copy}>
               <Text
@@ -86,18 +87,18 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 8,
+    paddingTop: 6,
   },
   icon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },
-  copy: { flex: 1, gap: 2 },
-  title: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  detail: { fontSize: scale(11) },
+  copy: { flex: 1, gap: 1 },
+  title: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
+  detail: { fontSize: scale(10) },
 });
