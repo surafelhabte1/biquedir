@@ -232,6 +232,7 @@ export class MemberPortalService {
             return !!registrationDate && !!meeting.scheduledAt && meeting.scheduledAt >= registrationDate;
           }).slice(0, 10).flatMap((meeting) => meeting.scheduledAt ? [{
             meetingId: meeting.edirMeetingId,
+            workspaceId: meeting.edirWorkspaceId,
             workspaceName: meeting.edirWorkspaceRef.name,
             title: meeting.title,
             meetingType: meeting.meetingType,

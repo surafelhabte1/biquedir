@@ -1820,6 +1820,8 @@
     },
     "memberOverview": {
       "title": "My EDIR overview",
+      "welcome": "Welcome",
+      "welcomeMember": "Welcome, {{name}}",
       "description": "Your memberships, household, payments, and upcoming activities.",
       "unavailable": "Member overview unavailable",
       "accessRequired": "Select an EDIR member workspace and sign in to view your overview.",
@@ -1839,6 +1841,7 @@
       "contributionPosition": "My contribution position",
       "contributionDescription": "Your payment totals and the next scheduled due date.",
       "viewContributions": "View contributions",
+      "viewMeeting": "View meeting",
       "totalScheduled": "Total scheduled",
       "paidToDate": "Paid to date",
       "unpaidBalance": "Unpaid balance",

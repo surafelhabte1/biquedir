@@ -36,6 +36,7 @@ export interface EdirMemberDashboard {
   contributions: { dueDate: string; createdAt: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string; obligationType?: string }[];
   upcomingMeetings: {
     meetingId: string;
+    workspaceId: string;
     workspaceName: string;
     title: string;
     meetingType: string;

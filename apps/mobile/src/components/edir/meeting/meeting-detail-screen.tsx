@@ -112,9 +112,13 @@ function MeetingCloseCodeModal({
 
 export function MeetingDetailScreen() {
   const { colors } = useTheme();
+  const { meetingId, workspaceId: routeWorkspaceId } = useLocalSearchParams<{
+    meetingId: string;
+    workspaceId?: string;
+  }>();
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
-  const selectedWorkspaceId = tenant?.workspaceId;
+  const selectedWorkspaceId = routeWorkspaceId ?? tenant?.workspaceId;
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -127,7 +131,6 @@ export function MeetingDetailScreen() {
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
   );
-  const { meetingId } = useLocalSearchParams<{ meetingId: string }>();
   const workspaceQuery = useQuery({
     queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
     queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),

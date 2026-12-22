@@ -1017,6 +1017,8 @@
     },
     "memberOverview": {
       "title": "የእኔ ዕድር አጠቃላይ እይታ",
+      "welcome": "እንኳን ደህና መጡ",
+      "welcomeMember": "እንኳን ደህና መጡ፣ {{name}}",
       "description": "የእርስዎ አባልነት፣ ቤተሰብ፣ ክፍያዎች እና መጪ እንቅስቃሴዎች።",
       "unavailable": "የአባል አጠቃላይ እይታ አይገኝም",
       "accessRequired": "አጠቃላይ እይታዎን ለማየት የዕድር አባል የሥራ ቦታ ይምረጡ እና ይግቡ።",
@@ -1036,6 +1038,7 @@
       "contributionPosition": "የእኔ መዋጮ ሁኔታ",
       "contributionDescription": "የክፍያዎ ድምሮች እና ቀጣዩ የክፍያ ቀን።",
       "viewContributions": "መዋጮዎችን ይመልከቱ",
+      "viewMeeting": "ስብሰባውን ይመልከቱ",
       "totalScheduled": "ጠቅላላ የታቀደ ክፍያ",
       "paidToDate": "እስከ አሁን የተከፈለ",
       "unpaidBalance": "ያልተከፈለ ቀሪ ሂሳብ",

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback } from "react";
 import {
   Pressable,
@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
 import {
   CalendarDays,
   ChevronRight,
@@ -35,7 +36,7 @@ import { useTenantStore } from "@/src/store/tenant.store";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { DashboardCard, DashboardEmpty } from "./dashboard-card";
 import { money, typeLabel, useToneColors, type DashboardTone } from "./format";
-import { obligationTypeName } from "../contributions/types";
+import { formatWeekdayDate, obligationTypeName } from "../contributions/types";
 import { meetingTypeLabel } from "../meeting/meeting-labels";
 import { memberOverviewSummary } from "./member-overview-model";
 
@@ -63,26 +64,41 @@ function Metric({
         { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: accent.bg }]}>
-        <Icon size={20} color={accent.fg} />
+      <View style={styles.metricSummary}>
+        <View style={[styles.icon, { backgroundColor: accent.bg }]}>
+          <Icon size={16} color={accent.fg} />
+        </View>
+        <View style={styles.metricCopy}>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.metricValue, { color: accent.fg }]}
+          >
+            {value}
+          </Text>
+          <Text
+            disableTranslation
+            numberOfLines={2}
+            style={[styles.metricLabel, { color: colors.onSurface }]}
+          >
+            {label}
+          </Text>
+        </View>
       </View>
-      <Text
-        disableTranslation
-        variant="titleLarge"
-        style={[styles.bold, { color: accent.fg }]}
+      <View
+        style={[
+          styles.metricHintBadge,
+          { backgroundColor: colors.surfaceVariant },
+        ]}
       >
-        {value}
-      </Text>
-      <Text disableTranslation style={styles.bold}>
-        {label}
-      </Text>
-      <Text
-        disableTranslation
-        variant="bodySmall"
-        style={{ color: colors.onSurfaceVariant }}
-      >
-        {hint}
-      </Text>
+        <Text
+          disableTranslation
+          numberOfLines={2}
+          style={[styles.metricHint, { color: colors.onSurfaceVariant }]}
+        >
+          {hint}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -149,9 +165,7 @@ export function MemberEdirOverviewScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title={
-          data?.memberName || data?.personName || tenant?.name || label("title")
-        }
+        title={tenant?.name || label("title")}
         showBackIcon={false}
         actions={
           enabled
@@ -190,10 +204,14 @@ export function MemberEdirOverviewScreen() {
         >
           <View style={styles.intro}>
             <Text disableTranslation variant="titleLarge" style={styles.bold}>
-              {label("title")}
+              {data.memberName || data.personName
+                ? label("welcomeMember", {
+                    name: data.memberName || data.personName,
+                  })
+                : label("welcome")}
             </Text>
             <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
-              {label("description")}
+              {formatWeekdayDate(new Date().toISOString())}
             </Text>
           </View>
           {query.isError ? (
@@ -233,7 +251,7 @@ export function MemberEdirOverviewScreen() {
               label={label("unpaidContributions")}
               value={
                 summary.financialDataAvailable
-                  ? money(summary.outstanding)
+                  ? money(summary.outstanding, false)
                   : "—"
               }
               hint={
@@ -248,7 +266,7 @@ export function MemberEdirOverviewScreen() {
               label={label("unpaidFees")}
               value={
                 summary.financialDataAvailable
-                  ? money(summary.penaltyBalance)
+                  ? money(summary.penaltyBalance, false)
                   : "—"
               }
               hint={
@@ -272,15 +290,15 @@ export function MemberEdirOverviewScreen() {
               <>
                 <InfoRow
                   label={label("totalScheduled")}
-                  value={money(summary.scheduled)}
+                  value={money(summary.scheduled, false)}
                 />
                 <InfoRow
                   label={label("paidToDate")}
-                  value={money(summary.paid)}
+                  value={money(summary.paid, false)}
                 />
                 <InfoRow
                   label={label("unpaidBalance")}
-                  value={money(summary.outstanding)}
+                  value={money(summary.outstanding, false)}
                 />
                 {summary.nextDueDate ? (
                   <InfoRow
@@ -369,6 +387,19 @@ export function MemberEdirOverviewScreen() {
                             label={label("location")}
                             value={meeting.location || label("locationNotSet")}
                           />
+                          <Button
+                            title={label("viewMeeting")}
+                            mode={buttonMode.OUTLINE}
+                            onPress={() => {
+                              router.push({
+                                pathname: "/edir/meeting/[meetingId]",
+                                params: {
+                                  meetingId: meeting.meetingId,
+                                  workspaceId: meeting.workspaceId,
+                                },
+                              } as Href);
+                            }}
+                          />
                         </View>
                       ),
                     })
@@ -425,7 +456,10 @@ export function MemberEdirOverviewScreen() {
                     label={label("dueDate")}
                     value={dateLabel(item.dueDate)}
                   />
-                  <InfoRow label={label("amount")} value={money(item.amount)} />
+                  <InfoRow
+                    label={label("amount")}
+                    value={money(item.amount, false)}
+                  />
                   <Text
                     disableTranslation
                     style={{
@@ -453,23 +487,56 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: 16, paddingBottom: 32, gap: 16 },
   intro: { gap: 8 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   metric: {
     flexBasis: "45%",
     flexGrow: 1,
+    minHeight: 92,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 12,
+    padding: 12,
+    paddingBottom: 6,
+    gap: 5,
+  },
+  metricSummary: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
+  metricCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
   icon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
   bold: { fontFamily: "PlusJakartaSansSemiBold" },
+  metricValue: {
+    fontSize: scale(16),
+    lineHeight: scale(20),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  metricLabel: {
+    fontSize: scale(10.5),
+    lineHeight: scale(14),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  metricHint: {
+    fontSize: scale(10),
+    lineHeight: scale(12),
+    textAlign: "left",
+  },
+  metricHintBadge: {
+    alignSelf: "stretch",
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",

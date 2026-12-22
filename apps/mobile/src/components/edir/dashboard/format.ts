@@ -7,13 +7,13 @@ import { translateKey } from "@/i18n/translationUtil";
 import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
 import { statusColors as lightStatusColors } from "@/src/themes/light-theme";
 
-export function money(value?: string | number | null) {
+export function money(value?: string | number | null, includeCurrency = true) {
   const amount = Number(value);
-  return `ETB ${
+  const formattedAmount =
     Number.isFinite(amount)
       ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : "0.00"
-  }`;
+      : "0.00";
+  return includeCurrency ? `ETB ${formattedAmount}` : formattedAmount;
 }
 
 export function formatDate(value?: string | null) {
