@@ -1,11 +1,41 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Body, Controller, Header, Post } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Header,
+  Post,
+} from "@nestjs/common";
 import { PlatformValidation, SharedValidation } from "@biquedir/validation";
 import { prisma } from "@biquedir/database";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
 @Controller("api/registration-requests")
 export class RegistrationController {
+  @Post("pending-status")
+  @Header("Cache-Control", "no-store")
+  async pendingStatus(@Body() body: unknown) {
+    const phone = body && typeof body === "object"
+      ? SharedValidation.EthiopianPhoneSchema.safeParse((body as Record<string, unknown>).phone)
+      : null;
+    if (!phone?.success) throw new BadRequestException("Enter a valid Ethiopian mobile number.");
+    const phoneDigits = phone.data.replace(/\D/g, "");
+    const rows = await prisma.$queryRaw<{ pending: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1
+        FROM platform.registration_request r
+        WHERE r.status = 'PENDING'
+          AND CASE
+            WHEN regexp_replace(r.administrator_phone, '[^0-9]', '', 'g') LIKE '0%'
+              THEN '251' || substr(regexp_replace(r.administrator_phone, '[^0-9]', '', 'g'), 2)
+            ELSE regexp_replace(r.administrator_phone, '[^0-9]', '', 'g')
+          END = ${phoneDigits}
+      ) AS pending
+    `;
+    return { pending: rows[0]?.pending === true };
+  }
+
   @Post("login-status")
   @Header("Cache-Control", "no-store")
   async loginStatus(@Body() body: unknown) {
@@ -41,10 +71,36 @@ export class RegistrationController {
     }
 
     const request = parsed.data;
+    const phoneDigits = request.phone.replace(/\D/g, "");
     const created = await prisma.$transaction(async (tx) => {
       // This is the only actorless platform-audit event. Explicitly clear every
       // user/tenant scope so a pooled connection cannot inherit another scope.
       await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true), set_config('app.platform_user_id', '', true), set_config('app.auth_user_id', '', true)`;
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(
+          hashtextextended('registration-chairperson:' || ${phoneDigits}, 0)
+        )::text
+      `;
+      const pendingRequests = await tx.$queryRaw<{ pending: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1
+          FROM platform.registration_request r
+          WHERE r.status = 'PENDING'
+            AND CASE
+              WHEN regexp_replace(r.administrator_phone, '[^0-9]', '', 'g') LIKE '0%'
+                THEN '251' || substr(regexp_replace(r.administrator_phone, '[^0-9]', '', 'g'), 2)
+              ELSE regexp_replace(r.administrator_phone, '[^0-9]', '', 'g')
+            END = ${phoneDigits}
+        ) AS pending
+      `;
+      if (pendingRequests[0]?.pending) {
+        throw new ConflictException({
+          code: "PENDING_REGISTRATION_EXISTS",
+          message:
+            "A request for this chairperson's phone number is already pending. Wait until it is approved or rejected before submitting another request.",
+        });
+      }
+
       const registration = await tx.platformRegistrationRequest.create({
         data: {
           productCode: request.product,

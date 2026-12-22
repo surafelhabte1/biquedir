@@ -2,6 +2,7 @@ import {
   SettingsCard,
   SettingsRow,
 } from "@/src/components/edir/amount-settings/settings-card";
+import i18n from "@/i18n";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Select } from "@/src/components/ui/select";
 import { Text } from "@/src/components/ui/text";
@@ -35,15 +36,27 @@ import {
 } from "../types";
 import { ContributionHistory } from "./contribution-history";
 import { MemberAvatar } from "@/src/components/common/member-avatar";
+import { EvidencePreview } from "@/src/components/edir/contributions/evidence-preview";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
-const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString("en-ET", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+const formatDate = (value: string) => {
+  const normalized = value
+    .trim()
+    .replace(
+    /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/,
+    "$1T$2",
+    )
+    .replace(/([+-]\d{2})$/, "$1:00");
+  const date = new Date(normalized);
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleDateString("en-ET", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    })
+    : "Unavailable";
+};
 
 export function MemberDetailsScreen({
   scope,
@@ -207,7 +220,12 @@ export function MemberDetailsScreen({
         ]
       : []),
     ...(row.identityType
-      ? [{ label: row.identityType, value: row.identityValue ?? "" }]
+      ? [
+          {
+            label: translateKey(en.edir.identityType),
+            value: row.identityType,
+          },
+        ]
       : []),
     { label: translateKey(en.common.role), value: row.role ?? "Member" },
     {
@@ -329,6 +347,20 @@ export function MemberDetailsScreen({
             muted={item.muted}
           />
         ))}
+        {row.identityValue ? (
+          <EvidencePreview
+            tenantId={scope.tenantId}
+            fileId={row.identityValue}
+            label={
+              row.identityType
+                ? i18n.t(
+                    translateKey(en.evidence.viewIdentityDocument),
+                    { value0: row.identityType },
+                  )
+                : undefined
+            }
+          />
+        ) : null}
       </SettingsCard>
       <SettingsCard title={translateKey(en.equb.members.savingAndPositions)}>
         {saving.map((item) => (

@@ -29,6 +29,15 @@ function formatDate(value: string | null | undefined, locale: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
+function displayBackupName(row: BackupRow) {
+  const kind: Record<BackupType, string> = { FULL: "full", DIFFERENTIAL: "diff", INCREMENTAL: "incr" };
+  if (!row.startedAt) return row.label;
+  const startedAt = new Date(row.startedAt);
+  if (Number.isNaN(startedAt.getTime())) return row.label;
+  const timestamp = startedAt.toISOString().replace(/\.\d+Z$/, "Z").replace(/:/g, "-");
+  return `biquedir_${kind[row.type]}_system_${timestamp}`;
+}
+
 function readableStatus(status: string, t: ReturnType<typeof useT>) {
   const labels: Record<string, string> = { COMPLETED: "Completed", FAILED: "Failed", IN_PROGRESS: "In progress", STAGING: "Preparing recovery", AWAITING_APPROVAL: "Waiting for approval", APPROVED: "Approved", APPLYING: "Applying recovery", REJECTED: "Rejected" };
   return t(labels[status] ?? status);
@@ -76,7 +85,7 @@ export function BackupManager() {
 
   const matching = useMemo(() => {
     const value = query.trim().toLowerCase(); const rows = data?.backups ?? [];
-    return value ? rows.filter((row) => `${row.label} ${row.type} ${row.status} ${row.triggerType}`.toLowerCase().includes(value)) : rows;
+    return value ? rows.filter((row) => `${displayBackupName(row)} ${row.label} ${row.type} ${row.status} ${row.triggerType}`.toLowerCase().includes(value)) : rows;
   }, [data?.backups, query]);
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize));
   const visible = matching.slice((page - 1) * pageSize, page * pageSize);
@@ -191,11 +200,11 @@ export function BackupManager() {
             key={row.id}
             className="platform-backups__row"
             tabIndex={0}
-            aria-label={`${t("Open backup details")}: ${row.label}`}
+            aria-label={`${t("Open backup details")}: ${displayBackupName(row)}`}
             onClick={() => setSelectedBackup(row)}
             onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedBackup(row); } }}
           >
-            <td className="platform-backups__name"><button type="button" className="platform-backups__backup-link" onClick={(event) => { event.stopPropagation(); setSelectedBackup(row); }}>{row.label}</button></td>
+            <td className="platform-backups__name"><button type="button" className="platform-backups__backup-link" title={row.label} onClick={(event) => { event.stopPropagation(); setSelectedBackup(row); }}>{displayBackupName(row)}</button></td>
             <td>{typeLabel(row.type)}</td>
             <td>{formatSize(row.sizeBytes)}</td>
             <td>{t(row.triggerType === "SCHEDULED" ? "Automatic" : "Manual")}</td>
@@ -212,8 +221,9 @@ export function BackupManager() {
       <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setCreateOpen(false)}>{t("Cancel")}</Button><Button disabled={busy} onClick={() => void runBackup()}>{busy ? t("Starting...") : t("Start backup")}</Button></div>
     </Dialog>}
 
-    {selectedBackup && <Dialog title={t("Backup details")} description={selectedBackup.label} busy={busy} onClose={() => !busy && setSelectedBackup(null)}>
+    {selectedBackup && <Dialog title={t("Backup details")} description={displayBackupName(selectedBackup)} busy={busy} onClose={() => !busy && setSelectedBackup(null)}>
       <dl className="platform-backups__details">
+        <div><dt>{t("Repository label")}</dt><dd className="platform-backups__repository-label">{selectedBackup.label}</dd></div>
         <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedBackup.status} label={readableStatus(selectedBackup.status, t)} /></dd></div>
         <div><dt>{t("Type")}</dt><dd>{typeLabel(selectedBackup.type)}</dd></div>
         <div><dt>{t("Backup size")}</dt><dd>{formatSize(selectedBackup.sizeBytes)}</dd></div>
@@ -245,7 +255,7 @@ export function BackupManager() {
     </Dialog>}
 
     {restoreOpen && <Dialog title={t("Recover platform data")} description={recoveryBackup ? t("Review this backup before staging recovery.") : t("Choose a recovery time and enter a reason.")} busy={busy} onClose={() => { if (!busy) { setRestoreOpen(false); setRecoveryBackup(null); } }}>
-      {recoveryBackup && <p className="platform-backups__selected-backup">{recoveryBackup.label} · {formatDate(recoveryBackup.completedAt, t.locale)}</p>}
+      {recoveryBackup && <p className="platform-backups__selected-backup">{displayBackupName(recoveryBackup)} · {formatDate(recoveryBackup.completedAt, t.locale)}</p>}
       {error && <Notice tone="error">{error}</Notice>}
       <Field id="recovery-target" label={t("Recover to this time")}><Input type="datetime-local" value={restoreTarget} onChange={(event) => { setRestoreTarget(event.target.value); setPreview(null); }} /></Field>
       <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy || !restoreTarget} onClick={() => void previewRecovery()}>{t("Check recovery time")}</Button></div>

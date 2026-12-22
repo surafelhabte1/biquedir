@@ -17,5 +17,10 @@ export const UuidSchema = z.uuid();
 
 export type Uuid = z.infer<typeof UuidSchema>;
 
-export { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "./workspace.js";
+export {
+  EthiopianPhoneSchema,
+  WorkspaceAdministratorSchema,
+  WorkspaceNameSchema,
+  WorkspaceNameUpdateSchema,
+} from "./workspace.js";
 export type { WorkspaceAdministrator } from "./workspace.js";

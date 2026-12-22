@@ -24,6 +24,13 @@ export const phoneAlias = (value: string | null | undefined) =>
     ? value.trim().replace(/\D/g, "").replace(/^0/, "251")
     : null;
 
+export const phoneComparisonKey = (value: string | null | undefined) => {
+  const alias = phoneAlias(value);
+  if (alias) return alias;
+  if (value == null) return null;
+  return value.replace(/\D/g, "") || value.trim();
+};
+
 /**
  * After a sign-in phone changes, the account's password stops working and open
  * sessions end. Sign-in stays blocked until the person proves the new number by

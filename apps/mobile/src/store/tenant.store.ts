@@ -26,6 +26,7 @@ type TenantState = {
   isHydrated: boolean;
 
   setTenant: (tenant: Partial<Tenant> | undefined) => void;
+  updateTenantName: (name: string) => void;
   setHistoricalCycle: (cycle: HistoricalEqubCycleContext | undefined) => void;
   clearHistoricalCycle: () => void;
   setSkipOnBoarding: (skip: boolean) => void;
@@ -47,6 +48,11 @@ export const useTenantStore = create<TenantState>()(
           tenant: tenant,
           historicalCycle: undefined,
         }),
+
+      updateTenantName: (name) =>
+        set((state) => ({
+          tenant: state.tenant ? { ...state.tenant, name } : state.tenant,
+        })),
 
       setHistoricalCycle: (cycle) =>
         set({

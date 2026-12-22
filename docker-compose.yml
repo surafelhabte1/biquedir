@@ -1,0 +1,35 @@
+services:
+  biquedir-postgres:
+    build:
+      context: ./infrastructure/database
+      dockerfile: postgres.Dockerfile
+    image: biquedir-postgres:16-pgbackrest
+    container_name: biquedir-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: biquedir
+      PGBACKREST_REPO1_CIPHER_PASS: ${BIQUEDIR_PGBACKREST_CIPHER_PASS:?set BIQUEDIR_PGBACKREST_CIPHER_PASS in .env}
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=biquedir archive-push %p
+      - -c
+      - archive_timeout=300
+    ports:
+      - "5433:5432"
+    volumes:
+      - biquedir_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/database/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - biquedir_pgbackrest_repo:/var/lib/pgbackrest
+      - biquedir_pgbackrest_spool:/var/spool/pgbackrest
+      - biquedir_pgbackrest_log:/var/log/pgbackrest
+    restart: unless-stopped
+
+volumes:
+  biquedir_postgres_data:
+  biquedir_pgbackrest_repo:
+  biquedir_pgbackrest_spool:
+  biquedir_pgbackrest_log:

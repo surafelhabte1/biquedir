@@ -1,7 +1,7 @@
 import { Camera, X } from "lucide-react-native";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -10,6 +10,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { File, Paths } from "expo-file-system";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { Index as Avatar, getSessionCookie } from "@/src/components/ui/avatar";
@@ -28,7 +29,7 @@ type Props = {
   size?: number;
   editable?: boolean;
   uploadUrl?: string;
-  onAvatarUpdated?: () => Promise<void> | void;
+  onAvatarUpdated?: (avatarUri: string) => Promise<void> | void;
 };
 
 export function MemberAvatar({
@@ -44,59 +45,88 @@ export function MemberAvatar({
   const token = useUserStore((state) => state.userData.token);
   const [uploading, setUploading] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
-  const [sessionCookie, setSessionCookie] = useState<string>();
-  const [sessionCookieReady, setSessionCookieReady] = useState(false);
+  const [localPreviewUri, setLocalPreviewUri] = useState<string>();
+  const [cachedAvatar, setCachedAvatar] = useState<{
+    sourceUri: string;
+    localUri: string;
+  }>();
+  const uploadedAvatarUriRef = useRef<string | null>(null);
+  const visibleAvatarUri = localPreviewUri ?? avatarUri;
 
   useEffect(() => {
-    if (!avatarUri?.startsWith("/api/") || !tenantId) {
-      setSessionCookie(undefined);
-      setSessionCookieReady(true);
+    if (
+      uploadedAvatarUriRef.current &&
+      avatarUri === uploadedAvatarUriRef.current
+    ) {
+      return;
+    }
+
+    uploadedAvatarUriRef.current = null;
+    setLocalPreviewUri(undefined);
+  }, [avatarUri]);
+
+  useEffect(() => {
+    if (!visibleAvatarUri?.startsWith("/api/") || !tenantId) {
+      setCachedAvatar(undefined);
       return;
     }
 
     let active = true;
-    setSessionCookieReady(false);
-    void getSessionCookie()
-      .then((cookie) => {
+    const sourceUri = visibleAvatarUri;
+    const url = `${apiEndpoint}${sourceUri}${sourceUri.includes("?") ? "&" : "?"}tenantId=${encodeURIComponent(tenantId)}`;
+    const fileId = sourceUri.split("/").pop()?.split("?")[0] || "avatar";
+    const destination = new File(Paths.cache, `member-avatar-${fileId}.image`);
+
+    async function cacheAuthenticatedAvatar() {
+      try {
+        if (destination.exists) {
+          if (active) {
+            setCachedAvatar({ sourceUri, localUri: destination.uri });
+          }
+          return;
+        }
+
+        const cookie = await getSessionCookie();
         if (!active) return;
-        setSessionCookie(cookie ?? undefined);
-        setSessionCookieReady(true);
-      })
-      .catch((error) => {
-        if (!active) return;
-        console.error(
-          "Failed to load the member-avatar session cookie.",
-          error,
-        );
-        setSessionCookie(undefined);
-        setSessionCookieReady(true);
-      });
+
+        const downloaded = await File.downloadFileAsync(url, destination, {
+          idempotent: true,
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(cookie ? { Cookie: cookie } : {}),
+          },
+        });
+        if (active) {
+          setCachedAvatar({ sourceUri, localUri: downloaded.uri });
+        }
+      } catch (error) {
+        if (active) {
+          console.error("Failed to load a member avatar image.", error);
+        }
+      }
+    }
+
+    void cacheAuthenticatedAvatar();
 
     return () => {
       active = false;
     };
-  }, [avatarUri, tenantId, token]);
+  }, [visibleAvatarUri, tenantId, token]);
 
-  const isAuthenticatedImage = avatarUri?.startsWith("/api/") ?? false;
+  const isAuthenticatedImage = visibleAvatarUri?.startsWith("/api/") ?? false;
   const authenticatedImageUri =
-    avatarUri && isAuthenticatedImage && tenantId
-      ? `${apiEndpoint}${avatarUri}${avatarUri.includes("?") ? "&" : "?"}tenantId=${encodeURIComponent(tenantId)}`
-      : avatarUri;
+    visibleAvatarUri && isAuthenticatedImage && tenantId
+      ? `${apiEndpoint}${visibleAvatarUri}${visibleAvatarUri.includes("?") ? "&" : "?"}tenantId=${encodeURIComponent(tenantId)}`
+      : visibleAvatarUri;
+  const imageUri =
+    localPreviewUri ??
+    (cachedAvatar?.sourceUri === visibleAvatarUri
+      ? cachedAvatar?.localUri
+      : isAuthenticatedImage
+        ? undefined
+        : authenticatedImageUri);
   const image =
-    avatarUri &&
-    (!isAuthenticatedImage || (tenantId && sessionCookieReady))
-      ? {
-          uri: authenticatedImageUri ?? avatarUri,
-          ...(isAuthenticatedImage
-            ? {
-                headers: {
-                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                  ...(sessionCookie ? { Cookie: sessionCookie } : {}),
-                },
-              }
-            : {}),
-        }
-      : undefined;
+    imageUri ? { uri: imageUri } : undefined;
 
   async function pickAndUpload() {
     if (!editable || !uploadUrl || uploading) return;
@@ -122,11 +152,13 @@ export function MemberAvatar({
       const asset = selection.assets[0];
       if (!asset) return;
 
+      setLocalPreviewUri(asset.uri);
       const optimized = await ImageManipulator.manipulateAsync(
         asset.uri,
         [{ resize: { width: 512 } }],
         { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG },
       );
+      setLocalPreviewUri(optimized.uri);
       const body = new FormData();
       const nativeBody = body as FormData & {
         append(
@@ -140,17 +172,20 @@ export function MemberAvatar({
         type: "image/jpeg",
       });
 
-      await apiRequest<{ avatarUri: string }>(uploadUrl, {
+      const uploaded = await apiRequest<{ avatarUri: string }>(uploadUrl, {
         method: "POST",
         data: body,
         suppressGlobalErrorToast: true,
       });
-      await onAvatarUpdated?.();
+      uploadedAvatarUriRef.current = uploaded.avatarUri;
+      await onAvatarUpdated?.(uploaded.avatarUri);
       Toast.show({
         type: "success",
         text1: translateKey(en.common.memberAvatarUpdated),
       });
     } catch (error) {
+      uploadedAvatarUriRef.current = null;
+      setLocalPreviewUri(undefined);
       Toast.show({
         type: "error",
         text1: translateKey(en.common.memberAvatarUploadFailed),

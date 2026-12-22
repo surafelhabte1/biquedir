@@ -3,6 +3,7 @@ import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardTypeOptions,
+  Pressable,
   ReturnKeyTypeOptions,
   StyleProp,
   StyleSheet,
@@ -50,6 +51,7 @@ export interface TextInputPropsType extends FlexStyle {
   outlineStyle?: StyleProp<ViewStyle>;
   left?: any;
   right?: any;
+  rightOnPress?: () => void;
   keyboardType?: KeyboardTypeOptions;
   mode?: textInputMode;
   placeholder?: string;
@@ -82,6 +84,7 @@ function TextInputProps(props: TextInputPropsType) {
     outlineStyle,
     left,
     right,
+    rightOnPress,
     keyboardType,
     mode = textInputMode.FLAT,
     placeholder,
@@ -149,7 +152,13 @@ function TextInputProps(props: TextInputPropsType) {
           }
         : undefined,
     // left: left ? <MainTextInput.Icon icon={left} size={scale(20)} /> : null,
-    right: right ? <MainTextInput.Icon icon={right} size={scale(20)} /> : null,
+    right: right ? (
+      <MainTextInput.Icon
+        icon={right}
+        size={scale(20)}
+        onPress={rightOnPress}
+      />
+    ) : null,
     textColor: textColor ?? colors.onSurface,
     placeholder: placeholder,
     error,
@@ -214,51 +223,88 @@ export const TextInput = (props: TextInputPropsType) => {
 
 export const PhoneNumberInput = ({
   includeCountryCode = false,
+  rightActionLabel,
+  rightOnPress,
   ...props
 }: TextInputPropsType & {
   iconSize?: number;
   includeCountryCode?: boolean;
+  rightActionLabel?: string;
 }) => {
   const [inputValue, setInputValue] = useState(() =>
     localPhoneNumber(props?.value),
   );
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
+    right: rightActionLabel ? undefined : props.right,
+    rightOnPress: rightActionLabel ? undefined : rightOnPress,
     placeholder: resolveTranslationKey(en.common.enterPhoneNumber),
-
     keyboardType: "phone-pad",
     style: {
       marginBottom: 0,
       ...(StyleSheet.flatten(props.style) || {}),
     },
+    contentStyle: rightActionLabel
+      ? {
+          ...(StyleSheet.flatten(props.contentStyle) || {}),
+          paddingRight: 82,
+        }
+      : props.contentStyle,
     value: inputValue,
   });
 
   return (
     <>
-      <MainTextInput
-        {...result}
-        label={result.label ? translateText(result.label, t) : undefined}
-        placeholder={
-          result.placeholder ? translateText(result.placeholder, t) : undefined
+      <View
+        style={
+          rightActionLabel ? phoneInputActionStyles.container : undefined
         }
-        left={<MainTextInput.Affix text="🇪🇹 +251" />}
-        onChangeText={(text: string) => {
-          const rawValue = localPhoneNumber(text);
-          const formattedValue = rawValue.replace(
-            /(\d{2})(\d{2})?(\d{2})?(\d{2})?/,
-            (_, p1, p2, p3, p4) => [p1, p2, p3, p4].filter(Boolean).join(" "),
-          );
-          props?.onChangeText &&
-            props.onChangeText(
-              includeCountryCode && rawValue ? `+251${rawValue}` : rawValue,
+      >
+        <MainTextInput
+          {...result}
+          label={result.label ? translateText(result.label, t) : undefined}
+          placeholder={
+            result.placeholder ? translateText(result.placeholder, t) : undefined
+          }
+          left={<MainTextInput.Affix text="🇪🇹 +251" />}
+          onChangeText={(text: string) => {
+            const rawValue = localPhoneNumber(text);
+            const formattedValue = rawValue.replace(
+              /(\d{2})(\d{2})?(\d{2})?(\d{2})?/,
+              (_, p1, p2, p3, p4) => [p1, p2, p3, p4].filter(Boolean).join(" "),
             );
-          setInputValue(formattedValue);
-        }}
-        maxLength={12}
-      />
+            props?.onChangeText &&
+              props.onChangeText(
+                includeCountryCode && rawValue ? `+251${rawValue}` : rawValue,
+              );
+            setInputValue(formattedValue);
+          }}
+          maxLength={12}
+        />
+        {rightActionLabel ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={rightActionLabel}
+            hitSlop={8}
+            onPress={rightOnPress}
+            style={phoneInputActionStyles.action}
+          >
+            <Text
+              disableTranslation
+              style={{
+                color: colors.primary,
+                fontSize: scale(11),
+                fontFamily: "PlusJakartaSansSemiBold",
+              }}
+            >
+              {rightActionLabel}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       {result?.errorMessage && (
         <ErrorMessage message={result.errorMessage} show={result.error} />
@@ -266,6 +312,21 @@ export const PhoneNumberInput = ({
     </>
   );
 };
+
+const phoneInputActionStyles = StyleSheet.create({
+  container: {
+    position: "relative",
+  },
+  action: {
+    position: "absolute",
+    right: 8,
+    top: 10,
+    height: 50,
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    zIndex: 1,
+  },
+});
 
 function localPhoneNumber(value?: string) {
   let digits = value?.replace(/\D/g, "") ?? "";
