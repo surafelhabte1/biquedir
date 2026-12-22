@@ -12,8 +12,8 @@ const CONTROL_TABLES = [
   "audit.audit_event",
   "audit.trust_event",
 ];
-const POSTGRES_CONTAINER = "bos-postgres";
-export const PGBACKREST_STANZA = "bos";
+const POSTGRES_CONTAINER = "biquedir-postgres";
+export const PGBACKREST_STANZA = "biquedir";
 const POSTGRES_USER = "postgres";
 const RESTORE_STAGING_ROOT = "/var/lib/postgresql/biquedir-staging";
 const RESTORE_STAGING_PORT = 55432;
@@ -52,6 +52,7 @@ export class PgBackRestAdapter {
   private readonly stagingPort = RESTORE_STAGING_PORT;
   private readonly timeout = COMMAND_TIMEOUT_MS;
   private running = false;
+  private repositoryInitialized = false;
 
   async availability() {
     // These checks are independent; run them together to avoid serial WSL/Docker startup delays.
@@ -142,12 +143,15 @@ export class PgBackRestAdapter {
   }
 
   private async ensureStanza() {
-    const current = await this.info().catch(() => null);
-    if (current?.some((item) => item.name === this.stanza)) return;
+    if (this.repositoryInitialized) return;
     await this.runPgBackRest(["stanza-create"], this.timeout);
     await this.runPgBackRest(["check"], this.timeout);
-    const verified = await this.info();
-    if (!verified.some((item) => item.name === this.stanza)) throw new ServiceUnavailableException(`pgBackRest did not initialize stanza '${this.stanza}'.`);
+    this.repositoryInitialized = true;
+  }
+
+  async initializeRepository() {
+    this.repositoryInitialized = false;
+    await this.ensureStanza();
   }
 
   async recoveryWindow(): Promise<RecoveryWindow> {
@@ -165,7 +169,36 @@ export class PgBackRestAdapter {
 
   async expire(retentionDays: number) {
     if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650) throw new Error("Backup retention must be between 1 and 3650 days.");
+    await this.ensureStanza();
     await this.runPgBackRest([`--repo1-retention-full=${retentionDays}`, "--repo1-retention-full-type=time", "expire"], this.timeout);
+  }
+
+  async cleanupStaleBackupRuns() {
+    const inspect = `SELECT
+      (SELECT count(*) FROM app.platform_backup_history WHERE status='IN_PROGRESS' AND started_at < now() - interval '2 hours'),
+      COALESCE((SELECT retention_days FROM app.platform_backup_settings WHERE singleton_key='GLOBAL'), 30)`;
+    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", inspect], 30_000, false);
+    const [staleCountText, retentionDaysText] = output.trim().split(/\s+/);
+    const staleCount = Number(staleCountText);
+    if (!Number.isFinite(staleCount) || staleCount < 1) return 0;
+    const retentionDays = Number(retentionDaysText);
+    if (Number.isInteger(retentionDays) && retentionDays >= 1 && retentionDays <= 3650) {
+      await this.expire(retentionDays);
+    }
+    await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-v", "ON_ERROR_STOP=1", "-c", "DELETE FROM app.platform_backup_history WHERE status='IN_PROGRESS' AND started_at < now() - interval '2 hours'"], 30_000, false);
+    this.logger.warn(`Removed ${staleCount} backup attempt(s) abandoned for more than two hours.`);
+    return staleCount;
+  }
+
+  async cleanupFailedBackupArtifacts() {
+    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-c", "SELECT COALESCE((SELECT retention_days FROM app.platform_backup_settings WHERE singleton_key='GLOBAL'), 30)"], 30_000, false);
+    const retentionDays = Number(output.trim());
+    if (Number.isInteger(retentionDays) && retentionDays >= 1 && retentionDays <= 3650) await this.expire(retentionDays);
+  }
+
+  async removeUntrackedBackupSet(label: string) {
+    if (!/^[0-9]{8}-[0-9]{6}[A-F0-9]{16}$/i.test(label)) throw new Error("Backup label is invalid.");
+    await this.runPgBackRest(["--set", label, "expire"], this.timeout);
   }
 
   async recoveryPlan(target: Date): Promise<RecoveryPlan> {
@@ -258,14 +291,7 @@ export class PgBackRestAdapter {
     const claim = `WITH clock AS (
       SELECT now() AS current_at,
              (now() AT TIME ZONE 'UTC')::date AS utc_date,
-             extract(hour FROM now() AT TIME ZONE 'UTC')::integer AS utc_hour,
-             date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS utc_day_start
-    ), last_failure AS (
-      SELECT max(history.started_at) AS failed_at
-      FROM app.platform_backup_history AS history CROSS JOIN clock
-      WHERE history.trigger_type = 'SCHEDULED'
-        AND history.status = 'FAILED'
-        AND history.started_at >= clock.utc_day_start
+             extract(hour FROM now() AT TIME ZONE 'UTC')::integer AS utc_hour
     ), claimed AS (
       UPDATE app.platform_backup_settings AS settings
          SET last_scheduled_at = CASE
@@ -275,7 +301,7 @@ export class PgBackRestAdapter {
                ELSE settings.last_scheduled_at
              END,
              lock_until = clock.current_at + interval '8 hours'
-        FROM clock CROSS JOIN last_failure
+        FROM clock
        WHERE settings.singleton_key = 'GLOBAL'
          AND settings.enabled = true
          AND settings.updated_by IS NOT NULL
@@ -283,7 +309,6 @@ export class PgBackRestAdapter {
          AND (
            settings.last_scheduled_at IS NULL
            OR (settings.last_scheduled_at AT TIME ZONE 'UTC')::date < clock.utc_date
-           OR last_failure.failed_at <= clock.current_at - interval '15 minutes'
          )
          AND (settings.lock_until IS NULL OR settings.lock_until <= clock.current_at)
          AND NOT EXISTS (
@@ -435,10 +460,9 @@ export class PgBackRestAdapter {
 
   private async inContainer(program: string, args: string[], timeout = this.timeout, logFailure = true, signal?: AbortSignal) {
     try {
-      const executable = process.platform === "win32" ? "wsl.exe" : "docker";
       const dockerArgs = ["exec", "-u", "postgres", this.container, program, ...args];
-      const executableArgs = process.platform === "win32" ? ["--exec", "docker", ...dockerArgs] : dockerArgs;
-      const result = await execFileAsync(executable, executableArgs, {
+      const { executable, args: commandArgs } = this.dockerCommand(dockerArgs);
+      const result = await execFileAsync(executable, commandArgs, {
         timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024, signal,
       });
       return result.stdout;
@@ -453,9 +477,7 @@ export class PgBackRestAdapter {
     const prefix = `${this.stagingRoot}/apply-`;
     if (!path.startsWith(prefix) || !/^[a-z0-9./_-]+$/i.test(path)) throw new Error("Restore script path is invalid.");
     await new Promise<void>((resolve, reject) => {
-      const dockerArgs = ["exec", "-i", this.container, "sh", "-c", `cat > '${path}'`];
-      const executable = process.platform === "win32" ? "wsl.exe" : "docker";
-      const args = process.platform === "win32" ? ["--exec", "docker", ...dockerArgs] : dockerArgs;
+      const { executable, args } = this.dockerCommand(["exec", "-i", this.container, "sh", "-c", `cat > '${path}'`]);
       const child = spawn(executable, args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
       let stderr = "";
       child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
@@ -466,6 +488,15 @@ export class PgBackRestAdapter {
     });
   }
 
+  private dockerCommand(args: string[]) {
+    if (process.platform === "win32") {
+      // Docker Desktop may be exposed directly to Windows or only inside WSL.
+      // WSL's --exec mode preserves argv without routing commands through a shell.
+      return { executable: "wsl.exe", args: ["--exec", "docker", ...args] };
+    }
+    return { executable: "docker", args };
+  }
+
   private assertSnapshotPath(path: string) {
     if (!path.startsWith(`${this.stagingRoot}/snapshot-`) || !/^[a-z0-9./_-]+$/i.test(path)) throw new Error("Restore snapshot path is invalid.");
   }
@@ -474,7 +505,10 @@ export class PgBackRestAdapter {
   private number(value: unknown): number | null { const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN; return Number.isFinite(parsed) && parsed >= 0 ? parsed : null; }
   private iso(value: unknown): string | null { const seconds = this.number(value); return seconds === null ? null : new Date(seconds * 1000).toISOString(); }
   private errorText(error: unknown) {
-    const value = error as { stderr?: unknown; message?: unknown };
-    return typeof value?.stderr === "string" && value.stderr.trim() ? value.stderr.trim() : error instanceof Error ? error.message : String(error);
+    const value = error as { stderr?: unknown; stdout?: unknown; message?: unknown };
+    const stderr = typeof value?.stderr === "string" ? value.stderr.trim() : "";
+    const stdout = typeof value?.stdout === "string" ? value.stdout.trim() : "";
+    const message = error instanceof Error ? error.message : String(error);
+    return [stderr, stdout, message].filter(Boolean).join("\n");
   }
 }

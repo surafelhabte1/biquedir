@@ -12,7 +12,13 @@ export class PlatformBackupScheduler implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private running = false;
 
-  onModuleInit() {
+  async onModuleInit() {
+    try {
+      await this.pg.initializeRepository();
+      this.logger.log(`pgBackRest repository initialized for stanza '${PGBACKREST_STANZA}'.`);
+    } catch (error) {
+      this.logger.error("pgBackRest repository initialization failed", error instanceof Error ? error.stack : String(error));
+    }
     if (!this.schedulerEnabled) {
       this.logger.log("Scheduled backups are disabled by PGBACKREST_SCHEDULER_ENABLED.");
       return;
@@ -30,6 +36,7 @@ export class PlatformBackupScheduler implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
+      await this.pg.cleanupStaleBackupRuns();
       const settings = await this.pg.claimScheduledBackup();
       if (settings?.updated_by) await this.runScheduledBackup(settings);
       const purge = await this.pg.claimScheduledPurge();
@@ -59,11 +66,19 @@ export class PlatformBackupScheduler implements OnModuleInit, OnModuleDestroy {
         await this.audit(tx, actor, "PLATFORM_BACKUP_COMPLETED", id, { backupType: result.type, backupLabel: result.label, triggerType: "SCHEDULED" });
       });
     } catch (error) {
-      if (historyCreated) await withPlatformUserTransaction(actor, async (tx) => {
+      if (historyCreated) {
         const message = error instanceof Error ? error.message.slice(0, 2000) : String(error).slice(0, 2000);
-        await tx.$executeRaw`UPDATE app.platform_backup_history SET status='FAILED',completed_at=now(),duration_ms=${Date.now() - start.getTime()},error_message=${message} WHERE backup_id=${id}::uuid`;
-        await this.audit(tx, actor, "PLATFORM_BACKUP_FAILED", id, { triggerType: "SCHEDULED", error: message });
-      }).catch((recordError) => this.logger.error("Could not record scheduled backup failure", recordError instanceof Error ? recordError.stack : String(recordError)));
+        try {
+          await withPlatformUserTransaction(actor, async (tx) => {
+            await this.audit(tx, actor, "PLATFORM_BACKUP_FAILED", id, { triggerType: "SCHEDULED", error: message });
+            await tx.$executeRaw`DELETE FROM app.platform_backup_history WHERE backup_id=${id}::uuid`;
+          });
+        } catch (recordError) {
+          this.logger.error("Could not audit scheduled backup failure; removing its history row anyway", recordError instanceof Error ? recordError.stack : String(recordError));
+          await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`DELETE FROM app.platform_backup_history WHERE backup_id=${id}::uuid`).catch((deleteError) => this.logger.error("Could not remove failed scheduled backup history row", deleteError instanceof Error ? deleteError.stack : String(deleteError)));
+        }
+        await this.pg.cleanupFailedBackupArtifacts().catch((cleanupError) => this.logger.warn(`Could not clean failed scheduled backup files: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`));
+      }
       this.logger.error("Scheduled pgBackRest backup failed", error instanceof Error ? error.stack : String(error));
     } finally {
       await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`UPDATE app.platform_backup_settings SET lock_until=NULL WHERE singleton_key='GLOBAL'`).catch((error) => this.logger.error("Could not release scheduled backup lock", error instanceof Error ? error.stack : String(error)));

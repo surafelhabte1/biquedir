@@ -46,9 +46,10 @@ export class PlatformBackupsController {
   @Header("Cache-Control", "no-store")
   async list(@Req() request: Request) {
     const actor = await requirePlatformAdmin(request.headers);
+    await this.pg.cleanupStaleBackupRuns().catch((error) => this.logger.warn(`Could not clean stale backup attempts: ${error instanceof Error ? error.message : String(error)}`));
     const [status, histories, settings, restores] = await Promise.all([
       this.pg.availability(),
-      withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<BackupHistoryRow[]>`SELECT * FROM app.platform_backup_history ORDER BY started_at DESC LIMIT 100`),
+      withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<BackupHistoryRow[]>`SELECT * FROM app.platform_backup_history WHERE status = 'COMPLETED' ORDER BY started_at DESC LIMIT 100`),
       withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<SettingsRow[]>`SELECT enabled, schedule_hour_utc, purge_hour_utc, full_day_of_week, retention_days, auto_purge, updated_at FROM app.platform_backup_settings WHERE singleton_key='GLOBAL'`),
       withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<RestoreRow[]>`SELECT * FROM app.platform_restore_history ORDER BY started_at DESC LIMIT 100`),
     ]);
@@ -57,14 +58,13 @@ export class PlatformBackupsController {
       const history = historyByLabel.get(backup.label);
       return history ? [this.mergeBackup(backup, history)] : [];
     });
-    const failedOrRunning = histories.filter((row) => row.status !== "COMPLETED").map(backupShape);
     const backupSettings = settings[0];
     return {
       configured: status.available,
       stanzaInitialized: status.initialized,
       stanza: status.stanza,
       pgBackRestVersion: status.version,
-      backups: [...failedOrRunning, ...backupItems].sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? "")),
+      backups: backupItems.sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? "")),
       latestArchivedWal: status.latestWal,
       recoveryWindow: status.recoveryWindow,
       settings: backupSettings ? {
@@ -99,10 +99,19 @@ export class PlatformBackupsController {
       });
       return { status: "COMPLETED", backup: result };
     } catch (error) {
-      if (historyCreated) await withPlatformUserTransaction(actor, async (tx) => {
-        await tx.$executeRaw`UPDATE app.platform_backup_history SET status='FAILED', completed_at=now(), duration_ms=${Date.now() - startedAt.getTime()}, error_message=${this.errorMessage(error)} WHERE backup_id=${id}::uuid`;
-        await this.audit(tx, actor, "PLATFORM_BACKUP_FAILED", id, { backupType: type, error: this.errorMessage(error) });
-      });
+      if (historyCreated) {
+        const message = this.errorMessage(error);
+        try {
+          await withPlatformUserTransaction(actor, async (tx) => {
+            await this.audit(tx, actor, "PLATFORM_BACKUP_FAILED", id, { backupType: type, error: message });
+            await tx.$executeRaw`DELETE FROM app.platform_backup_history WHERE backup_id=${id}::uuid`;
+          });
+        } catch (recordError) {
+          this.logger.error("Could not audit failed backup; removing its history row anyway", recordError instanceof Error ? recordError.stack : String(recordError));
+          await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`DELETE FROM app.platform_backup_history WHERE backup_id=${id}::uuid`).catch((deleteError) => this.logger.error("Could not remove failed backup history row", deleteError instanceof Error ? deleteError.stack : String(deleteError)));
+        }
+        await this.pg.cleanupFailedBackupArtifacts().catch((cleanupError) => this.logger.warn(`Could not clean failed backup files: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`));
+      }
       throw error;
     } finally {
       await this.releaseOperationLock(actor);
