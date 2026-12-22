@@ -252,10 +252,12 @@ export const PlatformBackupSettingsScalarFieldEnum = {
   singletonKey: 'singletonKey',
   enabled: 'enabled',
   scheduleHourUtc: 'scheduleHourUtc',
+  purgeHourUtc: 'purgeHourUtc',
   fullDayOfWeek: 'fullDayOfWeek',
   retentionDays: 'retentionDays',
   autoPurge: 'autoPurge',
   lastScheduledAt: 'lastScheduledAt',
+  lastPurgeAt: 'lastPurgeAt',
   lockUntil: 'lockUntil',
   updatedBy: 'updatedBy',
   updatedAt: 'updatedAt'

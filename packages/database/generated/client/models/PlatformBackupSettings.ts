@@ -28,12 +28,14 @@ export type AggregatePlatformBackupSettings = {
 
 export type PlatformBackupSettingsAvgAggregateOutputType = {
   scheduleHourUtc: number | null
+  purgeHourUtc: number | null
   fullDayOfWeek: number | null
   retentionDays: number | null
 }
 
 export type PlatformBackupSettingsSumAggregateOutputType = {
   scheduleHourUtc: number | null
+  purgeHourUtc: number | null
   fullDayOfWeek: number | null
   retentionDays: number | null
 }
@@ -42,10 +44,12 @@ export type PlatformBackupSettingsMinAggregateOutputType = {
   singletonKey: string | null
   enabled: boolean | null
   scheduleHourUtc: number | null
+  purgeHourUtc: number | null
   fullDayOfWeek: number | null
   retentionDays: number | null
   autoPurge: boolean | null
   lastScheduledAt: Date | null
+  lastPurgeAt: Date | null
   lockUntil: Date | null
   updatedBy: string | null
   updatedAt: Date | null
@@ -55,10 +59,12 @@ export type PlatformBackupSettingsMaxAggregateOutputType = {
   singletonKey: string | null
   enabled: boolean | null
   scheduleHourUtc: number | null
+  purgeHourUtc: number | null
   fullDayOfWeek: number | null
   retentionDays: number | null
   autoPurge: boolean | null
   lastScheduledAt: Date | null
+  lastPurgeAt: Date | null
   lockUntil: Date | null
   updatedBy: string | null
   updatedAt: Date | null
@@ -68,10 +74,12 @@ export type PlatformBackupSettingsCountAggregateOutputType = {
   singletonKey: number
   enabled: number
   scheduleHourUtc: number
+  purgeHourUtc: number
   fullDayOfWeek: number
   retentionDays: number
   autoPurge: number
   lastScheduledAt: number
+  lastPurgeAt: number
   lockUntil: number
   updatedBy: number
   updatedAt: number
@@ -81,12 +89,14 @@ export type PlatformBackupSettingsCountAggregateOutputType = {
 
 export type PlatformBackupSettingsAvgAggregateInputType = {
   scheduleHourUtc?: true
+  purgeHourUtc?: true
   fullDayOfWeek?: true
   retentionDays?: true
 }
 
 export type PlatformBackupSettingsSumAggregateInputType = {
   scheduleHourUtc?: true
+  purgeHourUtc?: true
   fullDayOfWeek?: true
   retentionDays?: true
 }
@@ -95,10 +105,12 @@ export type PlatformBackupSettingsMinAggregateInputType = {
   singletonKey?: true
   enabled?: true
   scheduleHourUtc?: true
+  purgeHourUtc?: true
   fullDayOfWeek?: true
   retentionDays?: true
   autoPurge?: true
   lastScheduledAt?: true
+  lastPurgeAt?: true
   lockUntil?: true
   updatedBy?: true
   updatedAt?: true
@@ -108,10 +120,12 @@ export type PlatformBackupSettingsMaxAggregateInputType = {
   singletonKey?: true
   enabled?: true
   scheduleHourUtc?: true
+  purgeHourUtc?: true
   fullDayOfWeek?: true
   retentionDays?: true
   autoPurge?: true
   lastScheduledAt?: true
+  lastPurgeAt?: true
   lockUntil?: true
   updatedBy?: true
   updatedAt?: true
@@ -121,10 +135,12 @@ export type PlatformBackupSettingsCountAggregateInputType = {
   singletonKey?: true
   enabled?: true
   scheduleHourUtc?: true
+  purgeHourUtc?: true
   fullDayOfWeek?: true
   retentionDays?: true
   autoPurge?: true
   lastScheduledAt?: true
+  lastPurgeAt?: true
   lockUntil?: true
   updatedBy?: true
   updatedAt?: true
@@ -221,10 +237,12 @@ export type PlatformBackupSettingsGroupByOutputType = {
   singletonKey: string
   enabled: boolean
   scheduleHourUtc: number
+  purgeHourUtc: number
   fullDayOfWeek: number
   retentionDays: number
   autoPurge: boolean
   lastScheduledAt: Date | null
+  lastPurgeAt: Date | null
   lockUntil: Date | null
   updatedBy: string | null
   updatedAt: Date
@@ -257,10 +275,12 @@ export type PlatformBackupSettingsWhereInput = {
   singletonKey?: Prisma.StringFilter<"PlatformBackupSettings"> | string
   enabled?: Prisma.BoolFilter<"PlatformBackupSettings"> | boolean
   scheduleHourUtc?: Prisma.IntFilter<"PlatformBackupSettings"> | number
+  purgeHourUtc?: Prisma.IntFilter<"PlatformBackupSettings"> | number
   fullDayOfWeek?: Prisma.IntFilter<"PlatformBackupSettings"> | number
   retentionDays?: Prisma.IntFilter<"PlatformBackupSettings"> | number
   autoPurge?: Prisma.BoolFilter<"PlatformBackupSettings"> | boolean
   lastScheduledAt?: Prisma.DateTimeNullableFilter<"PlatformBackupSettings"> | Date | string | null
+  lastPurgeAt?: Prisma.DateTimeNullableFilter<"PlatformBackupSettings"> | Date | string | null
   lockUntil?: Prisma.DateTimeNullableFilter<"PlatformBackupSettings"> | Date | string | null
   updatedBy?: Prisma.UuidNullableFilter<"PlatformBackupSettings"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"PlatformBackupSettings"> | Date | string
@@ -270,10 +290,12 @@ export type PlatformBackupSettingsOrderByWithRelationInput = {
   singletonKey?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
   autoPurge?: Prisma.SortOrder
   lastScheduledAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastPurgeAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lockUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedBy?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -286,10 +308,12 @@ export type PlatformBackupSettingsWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.PlatformBackupSettingsWhereInput | Prisma.PlatformBackupSettingsWhereInput[]
   enabled?: Prisma.BoolFilter<"PlatformBackupSettings"> | boolean
   scheduleHourUtc?: Prisma.IntFilter<"PlatformBackupSettings"> | number
+  purgeHourUtc?: Prisma.IntFilter<"PlatformBackupSettings"> | number
   fullDayOfWeek?: Prisma.IntFilter<"PlatformBackupSettings"> | number
   retentionDays?: Prisma.IntFilter<"PlatformBackupSettings"> | number
   autoPurge?: Prisma.BoolFilter<"PlatformBackupSettings"> | boolean
   lastScheduledAt?: Prisma.DateTimeNullableFilter<"PlatformBackupSettings"> | Date | string | null
+  lastPurgeAt?: Prisma.DateTimeNullableFilter<"PlatformBackupSettings"> | Date | string | null
   lockUntil?: Prisma.DateTimeNullableFilter<"PlatformBackupSettings"> | Date | string | null
   updatedBy?: Prisma.UuidNullableFilter<"PlatformBackupSettings"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"PlatformBackupSettings"> | Date | string
@@ -299,10 +323,12 @@ export type PlatformBackupSettingsOrderByWithAggregationInput = {
   singletonKey?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
   autoPurge?: Prisma.SortOrder
   lastScheduledAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastPurgeAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lockUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedBy?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -320,10 +346,12 @@ export type PlatformBackupSettingsScalarWhereWithAggregatesInput = {
   singletonKey?: Prisma.StringWithAggregatesFilter<"PlatformBackupSettings"> | string
   enabled?: Prisma.BoolWithAggregatesFilter<"PlatformBackupSettings"> | boolean
   scheduleHourUtc?: Prisma.IntWithAggregatesFilter<"PlatformBackupSettings"> | number
+  purgeHourUtc?: Prisma.IntWithAggregatesFilter<"PlatformBackupSettings"> | number
   fullDayOfWeek?: Prisma.IntWithAggregatesFilter<"PlatformBackupSettings"> | number
   retentionDays?: Prisma.IntWithAggregatesFilter<"PlatformBackupSettings"> | number
   autoPurge?: Prisma.BoolWithAggregatesFilter<"PlatformBackupSettings"> | boolean
   lastScheduledAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformBackupSettings"> | Date | string | null
+  lastPurgeAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformBackupSettings"> | Date | string | null
   lockUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformBackupSettings"> | Date | string | null
   updatedBy?: Prisma.UuidNullableWithAggregatesFilter<"PlatformBackupSettings"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"PlatformBackupSettings"> | Date | string
@@ -333,10 +361,12 @@ export type PlatformBackupSettingsCreateInput = {
   singletonKey?: string
   enabled?: boolean
   scheduleHourUtc?: number
+  purgeHourUtc?: number
   fullDayOfWeek?: number
   retentionDays?: number
   autoPurge?: boolean
   lastScheduledAt?: Date | string | null
+  lastPurgeAt?: Date | string | null
   lockUntil?: Date | string | null
   updatedBy?: string | null
   updatedAt?: Date | string
@@ -346,10 +376,12 @@ export type PlatformBackupSettingsUncheckedCreateInput = {
   singletonKey?: string
   enabled?: boolean
   scheduleHourUtc?: number
+  purgeHourUtc?: number
   fullDayOfWeek?: number
   retentionDays?: number
   autoPurge?: boolean
   lastScheduledAt?: Date | string | null
+  lastPurgeAt?: Date | string | null
   lockUntil?: Date | string | null
   updatedBy?: string | null
   updatedAt?: Date | string
@@ -359,10 +391,12 @@ export type PlatformBackupSettingsUpdateInput = {
   singletonKey?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   scheduleHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
+  purgeHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
   fullDayOfWeek?: Prisma.IntFieldUpdateOperationsInput | number
   retentionDays?: Prisma.IntFieldUpdateOperationsInput | number
   autoPurge?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastScheduledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastPurgeAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lockUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -372,10 +406,12 @@ export type PlatformBackupSettingsUncheckedUpdateInput = {
   singletonKey?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   scheduleHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
+  purgeHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
   fullDayOfWeek?: Prisma.IntFieldUpdateOperationsInput | number
   retentionDays?: Prisma.IntFieldUpdateOperationsInput | number
   autoPurge?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastScheduledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastPurgeAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lockUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -385,10 +421,12 @@ export type PlatformBackupSettingsCreateManyInput = {
   singletonKey?: string
   enabled?: boolean
   scheduleHourUtc?: number
+  purgeHourUtc?: number
   fullDayOfWeek?: number
   retentionDays?: number
   autoPurge?: boolean
   lastScheduledAt?: Date | string | null
+  lastPurgeAt?: Date | string | null
   lockUntil?: Date | string | null
   updatedBy?: string | null
   updatedAt?: Date | string
@@ -398,10 +436,12 @@ export type PlatformBackupSettingsUpdateManyMutationInput = {
   singletonKey?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   scheduleHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
+  purgeHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
   fullDayOfWeek?: Prisma.IntFieldUpdateOperationsInput | number
   retentionDays?: Prisma.IntFieldUpdateOperationsInput | number
   autoPurge?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastScheduledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastPurgeAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lockUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -411,10 +451,12 @@ export type PlatformBackupSettingsUncheckedUpdateManyInput = {
   singletonKey?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   scheduleHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
+  purgeHourUtc?: Prisma.IntFieldUpdateOperationsInput | number
   fullDayOfWeek?: Prisma.IntFieldUpdateOperationsInput | number
   retentionDays?: Prisma.IntFieldUpdateOperationsInput | number
   autoPurge?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastScheduledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastPurgeAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lockUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -424,10 +466,12 @@ export type PlatformBackupSettingsCountOrderByAggregateInput = {
   singletonKey?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
   autoPurge?: Prisma.SortOrder
   lastScheduledAt?: Prisma.SortOrder
+  lastPurgeAt?: Prisma.SortOrder
   lockUntil?: Prisma.SortOrder
   updatedBy?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -435,6 +479,7 @@ export type PlatformBackupSettingsCountOrderByAggregateInput = {
 
 export type PlatformBackupSettingsAvgOrderByAggregateInput = {
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
 }
@@ -443,10 +488,12 @@ export type PlatformBackupSettingsMaxOrderByAggregateInput = {
   singletonKey?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
   autoPurge?: Prisma.SortOrder
   lastScheduledAt?: Prisma.SortOrder
+  lastPurgeAt?: Prisma.SortOrder
   lockUntil?: Prisma.SortOrder
   updatedBy?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -456,10 +503,12 @@ export type PlatformBackupSettingsMinOrderByAggregateInput = {
   singletonKey?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
   autoPurge?: Prisma.SortOrder
   lastScheduledAt?: Prisma.SortOrder
+  lastPurgeAt?: Prisma.SortOrder
   lockUntil?: Prisma.SortOrder
   updatedBy?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -467,6 +516,7 @@ export type PlatformBackupSettingsMinOrderByAggregateInput = {
 
 export type PlatformBackupSettingsSumOrderByAggregateInput = {
   scheduleHourUtc?: Prisma.SortOrder
+  purgeHourUtc?: Prisma.SortOrder
   fullDayOfWeek?: Prisma.SortOrder
   retentionDays?: Prisma.SortOrder
 }
@@ -485,10 +535,12 @@ export type PlatformBackupSettingsSelect<ExtArgs extends runtime.Types.Extension
   singletonKey?: boolean
   enabled?: boolean
   scheduleHourUtc?: boolean
+  purgeHourUtc?: boolean
   fullDayOfWeek?: boolean
   retentionDays?: boolean
   autoPurge?: boolean
   lastScheduledAt?: boolean
+  lastPurgeAt?: boolean
   lockUntil?: boolean
   updatedBy?: boolean
   updatedAt?: boolean
@@ -498,10 +550,12 @@ export type PlatformBackupSettingsSelectCreateManyAndReturn<ExtArgs extends runt
   singletonKey?: boolean
   enabled?: boolean
   scheduleHourUtc?: boolean
+  purgeHourUtc?: boolean
   fullDayOfWeek?: boolean
   retentionDays?: boolean
   autoPurge?: boolean
   lastScheduledAt?: boolean
+  lastPurgeAt?: boolean
   lockUntil?: boolean
   updatedBy?: boolean
   updatedAt?: boolean
@@ -511,10 +565,12 @@ export type PlatformBackupSettingsSelectUpdateManyAndReturn<ExtArgs extends runt
   singletonKey?: boolean
   enabled?: boolean
   scheduleHourUtc?: boolean
+  purgeHourUtc?: boolean
   fullDayOfWeek?: boolean
   retentionDays?: boolean
   autoPurge?: boolean
   lastScheduledAt?: boolean
+  lastPurgeAt?: boolean
   lockUntil?: boolean
   updatedBy?: boolean
   updatedAt?: boolean
@@ -524,16 +580,18 @@ export type PlatformBackupSettingsSelectScalar = {
   singletonKey?: boolean
   enabled?: boolean
   scheduleHourUtc?: boolean
+  purgeHourUtc?: boolean
   fullDayOfWeek?: boolean
   retentionDays?: boolean
   autoPurge?: boolean
   lastScheduledAt?: boolean
+  lastPurgeAt?: boolean
   lockUntil?: boolean
   updatedBy?: boolean
   updatedAt?: boolean
 }
 
-export type PlatformBackupSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"singletonKey" | "enabled" | "scheduleHourUtc" | "fullDayOfWeek" | "retentionDays" | "autoPurge" | "lastScheduledAt" | "lockUntil" | "updatedBy" | "updatedAt", ExtArgs["result"]["platformBackupSettings"]>
+export type PlatformBackupSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"singletonKey" | "enabled" | "scheduleHourUtc" | "purgeHourUtc" | "fullDayOfWeek" | "retentionDays" | "autoPurge" | "lastScheduledAt" | "lastPurgeAt" | "lockUntil" | "updatedBy" | "updatedAt", ExtArgs["result"]["platformBackupSettings"]>
 
 export type $PlatformBackupSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "PlatformBackupSettings"
@@ -542,10 +600,12 @@ export type $PlatformBackupSettingsPayload<ExtArgs extends runtime.Types.Extensi
     singletonKey: string
     enabled: boolean
     scheduleHourUtc: number
+    purgeHourUtc: number
     fullDayOfWeek: number
     retentionDays: number
     autoPurge: boolean
     lastScheduledAt: Date | null
+    lastPurgeAt: Date | null
     lockUntil: Date | null
     updatedBy: string | null
     updatedAt: Date
@@ -975,10 +1035,12 @@ export interface PlatformBackupSettingsFieldRefs {
   readonly singletonKey: Prisma.FieldRef<"PlatformBackupSettings", 'String'>
   readonly enabled: Prisma.FieldRef<"PlatformBackupSettings", 'Boolean'>
   readonly scheduleHourUtc: Prisma.FieldRef<"PlatformBackupSettings", 'Int'>
+  readonly purgeHourUtc: Prisma.FieldRef<"PlatformBackupSettings", 'Int'>
   readonly fullDayOfWeek: Prisma.FieldRef<"PlatformBackupSettings", 'Int'>
   readonly retentionDays: Prisma.FieldRef<"PlatformBackupSettings", 'Int'>
   readonly autoPurge: Prisma.FieldRef<"PlatformBackupSettings", 'Boolean'>
   readonly lastScheduledAt: Prisma.FieldRef<"PlatformBackupSettings", 'DateTime'>
+  readonly lastPurgeAt: Prisma.FieldRef<"PlatformBackupSettings", 'DateTime'>
   readonly lockUntil: Prisma.FieldRef<"PlatformBackupSettings", 'DateTime'>
   readonly updatedBy: Prisma.FieldRef<"PlatformBackupSettings", 'String'>
   readonly updatedAt: Prisma.FieldRef<"PlatformBackupSettings", 'DateTime'>

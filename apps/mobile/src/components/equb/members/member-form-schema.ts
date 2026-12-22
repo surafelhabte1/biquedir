@@ -134,7 +134,8 @@ export function emailField<T extends FieldValues & { email: string }>(): FieldCo
     name: "email" as FieldConfig<T>["name"],
     element: TextInput,
     props: {
-      label: translateKey(en.members.emailOptional),
+      label: translateKey(en.edir.emailOptional),
+      placeholder: translateKey(en.common.emailAddressPlaceholder),
       mode: textInputMode.OUTLINE,
       keyboardType: "email-address",
       autoCapitalize: "none",

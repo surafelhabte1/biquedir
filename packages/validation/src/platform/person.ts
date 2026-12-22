@@ -19,6 +19,7 @@ const identifier = (max: number) => z.string().transform(value => value.replace(
  * which meant the same field was validated two different ways.
  */
 export const IdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Passport"]);
+export const SIMULATED_PHONE_OTP_CODE = "123456";
 
 const pair = (value: { identityType?: string; identityValue?: string }) => (value.identityType === undefined) === (value.identityValue === undefined);
 

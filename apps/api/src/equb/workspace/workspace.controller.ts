@@ -316,6 +316,25 @@ export class EqubWorkspaceController {
   ) {
     return this.service.updateParticipantProfile(fromNodeHeaders(r.headers), t, w, c, p, b);
   }
+  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/profile/phone-availability")
+  @Header("Cache-Control", "no-store")
+  checkParticipantPhoneAvailability(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.checkParticipantPhoneAvailability(
+      fromNodeHeaders(r.headers),
+      t,
+      w,
+      c,
+      p,
+      b,
+    );
+  }
   // ---------------------------------------------------------------- profile photo requests
   @Get(":workspaceId/photo-requests")
   @Header("Cache-Control", "no-store")
@@ -859,5 +878,10 @@ export class EqubWorkspaceController {
   @Header("Cache-Control", "no-store")
   updateWorkspaceProfile(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
     return this.service.updateWorkspaceProfile(fromNodeHeaders(r.headers), t, w, b);
+  }
+  @Patch(":workspaceId/name")
+  @Header("Cache-Control", "no-store")
+  renameWorkspace(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
+    return this.service.renameWorkspace(fromNodeHeaders(r.headers), t, w, b);
   }
 }

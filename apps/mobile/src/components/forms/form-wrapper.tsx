@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   forwardRef,
   ReactElement,
+  ReactNode,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -55,6 +56,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   buttonTitle: string;
   cancelButtonTitle?: string;
   onCancel?: () => void;
+  onGoBack?: () => void;
   buttonTitleStyle?: Record<string, any>;
   topElement?: ReactElement;
   bottomElement?: ReactElement | null | undefined;
@@ -67,6 +69,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   disabled?: boolean;
   onValuesChange?: (values: T) => void;
   headerTitle: string | ReactElement;
+  headerRight?: ReactNode;
   headerShown?: boolean;
   /** @deprecated Form actions are always rendered in the footer. */
   submitButtonPosition?: "header" | "footer";
@@ -92,6 +95,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     buttonTitle = translateKey(en.common.save, "common.save"),
     cancelButtonTitle,
     onCancel,
+    onGoBack,
     buttonTitleStyle,
     topElement,
     bottomElement,
@@ -104,6 +108,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     disabled = false,
     onValuesChange,
     headerTitle,
+    headerRight,
     headerShown = true,
     keyboardAvoidingEnabled = true,
     embedded = false,
@@ -244,7 +249,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
   const backButton = headerShown ? (
     <Button
       title={translateKey(en.common.goBack)}
-      onPress={() => router.back()}
+      onPress={onGoBack ?? (() => router.back())}
       mode={buttonMode.OUTLINE}
       tranparent
       textColor={colors.primary}
@@ -297,6 +302,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
         <AppHeader
           title={headerTitle}
           showBackIcon={false}
+          headerRight={headerRight}
           containerStyle={{
             paddingRight: 10,
           }}

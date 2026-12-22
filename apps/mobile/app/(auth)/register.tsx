@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { TouchableRipple, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -32,6 +32,7 @@ type Product = "EDIR" | "EQUB";
 type Values = { name: string; description: string; phone: string };
 type FieldName = keyof Values;
 type RegistrationResponse = { requestId: string; status: "PENDING" };
+type PendingRequestStatus = { pending: boolean };
 
 const emptyValues: Values = { name: "", description: "", phone: "" };
 
@@ -42,6 +43,24 @@ function isRegistrationResponse(value: unknown): value is RegistrationResponse {
     typeof value.requestId === "string" &&
     "status" in value &&
     value.status === "PENDING"
+  );
+}
+
+function isPendingRequestStatus(value: unknown): value is PendingRequestStatus {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "pending" in value &&
+    typeof value.pending === "boolean"
+  );
+}
+
+function isPendingRegistrationConflict(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    value.code === "PENDING_REGISTRATION_EXISTS"
   );
 }
 
@@ -73,6 +92,7 @@ export default function Register() {
     Partial<Record<FieldName, string>>
   >({});
   const [pending, setPending] = useState(false);
+  const [checkingPendingRequest, setCheckingPendingRequest] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [phoneInputKey, setPhoneInputKey] = useState(0);
@@ -105,6 +125,13 @@ export default function Register() {
         } catch {
           payload = null;
         }
+        if (isPendingRegistrationConflict(payload)) {
+          setFieldErrors((current) => ({
+            ...current,
+            phone: t(translateKey(en.auth.registration.pendingRequest)),
+          }));
+          return;
+        }
         throw new Error(
           responseError(payload, t(translateKey(en.auth.registration.error))),
         );
@@ -128,8 +155,8 @@ export default function Register() {
     }
   };
 
-  const requestConfirmation = () => {
-    if (pending) return;
+  const requestConfirmation = async () => {
+    if (pending || checkingPendingRequest) return;
     const parsed = RegistrationRequestSchema.safeParse({
       product,
       name: values.name,
@@ -163,6 +190,50 @@ export default function Register() {
     }
 
     const request = parsed.data;
+    setCheckingPendingRequest(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `${apiEndpoint}/api/registration-requests/pending-status`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ phone: request.phone }),
+        },
+      );
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok) {
+        throw new Error(
+          responseError(payload, t(translateKey(en.auth.registration.error))),
+        );
+      }
+      if (!isPendingRequestStatus(payload)) {
+        throw new Error(t(translateKey(en.auth.registration.error)));
+      }
+      if (payload.pending) {
+        setFieldErrors((current) => ({
+          ...current,
+          phone: t(translateKey(en.auth.registration.pendingRequest)),
+        }));
+        return;
+      }
+      setFieldErrors((current) => ({ ...current, phone: undefined }));
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t(translateKey(en.auth.registration.error)),
+      );
+      return;
+    } finally {
+      setCheckingPendingRequest(false);
+    }
+
     const requestProduct = t(request.product);
     openConfirmationModal({
       title: t(translateKey(en.common.confirmation)),
@@ -196,8 +267,10 @@ export default function Register() {
         accessibilityRole="tablist"
         style={{
           flexDirection: "row",
-          borderRadius: 8,
+          borderRadius: 50,
+          overflow: "hidden",
           padding: 4,
+          gap: 4,
           marginBottom: 16,
           backgroundColor: colors.surfaceVariant,
         }}
@@ -205,21 +278,22 @@ export default function Register() {
         {(["EDIR", "EQUB"] as const).map((option) => {
           const selected = product === option;
           return (
-            <TouchableOpacity
+            <TouchableRipple
               key={option}
               onPress={() => {
                 setProduct(option);
                 setSubmitted(false);
                 setError("");
               }}
-              disabled={pending}
+              disabled={pending || checkingPendingRequest}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               style={{
                 flex: 1,
                 alignItems: "center",
+                justifyContent: "center",
                 paddingVertical: 10,
-                borderRadius: 6,
+                borderRadius: 50,
                 backgroundColor: selected ? colors.surface : "transparent",
               }}
             >
@@ -232,7 +306,7 @@ export default function Register() {
               >
                 {option}
               </Text>
-            </TouchableOpacity>
+            </TouchableRipple>
           );
         })}
       </View>
@@ -289,6 +363,7 @@ export default function Register() {
       <TextInput
         value={values.name}
         onChangeText={(value) => update("name", value)}
+        disabled={pending || checkingPendingRequest}
         label={t(translateKey(en.auth.registration.organizationName), {
           product: productName,
         })}
@@ -302,6 +377,7 @@ export default function Register() {
       <TextArea
         value={values.description}
         onChangeText={(value) => update("description", value)}
+        disabled={pending || checkingPendingRequest}
         label={t(translateKey(en.auth.registration.organizationDescription))}
         maxLength={1000}
         error={!!fieldErrors.description}
@@ -314,6 +390,7 @@ export default function Register() {
         key={phoneInputKey}
         value={values.phone}
         onChangeText={(value) => update("phone", value)}
+        disabled={pending || checkingPendingRequest}
         label={t(translateKey(en.auth.registration.chairpersonPhone))}
         includeCountryCode
         error={!!fieldErrors.phone}
@@ -336,15 +413,17 @@ export default function Register() {
 
       <Button
         title={
-          pending
-            ? translateKey(en.auth.registration.submitting)
-            : t(translateKey(en.auth.registration.submit), {
-                product: productName,
-              })
+          checkingPendingRequest
+            ? translateKey(en.auth.registration.checkingPendingRequest)
+            : pending
+              ? translateKey(en.auth.registration.submitting)
+              : t(translateKey(en.auth.registration.submit), {
+                  product: productName,
+                })
         }
         onPress={requestConfirmation}
-        loading={pending}
-        disabled={pending}
+        loading={pending || checkingPendingRequest}
+        disabled={pending || checkingPendingRequest}
         style={{
           marginTop: 8,
           marginBottom: 0,

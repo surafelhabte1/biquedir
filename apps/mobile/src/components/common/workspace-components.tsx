@@ -169,19 +169,21 @@ export function WorkspaceSectionTitle({
   title,
   description,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title?: string;
   description?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View style={styles.heading}>
-      <Text
-        disableTranslation
-        style={[styles.eyebrow, { color: colors.primary }]}
-      >
-        {eyebrow}
-      </Text>
+      {eyebrow ? (
+        <Text
+          disableTranslation
+          style={[styles.eyebrow, { color: colors.primary }]}
+        >
+          {eyebrow}
+        </Text>
+      ) : null}
       {title && (
         <Text
           disableTranslation

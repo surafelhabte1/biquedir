@@ -50,6 +50,7 @@
     "react-native-fast-confetti": "^2.0.2",
     "react-native-flash-message": "^0.4.2",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-otp-entry": "^1.8.6",
     "react-native-pager-view": "^9.0.11",
     "react-native-paper": "^5.15.3",
     "react-native-paper-dates": "^0.24.1",

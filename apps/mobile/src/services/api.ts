@@ -143,10 +143,7 @@ export const apiRequestWithResponse = async <T>(
 
   const { headers: optionHeaders, ...restOptions } = options ?? {};
   const sessionCookie = await authClient.getCookie();
-  if (
-    __DEV__ &&
-    normalizedUrl === "api/platform/workspace-resolution"
-  ) {
+  if (__DEV__ && normalizedUrl === "api/platform/workspace-resolution") {
     console.info("[AUTH DIAGNOSTIC] Workspace resolution request", {
       cookieHeaderPresent: Boolean(sessionCookie),
       bearerTokenPresent: Boolean(userData?.token),

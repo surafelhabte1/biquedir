@@ -29,26 +29,9 @@ export const loginSchema = (method: LoginMethod) =>
                 ),
         },
       ),
-    password: z
-      .string()
-      .nonempty({
-        message: translateKey(en.validation.required, "validation.required"),
-      })
-      .min(8, {
-        message: translateKey(
-          en.validation.passwordMin,
-          "validation.passwordMin",
-        ),
-      })
-      .regex(
-        /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-        {
-          message: translateKey(
-            en.validation.passwordComplexity,
-            "validation.passwordComplexity",
-          ),
-        },
-      ),
+    password: z.string().nonempty({
+      message: translateKey(en.validation.required, "validation.required"),
+    }),
     rememberMe: z.boolean().optional(),
   });
 export type LoginForm = z.infer<ReturnType<typeof loginSchema>>;
@@ -64,31 +47,12 @@ export type forgetPasswordForm = z.infer<typeof forgetPasswordSchema>;
 
 export const setNewPasswordSchema = z
   .object({
-    password: z
-      .string()
-      .nonempty({
-        message: translateKey(en.validation.required, "validation.required"),
-      })
-      .min(8, {
-        message: translateKey(
-          en.validation.newPasswordMin,
-          "validation.newPasswordMin",
-        ),
-      })
-      .regex(
-        /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-        {
-          message: translateKey(
-            en.validation.passwordComplexity,
-            "validation.passwordComplexity",
-          ),
-        },
-      ),
-    confirmPassword: z
-      .string()
-      .nonempty({
-        message: translateKey(en.validation.required, "validation.required"),
-      }),
+    password: z.string().nonempty({
+      message: translateKey(en.validation.required, "validation.required"),
+    }),
+    confirmPassword: z.string().nonempty({
+      message: translateKey(en.validation.required, "validation.required"),
+    }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: translateKey(

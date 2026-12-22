@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { WorkspaceAdministratorSchema } from "../shared/workspace.ts";
-import { IdentifierTypeSchema } from "../platform/person.ts";
+import {
+  EthiopianPhoneSchema,
+  WorkspaceAdministratorSchema,
+} from "../shared/workspace.ts";
+import {
+  IdentifierTypeSchema,
+  SIMULATED_PHONE_OTP_CODE,
+} from "../platform/person.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const workspaceName = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const count = z.number().int().min(1).max(100000);
@@ -277,7 +283,8 @@ export const ParticipantDirectorySchema = z.strictObject({
 export const UpdateParticipantProfileSchema = z.strictObject({
   name: text(200),
   /** A member has to be reachable, so the main number is not optional. */
-  phone: z.string().trim().min(5).max(40),
+  phone: EthiopianPhoneSchema,
+  phoneVerificationCode: z.literal(SIMULATED_PHONE_OTP_CODE).optional(),
   alternatePhone: z.string().trim().max(40).or(z.literal("")).nullable().optional(),
   email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
   identityType: IdentifierTypeSchema.or(z.literal("")).nullable().optional(),

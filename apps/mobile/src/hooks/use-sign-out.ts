@@ -40,8 +40,8 @@ export function useSignOut() {
       await signOut();
       await clearPersistedUserData();
       clearSelection();
-      setSkipOnBoarding(false);
-      router.replace("/(onBoarding)");
+      setSkipOnBoarding(true);
+      router.replace("/(auth)/login");
     } catch (signOutError) {
       Toast.show({
         type: "error",

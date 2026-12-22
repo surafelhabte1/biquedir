@@ -8,9 +8,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Text as NativeText,
   View,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
@@ -67,10 +69,13 @@ const EVENT_TITLES: Record<string, string> = {
   EDIR_PAYMENT_REQUEST_REJECTED: "Payment not approved",
   EDIR_PAYMENT_RECORDED: "Payment recorded",
   EDIR_PENALTY_FEE_ASSIGNED: "Penalty fee assigned",
+  EDIR_PENALTY_FEE_REMOVED: "Penalty fee removed",
   EDIR_FAMILY_REQUEST_SUBMITTED: "Family request to review",
   EDIR_FAMILY_REQUEST_APPROVED: "Family request approved",
   EDIR_FAMILY_REQUEST_REJECTED: "Family request not approved",
   EDIR_DEATH_REPORTED_BY_MEMBER: "Death reported",
+  EDIR_DEATH_REPORT_CONFIRMED: "Death report confirmed",
+  EDIR_DEATH_REPORT_REJECTED: "Death report not accepted",
   EDIR_SUPPORT_APPROVED: "Support approved",
   EDIR_SUPPORT_REJECTED: "Support not approved",
   EDIR_SUPPORT_DELIVERED: "Support delivered",
@@ -203,6 +208,7 @@ function templateCopy(
 function eventTitle(eventType: string): string {
   const known = EVENT_TITLES[eventType];
   if (known) return known;
+  if (!eventType.trim()) return "Notification";
   return eventType
     .replace(/^(EDIR|EQUB|PLATFORM)_/, "")
     .toLowerCase()
@@ -587,7 +593,9 @@ export function NotificationListScreen() {
       templateCopy(item, language) ??
       ({
         title: eventTitle(item.eventType),
-        body: notificationDetails(item, language, t).join(" | "),
+        body:
+          notificationDetails(item, language, t).join(" | ") ||
+          t(translateKey(en.notifications.viewDetails)),
       } satisfies { title: string; body: string });
     const unread = !item.readAt;
     const isPending = pendingAction === item.notificationId;
@@ -613,11 +621,11 @@ export function NotificationListScreen() {
             backgroundColor: unread
               ? colors.secondaryContainer
               : colors.surface,
-            borderColor: colors.outlineVariant,
+            borderColor: unread ? colors.primary : colors.outlineVariant,
           },
         ]}
       >
-        <TouchableOpacity
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
           accessibilityState={{ selected: selectionMode && selected }}
@@ -651,7 +659,7 @@ export function NotificationListScreen() {
           )}
           <View style={styles.notificationCopy}>
             <View style={styles.notificationTitleRow}>
-              <Text
+              <NativeText
                 style={[
                   styles.notificationTitle,
                   {
@@ -660,12 +668,13 @@ export function NotificationListScreen() {
                       : colors.onSurface,
                   },
                 ]}
+                numberOfLines={2}
               >
                 {copy.title}
-              </Text>
+              </NativeText>
             </View>
             {copy.body ? (
-              <Text
+              <NativeText
                 style={[
                   styles.notificationBody,
                   {
@@ -674,12 +683,12 @@ export function NotificationListScreen() {
                       : colors.onSurfaceVariant,
                   },
                 ]}
+                numberOfLines={3}
               >
                 {copy.body}
-              </Text>
+              </NativeText>
             ) : null}
-            <Text
-              disableTranslation
+            <NativeText
               style={[styles.timestamp, { color: colors.onSurfaceVariant }]}
             >
               {relativeTime(
@@ -687,9 +696,9 @@ export function NotificationListScreen() {
                 language,
                 t(translateKey(en.notifications.justNow)),
               )}
-            </Text>
+            </NativeText>
           </View>
-        </TouchableOpacity>
+        </Pressable>
         <View style={styles.notificationActions}>
           {isPending ? (
             <ActivityIndicator color={colors.primary} size="small" />
@@ -1164,6 +1173,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 14,
+    minHeight: 82,
   },
   notificationMain: {
     flexDirection: "row",

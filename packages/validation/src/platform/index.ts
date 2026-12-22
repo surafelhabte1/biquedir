@@ -5,7 +5,7 @@
  * a concrete shared validation need.
  */
 
-export { CreatePersonSchema, PersonLookupSchema, IdentifierTypeSchema } from "./person.js";
+export { CreatePersonSchema, PersonLookupSchema, IdentifierTypeSchema, SIMULATED_PHONE_OTP_CODE } from "./person.js";
 export { TenantSettingKeySchema, TenantSettingUpdateSchema } from "./tenant-settings.js";
 export { RegistrationRequestSchema } from "./registration-request.js";
 export type { RegistrationRequest } from "./registration-request.js";

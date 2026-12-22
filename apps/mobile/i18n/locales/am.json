@@ -1,6 +1,8 @@
 {
   "common": {
     "password": "የይለፍ ቃል",
+    "done": "ጨርስ",
+    "emailAddressPlaceholder": "name@example.com",
     "enterPhoneNumber": "ስልክ ቁጥር ያስገቡ",
     "clearSelection": "ምርጫን አጽዳ",
     "position": "የቦታ ቁጥር",
@@ -27,7 +29,26 @@
     "noResultsFound": "ምንም ውጤት አልተገኘም",
     "pagination": "ገጽ ቁጥር",
     "pageOf": "ገጽ {{page}} ከ {{total}}",
-    "selectPage": "ገጽ ይምረጡ"
+    "selectPage": "ገጽ ይምረጡ",
+    "memberRegistrationDetails": "አባሉን ወደ ቡድኑ ከማከልዎ በፊት ዝርዝሮቹን ያስገቡ።",
+    "memberRegistrationComplete": "አባሉ ተመዝግቧል",
+    "memberRegistrationPhotoPrompt": "ምዝገባው ተጠናቋል። የአባሉን ፎቶ አሁን ያክሉ ወይም በኋላ ያዘምኑ።",
+    "sendOtp": "OTP ላክ",
+    "verifyPhoneNumber": "ስልክ ቁጥሩን ያረጋግጡ",
+    "enterTheCodeSentTo": "የተላከውን ኮድ ያስገቡ፦",
+    "simulatedOtpCode": "የሙከራ ኮድ፦",
+    "codeExpiresIn": "ኮዱ የሚያበቃው በ",
+    "resendCode": "ኮዱን እንደገና ላክ",
+    "verify": "አረጋግጥ",
+    "otpSent": "የማረጋገጫ ኮድ ተልኳል",
+    "otpExpired": "የማረጋገጫ ኮዱ ጊዜው አልፏል። አዲስ ኮድ ይጠይቁ።",
+    "invalidOtp": "የማረጋገጫ ኮዱ ትክክል አይደለም።",
+    "phoneVerified": "ስልክ ቁጥሩ ተረጋግጧል።",
+    "couldNotSendOtp": "የማረጋገጫ ኮዱን መላክ አልተቻለም",
+    "couldNotVerifyOtp": "ስልክ ቁጥሩን ማረጋገጥ አልተቻለም",
+    "invalidPhoneForVerification": "ከማረጋገጥዎ በፊት ትክክለኛ ስልክ ቁጥር ያስገቡ።",
+    "verifyPhoneBeforeContinue": "ከመቀጠልዎ በፊት ስልክ ቁጥሩን ያረጋግጡ።",
+    "phoneAlreadyInUse": "ይህ ስልክ ቁጥር በሌላ መለያ ላይ ጥቅም ላይ ውሏል።"
   },
   "workspace": {
     "scheduleMeeting": "ስብሰባ አቅድ",
@@ -61,7 +82,8 @@
   },
   "evidence": {
     "confirmRemoveDocument": "የተያያዘውን መታወቂያ ወይም ሰነድ ያስወግዱ?",
-    "confirmRemoveDocumentDescription": "ለውጦቹን ሲያስቀምጡ ይህ አባሪ ከአባሉ ይወገዳል።"
+    "confirmRemoveDocumentDescription": "ለውጦቹን ሲያስቀምጡ ይህ አባሪ ከአባሉ ይወገዳል።",
+    "viewIdentityDocument": "{{value0}}ን ይመልከቱ"
   },
   "notifications": {
     "title": "ማሳወቂያዎች",
@@ -177,12 +199,14 @@
       "organizationDescription": "መግለጫ (አማራጭ)",
       "chairpersonPhone": "የሰብሳቢ ስልክ ቁጥር",
       "chairperson": "ሰብሳቢ",
-      "phoneHint": "09 ወይም 07 ተከትሎ 8 አሃዞች፣ ወይም +2519 ወይም +2517 ተከትሎ 8 አሃዞች ያስገቡ።",
+      "phoneHint": "09 ወይም 07 ተከትሎ 8 አሃዞች፣ ወይም +2519 ወይም +2517 ተከትሎ 8 አሃዞች ያስገቡ። ይህ ቁጥር ሰብሳቢውን ይለያል፤ በአንድ ጊዜ ለዚህ ቁጥር አንድ ጥያቄ ብቻ በግምገማ ላይ ሊሆን ይችላል።",
       "submit": "የ{{product}} ጥያቄ አስገባ",
+      "checkingPendingRequest": "በግምገማ ላይ ያለ ጥያቄ በመፈተሽ ላይ...",
       "submitting": "በማስገባት ላይ...",
       "confirmationMessage": "የ{{product}} ምዝገባ ጥያቄውን ለ\"{{name}}\" ማስገባት ይፈልጋሉ? የBIQUEDIR ቡድን መዳረሻ ከመክፈቱ በፊት ይገምግመዋል።",
       "confirmSubmit": "ጥያቄውን አስገባ",
-      "success": "የ{{product}} ምዝገባ ጥያቄዎ ለግምገማ ተልኳል። ከተፈቀደ፣ {{role}} ይህን ስልክ ቁጥር በOTP አረጋግጦ የይለፍ ቃል ማዘጋጀት ይችላል።",
+      "success": "የ{{product}} ምዝገባ ጥያቄዎ በግምገማ ላይ ነው። ከተፈቀደ፣ {{role}} ይህን ስልክ ቁጥር በOTP አረጋግጦ የይለፍ ቃል ማዘጋጀት ይችላል።",
+      "pendingRequest": "ለዚህ ሰብሳቢ ስልክ ቁጥር የቀረበ ጥያቄ በግምገማ ላይ ነው። ከተፈቀደ ወይም ከተከለከለ በኋላ አዲስ የእድር ወይም የእቁብ ጥያቄ ማስገባት ይችላሉ።",
       "alreadyRegistered": "አስቀድመው ተመዝግበዋል?",
       "signIn": "ይግቡ",
       "error": "ጥያቄውን ማስገባት አልተቻለም። እንደገና ይሞክሩ።",
@@ -190,7 +214,7 @@
         "nameRequired": "የድርጅት ስም ያስገቡ።",
         "nameMin": "ቢያንስ 2 ቁምፊዎችን ያስገቡ።",
         "text": "የማይደገፉ ቁምፊዎችን ያስወግዱ።",
-        "phone": "ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ።"
+        "phone": "09 ወይም 07 ተከትሎ 8 አሃዞች፣ ወይም +2519 ወይም +2517 ተከትሎ 8 አሃዞች ያስገቡ።"
       }
     },
     "forgotPassword": {
@@ -322,6 +346,8 @@
       "cycleCapacityUnavailable": "የዙሩ አቅም አልተገኘም",
       "cycleCapacityUnavailableDescription": "የዙሩን አቅም ወይም የተያዙ ቦታዎችን ማረጋገጥ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
       "addMembers": "አባላት ጨምር",
+      "couldNotAddMember": "አባሉን ማከል አልተቻለም",
+      "personDetailsSavedChooseRoleAndSavingsPlan": "የአባሉ ዝርዝሮች ተቀምጠዋል። ሚናውንና የቁጠባ እቅዱን ይምረጡ።",
       "addSingleMember": "አንድ አባል ጨምር",
       "importMembers": "አባላትን አስመጣ",
       "currentCycle": "የአሁኑ እቁብ",
@@ -1037,7 +1063,13 @@
       "roleUnavailable": "አልተገለጸም",
       "organization": "ድርጅት",
       "organizationUnavailable": "ምንም ድርጅት አልተመረጠም",
-      "switchOrganization": "ድርጅት ቀይር"
+      "switchOrganization": "ድርጅት ቀይር",
+      "editOrganizationName": "የድርጅት ስም አርትዕ",
+      "organizationNameTitle": "የድርጅት ስም ያስተካክሉ",
+      "organizationNameField": "የድርጅት ስም",
+      "organizationNameInvalid": "ከ2 እስከ 200 ፊደላት ያሉትን ስም ያስገቡ።",
+      "organizationNameUpdated": "የድርጅቱ ስም ተዘምኗል።",
+      "organizationRenameFailed": "የድርጅቱን ስም ማዘመን አልተቻለም።"
     },
     "language": {
       "title": "ቋንቋ",

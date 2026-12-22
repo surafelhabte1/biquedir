@@ -43,6 +43,11 @@ export class EdirController {
   private readonly benefits = new EdirBenefitService();
   private readonly financialRegister = new EdirFinancialRegisterService();
   private readonly financialAmountSettings = new EdirFinancialAmountSettingsService();
+  @Patch(":workspaceId/name")
+  @Header("Cache-Control", "no-store")
+  renameWorkspace(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.workspaces.renameWorkspace(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
   @Get(":workspaceId/financial-amount-settings")
   @Header("Cache-Control", "no-store")
   financialAmountSettingsGet(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
@@ -541,6 +546,23 @@ export class EdirController {
     @Body() body: unknown,
   ) {
     return this.members.update(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+      body,
+    );
+  }
+  @Post(":workspaceId/memberships/:membershipId/phone-availability")
+  @Header("Cache-Control", "no-store")
+  checkMemberPhoneAvailability(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.checkPhoneAvailability(
       fromNodeHeaders(req.headers),
       tenant,
       workspace,

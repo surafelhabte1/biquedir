@@ -45,6 +45,7 @@ import { scale } from "react-native-size-matters";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
+  BadgeCheck,
   ChevronLeft,
   ChevronRight,
   UserRound,
@@ -58,6 +59,11 @@ import { z } from "zod";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import {
+  PhoneOtpDialog,
+  SIMULATED_PHONE_OTP_CODE,
+  usePhoneOtpVerification,
+} from "@/src/components/common/phone-otp-verification";
 
 type LifeStatus = "ALIVE" | "DECEASED";
 
@@ -189,6 +195,7 @@ type FamilyRelationshipValues = {
   relationshipType: string;
   effectiveFrom: string;
   phone?: string;
+  phoneVerificationCode?: string;
   phoneChoice?: "WITH_PHONE" | "NO_PHONE";
   confirmedPersonId?: string;
 };
@@ -459,6 +466,54 @@ function FamilyRelationshipForm({
   onCancel: () => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const initialPhoneDigits = localPhoneNumber(initialValues?.phone);
+  const [phoneDigits, setPhoneDigits] = useState(
+    initialValues?.phoneChoice === "NO_PHONE" ? "" : initialPhoneDigits,
+  );
+  const [phoneChoice, setPhoneChoice] = useState(
+    initialValues?.phoneChoice ?? "WITH_PHONE",
+  );
+  const phoneRequiresOtp =
+    phoneChoice === "WITH_PHONE" &&
+    Boolean(phoneDigits) &&
+    phoneDigits !== initialPhoneDigits;
+  const phoneVerification = usePhoneOtpVerification(phoneDigits);
+  const fields = familyFields.map((field) => {
+    if (field.name === "effectiveFrom") {
+      return {
+        ...field,
+        props: { ...field.props, maximumDate: serverDate },
+      };
+    }
+    if (field.name === "relationshipType") {
+      return {
+        ...field,
+        props: { customSupportTypes },
+      };
+    }
+    if (field.name === "phone") {
+      return {
+        ...field,
+        props: {
+          ...field.props,
+          disabled: phoneRequiresOtp && phoneVerification.verified,
+          right:
+            phoneRequiresOtp && phoneVerification.verified
+              ? () => <BadgeCheck size={20} color="#2E7D32" />
+              : undefined,
+          rightOnPress:
+            phoneRequiresOtp && !phoneVerification.verified
+              ? phoneVerification.open
+              : undefined,
+          rightActionLabel:
+            phoneRequiresOtp && !phoneVerification.verified
+              ? translateKey(en.common.sendOtp)
+              : undefined,
+        },
+      };
+    }
+    return field;
+  });
   return (
     <View style={{ flex: 1, paddingHorizontal: 0 }}>
       <FormWrapper<FamilyRelationshipValues>
@@ -479,21 +534,7 @@ function FamilyRelationshipForm({
           }
         }
         schema={relationshipSchema(serverDate)}
-        fields={familyFields.map((field) => {
-          if (field.name === "effectiveFrom") {
-            return {
-              ...field,
-              props: { ...field.props, maximumDate: serverDate },
-            };
-          }
-          if (field.name === "relationshipType") {
-            return {
-              ...field,
-              props: { customSupportTypes },
-            };
-          }
-          return field;
-        })}
+        fields={fields}
         buttonTitle={mode === "edit" ? "Save changes" : "Save"}
         cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onCancel}
@@ -501,13 +542,46 @@ function FamilyRelationshipForm({
           fontSize: scale(15),
         }}
         loading={saving}
-        disabled={saving}
+        disabled={saving || (phoneRequiresOtp && !phoneVerification.verified)}
+        onValuesChange={(values) => {
+          const nextPhoneChoice = values.phoneChoice ?? "WITH_PHONE";
+          setPhoneChoice(nextPhoneChoice);
+          setPhoneDigits(
+            nextPhoneChoice === "NO_PHONE"
+              ? ""
+              : localPhoneNumber(values.phone ?? ""),
+          );
+        }}
         onSubmit={(values) => {
           if (saving) return;
+          const nextPhoneDigits = localPhoneNumber(values.phone ?? "");
+          const phoneRequiresOtpForValues =
+            values.phoneChoice !== "NO_PHONE" &&
+            Boolean(nextPhoneDigits) &&
+            nextPhoneDigits !== initialPhoneDigits;
+          if (
+            phoneRequiresOtpForValues &&
+            (!phoneVerification.verified || phoneDigits !== nextPhoneDigits)
+          ) {
+            Toast.show({
+              type: "error",
+              text1: translateKey(en.common.verifyPhoneBeforeContinue),
+            });
+            return;
+          }
           setSaving(true);
           void (async () => {
             try {
-              if (await onSubmit(values)) onSaved();
+              if (
+                await onSubmit({
+                  ...values,
+                  ...(phoneRequiresOtpForValues
+                    ? { phoneVerificationCode: SIMULATED_PHONE_OTP_CODE }
+                    : {}),
+                })
+              ) {
+                onSaved();
+              }
             } catch (error) {
               Toast.show({
                 type: "error",
@@ -531,6 +605,7 @@ function FamilyRelationshipForm({
         onSuccess={() => {}}
         onError={() => {}}
       />
+      <PhoneOtpDialog phone={phoneDigits} verification={phoneVerification} />
     </View>
   );
 }
@@ -559,14 +634,10 @@ function FamilyRelationshipBackHeader({ onPress }: { onPress: () => void }) {
 type FamilySuccessorValues = { phone: string };
 
 function FamilySuccessorForm({
-  mode,
-  initialPhone = "",
   onSubmit,
   onCancel,
   onSaved,
 }: {
-  mode: "assign" | "update-phone";
-  initialPhone?: string;
   onSubmit: (phone: string) => Promise<boolean>;
   onCancel: () => void;
   onSaved: () => void;
@@ -578,10 +649,7 @@ function FamilySuccessorForm({
     })
     .superRefine((value, context) => {
       const digits = (value.phone ?? "").replace(/\D/g, "");
-      if (
-        (mode === "update-phone" || Boolean(value.phone)) &&
-        !/^(?:251)?0?[79]\d{8}$/.test(digits)
-      ) {
+      if (value.phone && !/^(?:251)?0?[79]\d{8}$/.test(digits)) {
         context.addIssue({
           code: "custom",
           path: ["phone"],
@@ -605,17 +673,13 @@ function FamilySuccessorForm({
   ];
   return (
     <FormWrapper<FamilySuccessorValues>
-      headerTitle={
-        mode === "assign"
-          ? "Assign household successor"
-          : "Update successor phone"
-      }
+      headerTitle="Assign household successor"
       headerShown={false}
       submitButtonPosition="footer"
-      defaultValues={{ phone: initialPhone }}
+      defaultValues={{ phone: "" }}
       schema={schema}
       fields={fields}
-      buttonTitle={mode === "assign" ? "Assign successor" : "Save phone"}
+      buttonTitle="Assign successor"
       cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={onCancel}
       loading={saving}
@@ -660,7 +724,6 @@ function FamilyRelationshipsSheet({
   onDelete,
   onFamilyStatus,
   onAssignSuccessor,
-  onUpdateSuccessorPhone,
   onAvatarUpdated,
 }: {
   tenantId: string;
@@ -689,7 +752,6 @@ function FamilyRelationshipsSheet({
     relationshipId: string,
     phone?: string,
   ) => Promise<boolean>;
-  onUpdateSuccessorPhone: (phone: string) => Promise<boolean>;
   onAvatarUpdated: () => Promise<void>;
 }) {
   const { colors } = useTheme();
@@ -712,7 +774,6 @@ function FamilyRelationshipsSheet({
   const [reviewingRequest, setReviewingRequest] = useState(false);
   const [successorRelationship, setSuccessorRelationship] =
     useState<FamilyRelationship | null>(null);
-  const [editingSuccessorPhone, setEditingSuccessorPhone] = useState(false);
   const [customSupportTypes, setCustomSupportTypes] = useState<
     CustomSupportType[]
   >([]);
@@ -807,10 +868,6 @@ function FamilyRelationshipsSheet({
       setBottomSheetProps({
         title: "Assign household successor",
       });
-    } else if (editingSuccessorPhone) {
-      setBottomSheetProps({
-        title: "Update successor phone",
-      });
     } else if (formMode === "add") {
       setBottomSheetProps({
         title: translateKey(en.edir.addFamilyRelationship),
@@ -837,7 +894,6 @@ function FamilyRelationshipsSheet({
     formMode,
     selectedRelationship,
     successorRelationship,
-    editingSuccessorPhone,
     setBottomSheetProps,
   ]);
 
@@ -941,17 +997,14 @@ function FamilyRelationshipsSheet({
     }
   };
 
-  if (successorRelationship || editingSuccessorPhone) {
-    const relationship = successorRelationship;
+  if (successorRelationship) {
     return (
       <FamilySuccessorForm
-        mode={relationship ? "assign" : "update-phone"}
         onSubmit={async (phone) => {
-          if (!relationship) return onUpdateSuccessorPhone(e164Phone(phone));
           const confirmed = await new Promise<boolean>((resolve) => {
             openConfirmationModal({
               title: "Confirm successor assignment",
-              content: `Assign ${familyPersonName(relationship.person)} as the household successor?`,
+              content: `Assign ${familyPersonName(successorRelationship.person)} as the household successor?`,
               okButtonText: "Assign successor",
               cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
               onOk: () => resolve(true),
@@ -965,17 +1018,13 @@ function FamilyRelationshipsSheet({
           });
           if (!confirmed) return false;
           return onAssignSuccessor(
-            relationship.relationshipId,
+            successorRelationship.relationshipId,
             phone.trim() ? e164Phone(phone) : undefined,
           );
         }}
-        onCancel={() => {
-          setSuccessorRelationship(null);
-          setEditingSuccessorPhone(false);
-        }}
+        onCancel={() => setSuccessorRelationship(null)}
         onSaved={() => {
           setSuccessorRelationship(null);
-          setEditingSuccessorPhone(false);
           void loadRelationships();
         }}
       />
@@ -2208,6 +2257,9 @@ function MemberDetailContent() {
       ...(input.confirmedPersonId
         ? { confirmedPersonId: input.confirmedPersonId }
         : {}),
+      ...(input.phoneVerificationCode
+        ? { phoneVerificationCode: input.phoneVerificationCode }
+        : {}),
     });
     if (!parsed.success) {
       Toast.show({
@@ -2336,6 +2388,9 @@ function MemberDetailContent() {
       ...(input.phoneChoice === "NO_PHONE" ? { noPhone: true } : { phone }),
       ...(input.confirmedPersonId
         ? { confirmedPersonId: input.confirmedPersonId }
+        : {}),
+      ...(input.phoneVerificationCode
+        ? { phoneVerificationCode: input.phoneVerificationCode }
         : {}),
     });
     if (!parsed.success) {
@@ -2588,53 +2643,6 @@ function MemberDetailContent() {
     }
   };
 
-  const updateHouseholdSuccessorPhone = async (phone: string) => {
-    if (!isChairperson || !tenantId || !workspaceId) return false;
-    let confirmedPersonId: string | undefined;
-    try {
-      const resolved = await confirmExistingPhoneOwner(phone);
-      if (resolved.canceled) return false;
-      confirmedPersonId = resolved.confirmedPersonId;
-    } catch (resolveError) {
-      Toast.show({
-        type: "error",
-        text1: "Could not verify the successor phone number.",
-        text2: getErrorMessage(resolveError, "Please try again."),
-      });
-      return false;
-    }
-    const parsed = EdirValidation.FamilySuccessorPhone.safeParse({
-      phone,
-      ...(confirmedPersonId ? { confirmedPersonId } : {}),
-    });
-    if (!parsed.success) {
-      Toast.show({
-        type: "error",
-        text1: "Could not update successor phone.",
-        text2: parsed.error.issues[0]?.message ?? "Enter a valid phone number.",
-      });
-      return false;
-    }
-    try {
-      await apiRequest(
-        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/household-head/successor/phone`,
-        { method: "PATCH", data: parsed.data },
-      );
-      await queryClient.invalidateQueries({
-        queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
-      });
-      Toast.show({ type: "success", text1: "Successor phone updated." });
-      return true;
-    } catch (phoneError) {
-      Toast.show({
-        type: "error",
-        text1: "Could not update successor phone.",
-        text2: getErrorMessage(phoneError, "Please try again."),
-      });
-      return false;
-    }
-  };
-
   const openFamilyRelationships = () => {
     if (!canOpenFamilyRelationships || !tenantId || !workspaceId) return;
     openBottomSheet({
@@ -2669,7 +2677,6 @@ function MemberDetailContent() {
           onDelete={deleteFamilyRelationship}
           onFamilyStatus={setFamilyMemberLifeStatus}
           onAssignSuccessor={assignHouseholdSuccessor}
-          onUpdateSuccessorPhone={updateHouseholdSuccessorPhone}
           onAvatarUpdated={refreshAfterAvatarUpdated}
         />
       ),

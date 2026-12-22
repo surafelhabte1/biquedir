@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { Authorization } from "@biquedir/auth";
-import { EdirValidation, SharedValidation } from "@biquedir/validation";
+import { EdirValidation, PlatformValidation, SharedValidation } from "@biquedir/validation";
 import type { EdirContracts } from "@biquedir/contracts";
 import { addisCalendarDate, addisDayStart, addisInstantDayStart } from "../../bootstrap/time.js";
 import {
@@ -24,7 +24,11 @@ import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "
 import { personForFamilyMember } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
-import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
+import {
+  changeSignInPhone,
+  phoneComparisonKey,
+} from "../../platform/accounts/sign-in-phone.js";
+import { findPersonByPhone } from "../../platform/accounts/person-by-phone.js";
 import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
 import { ProfilePhotoService } from "../../platform/profile-photos/profile-photo.service.js";
 import { householdAccountId } from "../household-access.js";
@@ -588,6 +592,15 @@ export class EdirMembershipService {
           delete parsed.data.phone;
           delete parsed.data.alternatePhone;
         }
+        if (
+          typeof parsed.data.phone === "string" &&
+          phoneComparisonKey(existing.userRef.phone) !==
+            phoneComparisonKey(parsed.data.phone) &&
+          parsed.data.phoneVerificationCode !==
+            PlatformValidation.SIMULATED_PHONE_OTP_CODE
+        ) {
+          throw new BadRequestException("Verify the new phone number before saving.");
+        }
         // A new main phone becomes the sign-in number and must be verified by OTP.
         const phoneChange = typeof parsed.data.phone === "string" && parsed.data.phone.trim()
           ? await changeSignInPhone(tx, tenantId, existing.userId, parsed.data.phone.trim())
@@ -737,6 +750,50 @@ export class EdirMembershipService {
           },
         );
         return { ...dto(updated), ...(phoneChange.verificationRequired ? { phoneVerificationRequired: true } : {}) };
+      },
+    );
+  }
+
+  checkPhoneAvailability(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    input: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, _actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
+        const ws = await ownedWorkspace(tx, tenantId, workspace);
+        if (ws.status !== "ACTIVE") {
+          throw new ConflictException("Workspace is not operational.");
+        }
+        if (!SharedValidation.UuidSchema.safeParse(membership).success) {
+          throw new BadRequestException();
+        }
+        const existing = await tx.edirMembership.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
+          select: { userId: true },
+        });
+        if (!existing) throw new NotFoundException();
+
+        const body = input as { phone?: unknown };
+        const parsed = SharedValidation.EthiopianPhoneSchema.safeParse(
+          body?.phone,
+        );
+        if (!parsed.success) {
+          throw new BadRequestException("Enter a valid Ethiopian phone number.");
+        }
+        const owner = await findPersonByPhone(tx, tenantId, parsed.data);
+        return { available: !owner || owner.userId === existing.userId };
       },
     );
   }
