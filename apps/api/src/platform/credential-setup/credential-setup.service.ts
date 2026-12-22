@@ -9,6 +9,7 @@ import { hashPassword } from "better-auth/crypto";
 import { householdHeadOf } from "../../edir/household-access.js";
 import { randomUUID } from "node:crypto";
 import twilio from "twilio";
+import { MAX_WRONG_TRIES, RESEND_COOLDOWN_MS, newOtpCode, otpProvider, parseSmsPending, sendOtpSms, smsCodeMatches, smsPendingValue } from "./otp-sms.js";
 import { PlatformValidation } from "@biquedir/validation";
 import { Prisma, prisma, setPlatformUserDiscoveryContext } from "@biquedir/database";
 import { registrationRules } from "../../edir/rules/registration-rules.js";
@@ -92,14 +93,6 @@ function isTwilioConfigured() {
       process.env.TWILIO_AUTH_TOKEN &&
       process.env.TWILIO_VERIFY_SERVICE_SID,
   );
-}
-
-function assertOtpProviderConfigured(useTwilio: boolean) {
-  if (!useTwilio && process.env.NODE_ENV === "production") {
-    throw new ServiceUnavailableException(
-      "Phone verification is not configured. Contact support.",
-    );
-  }
 }
 
 function phoneValues(phone: string) {
@@ -264,16 +257,51 @@ async function candidates(
   return result;
 }
 
+/**
+ * True when this phone already signs in with a password, so "Set up your password" would
+ * replace it. A household waiting for its new successor phone to be verified counts as new.
+ */
+async function hasPasswordAccount(username: string) {
+  const existing = await prisma.authUser.findFirst({ where: { username }, select: { id: true } });
+  if (!existing) return false;
+  const successorPending = await prisma.authVerification.findFirst({
+    where: { identifier: `successor-verification:${existing.id}`, value: "REQUIRED" },
+    select: { id: true },
+  });
+  if (successorPending) return false;
+  const credential = await prisma.authAccount.findFirst({
+    where: { userId: existing.id, providerId: "credential" },
+    select: { password: true },
+  });
+  return Boolean(credential?.password);
+}
+
 export class CredentialSetupService {
+  /** Checked before any SMS is sent, so the person can choose to set a new password. */
+  async accountCheck(input: unknown) {
+    const parsed = PlatformValidation.CredentialOtpRequestSchema.safeParse(input);
+    if (!parsed.success) throw new BadRequestException("Enter a valid registered phone number.");
+    const { username } = phoneValues(parsed.data.phone);
+    return { accountExists: await hasPasswordAccount(username) };
+  }
+
   async requestOtp(input: unknown) {
     const parsed =
       PlatformValidation.CredentialOtpRequestSchema.safeParse(input);
     if (!parsed.success)
       throw new BadRequestException("Enter a valid registered phone number.");
-    const { e164, username } = phoneValues(parsed.data.phone);
-    const useTwilio = isTwilioConfigured();
-    assertOtpProviderConfigured(useTwilio);
-    if (useTwilio) {
+    const { e164 } = phoneValues(parsed.data.phone);
+    const provider = otpProvider(e164, isTwilioConfigured());
+    const identifier = `credential-setup:${e164}`;
+    if (provider === "SMS") {
+      // Each code is a paid SMS: one per phone per minute.
+      const recent = await prisma.authVerification.findFirst({
+        where: { identifier, value: { startsWith: "PENDING" }, createdAt: { gt: new Date(Date.now() - RESEND_COOLDOWN_MS) } },
+        select: { id: true },
+      });
+      if (recent) throw new BadRequestException("A code was just sent. Wait a minute before asking for a new one.");
+    }
+    if (provider === "TWILIO") {
       const sent = await requestTwilioVerification(e164);
       if (sent.status !== "pending") {
         logger.error(
@@ -285,18 +313,28 @@ export class CredentialSetupService {
       }
     }
 
-    const identifier = `credential-setup:${e164}`;
+    const code = provider === "SMS" ? newOtpCode() : null;
     await prisma.authVerification.deleteMany({ where: { identifier } });
-    await prisma.authVerification.create({
+    const created = await prisma.authVerification.create({
       data: {
         identifier,
-        value: "PENDING",
+        value: code ? smsPendingValue(identifier, code) : "PENDING",
         expiresAt: new Date(Date.now() + OTP_LIFETIME_MS),
       },
+      select: { id: true },
     });
+    if (code) {
+      try {
+        await sendOtpSms(e164, code);
+      } catch (error) {
+        await prisma.authVerification.deleteMany({ where: { id: created.id } });
+        logger.error("The OTP SMS could not be sent.", error instanceof Error ? error.stack : undefined);
+        throw new ServiceUnavailableException("The OTP could not be sent. Please try again.");
+      }
+    }
     return {
       sent: true,
-      demo: !useTwilio,
+      demo: provider === "DEMO",
       expiresInSeconds: OTP_LIFETIME_MS / 1000,
     };
   }
@@ -309,19 +347,31 @@ export class CredentialSetupService {
     const { e164, username } = phoneValues(parsed.data.phone);
     const identifier = `credential-setup:${e164}`;
     const verification = await prisma.authVerification.findFirst({
-      where: { identifier, value: "PENDING", expiresAt: { gt: new Date() } },
+      where: { identifier, value: { startsWith: "PENDING" }, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
     });
     if (!verification)
       throw new BadRequestException("Request a new OTP and try again.");
-    const useTwilio = isTwilioConfigured();
-    assertOtpProviderConfigured(useTwilio);
-    if (useTwilio) {
+    const smsPending = parseSmsPending(verification.value);
+    if (smsPending) {
+      if (!smsCodeMatches(identifier, parsed.data.code, smsPending.hash)) {
+        const wrongTries = smsPending.wrongTries + 1;
+        if (wrongTries >= MAX_WRONG_TRIES) {
+          await prisma.authVerification.deleteMany({ where: { id: verification.id } });
+          throw new BadRequestException("Too many wrong codes. Request a new OTP.");
+        }
+        await prisma.authVerification.update({
+          where: { id: verification.id },
+          data: { value: `PENDING:SMS:${wrongTries}:${smsPending.hash}` },
+        });
+        throw new BadRequestException("The OTP is incorrect or has expired.");
+      }
+    } else if (isTwilioConfigured()) {
       const checked = await requestTwilioVerification(e164, parsed.data.code);
       if (checked.status !== "approved") {
         throw new BadRequestException("The OTP is incorrect or has expired.");
       }
-    } else if (parsed.data.code !== DEMO_OTP) {
+    } else if (otpProvider(e164, false) !== "DEMO" || parsed.data.code !== DEMO_OTP) {
       throw new BadRequestException("The OTP is incorrect or has expired.");
     }
 

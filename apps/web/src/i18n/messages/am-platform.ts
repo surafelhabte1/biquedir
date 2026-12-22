@@ -547,6 +547,7 @@ export const amPlatform: Readonly<Record<string, string>> = {
   "PostgreSQL cluster backups": "የPostgreSQL ክላስተር ምትኬዎች",
   "Cluster size": "የክላስተሩ መጠን",
   "Backup details": "የመጠባበቂያ ዝርዝር መረጃ",
+  "Repository label": "የማከማቻ መለያ",
   "Open backup details": "የመጠባበቂያ ዝርዝር መረጃን ክፈት",
   "Backup size": "የመጠባበቂያ መጠን",
   "Database size": "የዳታቤዝ መጠን",
