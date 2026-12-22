@@ -7,7 +7,12 @@ import {
   NotFoundException,
   ConflictException,
 } from "@nestjs/common";
-import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
+import {
+  Authorization,
+  Permissions,
+  TenantContext,
+  authorizedProductWorkspaces,
+} from "@biquedir/auth";
 import { activeSupportGrant } from "../../platform/support-access/support-access.js";
 import { householdHeadOf } from "../household-access.js";
 import {
@@ -82,6 +87,15 @@ export async function edirOperation<T>(
       )
         throw new BadRequestException();
       if (workspaceId) {
+        const accessibleWorkspaces = await authorizedProductWorkspaces(
+          resolved.tenant,
+          "EDIR",
+          "EDIR_WORKSPACE_ACCESS",
+          now,
+          tx,
+        );
+        if (!accessibleWorkspaces.some((workspace) => workspace.workspaceId === workspaceId))
+          throw new Permissions.AuthorizationDeniedError();
         await tx.$executeRaw`SELECT set_config('app.edir_workspace_id', ${workspaceId}, true)`;
         // Treat the EDIR as suspended the moment its grace period passes. The request below
         // is refused, which rolls this change back; the subscription scheduler persists it.
@@ -102,12 +116,6 @@ export async function edirOperation<T>(
         // An expired plan works like a suspension: everything stays readable, nothing changes until renewal.
         if (!readOnly)
           await assertEdirSubscriptionCurrent(tx, resolved.tenant.tenantId, workspaceId, now);
-        const inactiveMembership = await tx.edirMembership.findFirst({
-          where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId, userId: resolved.tenant.userId, currentStatus: "INACTIVE" },
-          select: { edirMembershipId: true },
-        });
-        if (inactiveMembership)
-          throw new ForbiddenException("Your EDIR membership is inactive. Contact your EDIR administrator to reactivate it.");
       }
       return work(
         tx,

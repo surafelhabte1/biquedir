@@ -410,6 +410,10 @@
   },
   "edir": {
     "meetings": "ስብሰባዎች",
+    "memberFamily": {
+      "viewOnlyNotice": "ይህን ቤተሰብ አሁን {{name}} ይመራል። ይህ መለያ የቤተሰቡን መዝገቦች ማየት ይችላል፣ ግን ጥያቄ ማቅረብ አይችልም።",
+      "successor": "ተተኪው"
+    },
     "valueSMSNotificationsQueued": "{{value0}} የኤስኤምኤስ ማሳወቂያዎች በወረፋ ተይዘዋል።",
     "endTheValueAppointmentEffectiveToday": "{{value0}} ሹመትን ከዛሬ ጀምሮ ያቋርጡ?",
     "financialregister": {

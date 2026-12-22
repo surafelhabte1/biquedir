@@ -141,26 +141,16 @@ async function successorSignIn(
 }
 
 /**
- * Ends every office a former household head held: their officer role assignments
- * (which give admin access and officer notifications) and their open entries in
- * this EDIR's office-holder register.
+ * Ends the former household head's office assignment. Their account and sessions
+ * remain active; household permissions are resolved against currentHeadUserId.
  */
 export async function endFormerHeadOffice(
   tx: TenantTransaction,
   tenantId: string,
   workspace: string,
-  actor: string,
   formerHeadUserId: string,
   now: Date,
 ) {
-  // The former head's account no longer signs in (platform.is_former_household_head):
-  // end its open sessions and any pending "verify by SMS" step that could reset its password.
-  const formerHead = await tx.platformUserAccount.findUnique({ where: { userId: formerHeadUserId }, select: { authUserId: true } });
-  if (formerHead?.authUserId) {
-    await tx.authSession.deleteMany({ where: { userId: formerHead.authUserId } });
-    await tx.authVerification.deleteMany({ where: { identifier: `successor-verification:${formerHead.authUserId}` } });
-  }
-  void actor;
   await endHouseholdHeadOffice(tx, tenantId, workspace, formerHeadUserId, now);
 }
 
@@ -494,7 +484,7 @@ export class EdirFamilyService {
       // An office belongs to the person who held it: the former head's office ends here,
       // and the successor heads the household as a member (they can be appointed later).
       const formerOffice = household.memberRole && household.memberRole !== "MEMBER" ? household.memberRole : null;
-      await endFormerHeadOffice(tx, tenantId, workspace, actor, previousHeadUserId, now);
+      await endFormerHeadOffice(tx, tenantId, workspace, previousHeadUserId, now);
       await tx.edirMembership.update({
         where: { edirMembershipId: membership },
         data: { currentHeadUserId: headUserId, headLifeStatus: "ALIVE", ...(formerOffice ? { memberRole: "MEMBER" } : {}) },
@@ -503,7 +493,7 @@ export class EdirFamilyService {
         before: { "Head of the household": previousHeadName, ...(formerOffice ? { "Household role": formerOffice } : {}) },
         after: {
           ...(formerOffice ? { "Household role": "MEMBER", "Office": `${previousHeadName}'s ${formerOffice.toLowerCase()} office ended` } : {}),
-          "Former head's account": "Can no longer sign in",
+          "Former head's account": "Remains active with view-only access to this household",
           "Head of the household": successorName,
           "Sign-in and SMS phone": phone ?? "-",
           ...(signIn?.linked ? { "Account": `Linked to ${successorName}'s existing account` } : {}),

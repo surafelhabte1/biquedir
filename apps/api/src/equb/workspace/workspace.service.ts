@@ -348,6 +348,15 @@ export class EqubWorkspaceService {
             await tx.$executeRaw`SELECT set_config('app.equb_workspace_id', ${workspaceId}, true)`;
             if (!SharedValidation.UuidSchema.safeParse(workspaceId).success)
               throw new BadRequestException();
+            const accessibleWorkspaces = await authorizedProductWorkspaces(
+              resolved.tenant,
+              "EQUB",
+              "EQUB_WORKSPACE_ACCESS",
+              now,
+              tx,
+            );
+            if (!accessibleWorkspaces.some((workspace) => workspace.workspaceId === workspaceId))
+              throw new Permissions.AuthorizationDeniedError();
             const workspace = await tx.equbWorkspace.findFirst({
               where: {
                 tenantId: tenant.tenantId,

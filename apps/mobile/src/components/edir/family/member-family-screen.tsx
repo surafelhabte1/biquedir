@@ -376,6 +376,31 @@ export function MemberFamilyScreen() {
               />
             }
           >
+            {query.data.memberships
+              .filter((membership) => membership.viewOnly)
+              .map((membership) => (
+                <View
+                  key={`successor-notice-${membership.membershipId}`}
+                  style={[
+                    styles.viewOnlyNotice,
+                    {
+                      backgroundColor: colors.secondaryContainer,
+                      borderColor: colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    style={{ color: colors.onSecondaryContainer }}
+                  >
+                    {t("edir.memberFamily.viewOnlyNotice", {
+                      name:
+                        membership.currentHeadName ||
+                        t("edir.memberFamily.successor"),
+                    })}
+                  </Text>
+                </View>
+              ))}
             <SearchableFilterListScreen
               embedded
               items={rows}
@@ -405,6 +430,13 @@ export function MemberFamilyScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: 24 },
+  viewOnlyNotice: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
   card: {
     borderWidth: 1,
     borderRadius: 16,

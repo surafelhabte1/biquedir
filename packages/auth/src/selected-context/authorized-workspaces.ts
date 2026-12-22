@@ -69,6 +69,7 @@ export async function authorizedProductWorkspaces(
       },
       select: { domainScope: true, resourceType: true, resourceId: true, roleRef: { select: { roleCode: true, domainScope: true } } },
     });
+    const workspaceIds = rows.map((row) => "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId);
     const membershipRoles = product === "EDIR" && rows.length
       ? await tx.edirMembership.findMany({
         // A successor heads the household through currentHeadUserId.
@@ -76,13 +77,44 @@ export async function authorizedProductWorkspaces(
         select: { edirWorkspaceId: true, memberRole: true, currentStatus: true, currentHeadUserId: true },
       })
       : [];
-    const membershipByWorkspace = new Map(membershipRoles.map((membership) => [membership.edirWorkspaceId, membership]));
+    const membershipsByWorkspace = new Map<string, typeof membershipRoles>();
+    for (const membership of membershipRoles) {
+      const memberships = membershipsByWorkspace.get(membership.edirWorkspaceId) ?? [];
+      memberships.push(membership);
+      membershipsByWorkspace.set(membership.edirWorkspaceId, memberships);
+    }
+    const equbMemberWorkspaces = new Set<string>();
+    if (product === "EQUB" && rows.length) {
+      const [participations, sharedPositions] = await Promise.all([
+        tx.equbCycleParticipation.findMany({
+          where: {
+            tenantId: context.tenantId,
+            userId: context.userId,
+            currentStatus: "ACTIVE",
+            equbCycleRef: { is: { equbWorkspaceId: { in: workspaceIds } } },
+          },
+          select: { equbCycleRef: { select: { equbWorkspaceId: true } } },
+        }),
+        tx.equbPositionShareHolder.findMany({
+          where: {
+            tenantId: context.tenantId,
+            userId: context.userId,
+            currentStatus: "ACTIVE",
+            primaryRef: { is: { currentStatus: "ACTIVE" } },
+            equbCycleRef: { is: { equbWorkspaceId: { in: workspaceIds } } },
+          },
+          select: { equbCycleRef: { select: { equbWorkspaceId: true } } },
+        }),
+      ]);
+      for (const row of [...participations, ...sharedPositions]) {
+        equbMemberWorkspaces.add(row.equbCycleRef.equbWorkspaceId);
+      }
+    }
 
     const available: AuthorizedProductWorkspace[] = [];
     for (const row of rows) {
       const workspaceId = "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId;
-      const membership = membershipByWorkspace.get(workspaceId);
-      if (product === "EDIR" && membership && membership.currentStatus !== "ACTIVE") continue;
+      const memberships = membershipsByWorkspace.get(workspaceId) ?? [];
       // An EDIR suspended because its subscription lapsed is closed to everyone until it is renewed.
       if ("profileJson" in row && isSubscriptionLapsed(row)) continue;
       try {
@@ -98,10 +130,18 @@ export async function authorizedProductWorkspaces(
         throw error;
       }
       const matchingAssignments = assignments.filter((assignment) => assignmentMatchesWorkspace(assignment, product, workspaceId));
+      const hasMemberAssignment = matchingAssignments.some(({ roleRef }) => roleRef.roleCode === `${product}_MEMBER`);
+      const hasAdministrativeAssignment = matchingAssignments.some(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`);
+      if (hasMemberAssignment && !hasAdministrativeAssignment) {
+        if (product === "EDIR" && !memberships.some(({ currentStatus }) => currentStatus === "ACTIVE")) continue;
+        if (product === "EQUB" && !equbMemberWorkspaces.has(workspaceId)) continue;
+      }
       const audience = matchingAssignments.length > 0 && matchingAssignments.every(({ roleRef }) => roleRef.roleCode === `${product}_MEMBER`)
         ? "MEMBER"
         : "ADMIN";
       const role = matchingAssignments.find(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`)?.roleRef.roleCode ?? "MEMBER";
+      const membership = memberships.find(({ currentStatus, currentHeadUserId }) => currentStatus === "ACTIVE" && currentHeadUserId === context.userId)
+        ?? memberships.find(({ currentStatus }) => currentStatus === "ACTIVE");
       // An office never passes to a successor with the household, but a successor can be
       // appointed later: then the household role is their own office, held through an
       // officer assignment. Without that assignment they head the household as a member.

@@ -41,14 +41,11 @@ export function LoginForm() {
         : await authClient.signIn.username({ username: loginIdentifier, password });
       if (result.error) {
         let message = t("Unable to sign in. Check your email or phone number and password, then try again.");
-        if (result.error.code === "FORMER_HOUSEHOLD_HEAD") {
-          // Falls through to setPending(false) below so the button is usable again.
-          message = t("This household now has a new head. Sign in with the successor's account.");
-        } else if (result.error.code === "SUCCESSOR_VERIFICATION_REQUIRED") {
+        if (result.error.code === "SUCCESSOR_VERIFICATION_REQUIRED") {
           router.push(`/setup-password?reason=successor&phone=${encodeURIComponent(loginIdentifier)}`);
           return;
         }
-        if (result.error.code !== "FORMER_HOUSEHOLD_HEAD" && !loginIdentifier.includes("@")) {
+        if (!loginIdentifier.includes("@")) {
           try {
             const statusResponse = await fetch("/api/registration-requests/login-status", {
               method: "POST",

@@ -83,7 +83,8 @@ async function userTenantIds(userId: string, now = new Date()) {
 
 /**
  * The active EDIR households the user heads, across all organizations: their own, or one
- * they took over as successor. (A former head's account cannot sign in at all.)
+ * they took over as successor. Former heads remain signed in but cannot act for
+ * the household.
  */
 async function edirMemberships(userId: string) {
   const tenants = await userTenantIds(userId);

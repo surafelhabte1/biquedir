@@ -5,8 +5,8 @@ import type { Prisma } from "@biquedir/database";
  *
  * A household (edir.membership) keeps its original head in `userId`. After the
  * head dies, a successor becomes `currentHeadUserId` and signs in with their own
- * account. The former head's account can no longer sign in (sign-in is refused
- * with "This household now has a new head…", see platform.is_former_household_head).
+ * account. The former head remains linked for read-only access to this household;
+ * acting permissions belong only to its current head.
  *
  * - `householdOf(user)`: households linked to the person (current head, or the
  *   former head's account).

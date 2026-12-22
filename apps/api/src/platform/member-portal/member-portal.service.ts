@@ -24,11 +24,11 @@ const edirContributions = new EdirContributionService();
 
 export class MemberPortalService {
   private async authorizeMember(authUserId: string, tenantId: string, product: MemberPortalProduct) {
-    const [selected, context] = await Promise.all([
+    const [, context] = await Promise.all([
       authorizeSelectedTenantContext(authUserId, tenantId, product),
       TenantContext.resolveAuthenticatedTenantContext(authUserId, tenantId),
     ]);
-    if (selected.audience !== "MEMBER" || !context.userId) throw new ForbiddenException();
+    if (!context.userId) throw new ForbiddenException();
     return context;
   }
 

@@ -1782,6 +1782,8 @@
     "memberFamily": {
       "title": "My Family",
       "listTitle": "Family members",
+      "viewOnlyNotice": "{{name}} now heads this household. This account can view the household's records but cannot make requests.",
+      "successor": "The successor",
       "unavailable": "My Family unavailable",
       "accessRequired": "Sign in with an EDIR member account to view your family register.",
       "loading": "Loading your family register...",

@@ -76,11 +76,11 @@ export async function equbParticipatedCycleIds(
   if (!candidateIds.length) return new Set();
   const [held, shares] = await Promise.all([
     tx.equbCycleParticipation.findMany({
-      where: { tenantId: tenant, userId: actor, equbCycleId: { in: candidateIds } },
+      where: { tenantId: tenant, userId: actor, currentStatus: "ACTIVE", equbCycleId: { in: candidateIds } },
       select: { equbCycleId: true },
     }),
     tx.equbPositionShareHolder.findMany({
-      where: { tenantId: tenant, userId: actor, primaryRef: { equbCycleId: { in: candidateIds } } },
+      where: { tenantId: tenant, userId: actor, currentStatus: "ACTIVE", primaryRef: { is: { currentStatus: "ACTIVE", equbCycleId: { in: candidateIds } } } },
       select: { primaryRef: { select: { equbCycleId: true } } },
     }),
   ]);
