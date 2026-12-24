@@ -5,6 +5,13 @@ import en from "@/i18n/locales/en.json";
 
 export type LoginMethod = "email" | "phone";
 
+export const normalizeLoginPhoneIdentifier = (identifier: string) => {
+  const digits = identifier.replace(/\D/g, "");
+  if (digits.startsWith("251")) return `+${digits}`;
+  if (digits.length === 9 && /^[79]/.test(digits)) return `0${digits}`;
+  return digits || identifier.trim();
+};
+
 export const loginSchema = (method: LoginMethod) =>
   z.object({
     identifier: z
@@ -18,7 +25,9 @@ export const loginSchema = (method: LoginMethod) =>
           !identifier ||
           (method === "email"
             ? z.string().email().safeParse(identifier).success
-            : EthiopianPhoneSchema.safeParse(identifier).success),
+            : EthiopianPhoneSchema.safeParse(
+                normalizeLoginPhoneIdentifier(identifier),
+              ).success),
         {
           message:
             method === "email"

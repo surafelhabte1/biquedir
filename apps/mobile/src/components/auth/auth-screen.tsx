@@ -66,8 +66,6 @@ export function AuthScreen({
                   height: scale(82),
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: scale(20),
-                  backgroundColor: colors.surfaceVariant,
                   marginBottom: 22,
                 }}
               >

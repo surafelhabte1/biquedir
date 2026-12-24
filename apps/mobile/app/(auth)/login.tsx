@@ -5,7 +5,12 @@ import {
   TextInput,
   textInputMode,
 } from "@/src/components/ui/text-inputs";
-import { LoginForm, LoginMethod, loginSchema } from "@/schema";
+import {
+  LoginForm,
+  LoginMethod,
+  loginSchema,
+  normalizeLoginPhoneIdentifier,
+} from "@/schema";
 import { EthiopianPhoneSchema } from "../../../../packages/validation/src/shared/workspace";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
@@ -67,7 +72,9 @@ export default function Index() {
   const handlelogin = async (values: LoginForm) => {
     let identifier = values.identifier.trim();
     if (loginMode === "phone") {
-      const parsedPhone = EthiopianPhoneSchema.safeParse(identifier);
+      const parsedPhone = EthiopianPhoneSchema.safeParse(
+        normalizeLoginPhoneIdentifier(identifier),
+      );
       if (!parsedPhone.success) {
         setError("identifier", {
           type: "validate",
@@ -205,7 +212,7 @@ export default function Index() {
       <Controller
         control={control}
         name="identifier"
-        render={({ field }) =>
+        render={({ field }) => (
           <View style={{ marginBottom: 18 }}>
             <Text
               style={{
@@ -233,8 +240,12 @@ export default function Index() {
                 value={field.value}
                 onChangeText={(value) => {
                   field.onChange(value);
+                  const trimmedValue = value.trim();
                   const nextMethod: LoginMethod =
-                    /^[+0-9]/.test(value.trim()) ? "phone" : "email";
+                    trimmedValue.includes("@") ||
+                    !/^[+0-9]/.test(trimmedValue)
+                      ? "email"
+                      : "phone";
                   if (nextMethod !== loginMode) setLoginMode(nextMethod);
                   clearErrors("identifier");
                 }}
@@ -261,7 +272,7 @@ export default function Index() {
               />
             </View>
           </View>
-        }
+        )}
       />
       <Controller
         control={control}
