@@ -2,7 +2,6 @@ import Button from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import {
   PasswordInput,
-  PhoneNumberInput,
   TextInput,
   textInputMode,
 } from "@/src/components/ui/text-inputs";
@@ -31,8 +30,8 @@ import { AuthScreen } from "@/src/components/auth/auth-screen";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import { LockKeyhole, Mail } from "lucide-react-native";
 
 export default function Index() {
   const { t } = useTranslation();
@@ -55,13 +54,12 @@ export default function Index() {
     handleSubmit,
     setError,
     clearErrors,
-    setValue,
     formState: { errors },
   } = useForm<LoginForm>({
     resolver,
     defaultValues: {
-      identifier: "tenantadmin@gmail.com",
-      password: "Abcd@1234",
+      identifier: "",
+      password: "",
       rememberMe: true,
     },
   });
@@ -196,94 +194,121 @@ export default function Index() {
 
   return (
     <AuthScreen
-      eyebrow={translateKey(en.auth.login.eyebrow, "auth.login.eyebrow")}
-      title={translateKey(en.auth.login.title, "auth.login.title")}
+      variant="login"
+      title={translateKey(en.auth.login.eyebrow, "auth.login.eyebrow")}
       description={translateKey(
-        en.auth.login.description,
-        "auth.login.description",
+        en.auth.login.accountSubtitle,
+        "auth.login.accountSubtitle",
       )}
+      compact
     >
-      <View style={{ marginBottom: 16 }}>
-        <SegmentedButtons<LoginMethod>
-          value={loginMode}
-          onValueChange={(method) => {
-            setLoginMode(method);
-            setValue("identifier", "", { shouldDirty: false });
-            clearErrors("identifier");
-          }}
-          buttons={[
-            {
-              value: "email",
-              label: t(translateKey(en.auth.login.email, "auth.login.email")),
-            },
-            {
-              value: "phone",
-              label: t(translateKey(en.auth.login.phone, "auth.login.phone")),
-            },
-          ]}
-        />
-      </View>
       <Controller
         control={control}
         name="identifier"
         render={({ field }) =>
-          loginMode === "phone" ? (
-            <PhoneNumberInput
-              includeCountryCode
-              value={field.value}
-              onChangeText={(value) => {
-                field.onChange(value);
-                clearErrors("identifier");
+          <View style={{ marginBottom: 18 }}>
+            <Text
+              style={{
+                color: colors.onSurface,
+                fontSize: scale(14),
+                fontFamily: "PlusJakartaSansSemiBold",
+                marginBottom: 8,
               }}
-              error={!!errors.identifier}
-              errorMessage={errors.identifier?.message}
-              label={t(translateKey(en.auth.login.phone, "auth.login.phone"))}
-              mode={textInputMode.OUTLINE}
-              outlineStyle={{
-                borderRadius: 7,
-                borderColor: colors.onSurfaceVariant,
-              }}
-              style={{ marginTop: 0, marginBottom: 10 }}
-            />
-          ) : (
-            <TextInput
-              value={field.value}
-              onChangeText={(value) => {
-                field.onChange(value);
-                clearErrors("identifier");
-              }}
-              keyboardType="email-address"
-              error={!!errors.identifier}
-              errorMessage={errors.identifier?.message}
-              label={t(translateKey(en.auth.login.email, "auth.login.email"))}
-              mode={textInputMode.OUTLINE}
-              outlineStyle={{
-                borderRadius: 7,
-                borderColor: colors.onSurfaceVariant,
-              }}
-              style={{ marginTop: 0, marginBottom: 10 }}
-            />
-          )
+            >
+              {t(
+                translateKey(
+                  en.auth.login.emailOrPhoneLabel,
+                  "auth.login.emailOrPhoneLabel",
+                ),
+              )}
+            </Text>
+            <View style={{ position: "relative" }}>
+              <View
+                pointerEvents="none"
+                style={{ position: "absolute", left: 14, top: 17, zIndex: 1 }}
+              >
+                <Mail size={scale(19)} color={colors.onSurfaceVariant} />
+              </View>
+              <TextInput
+                value={field.value}
+                onChangeText={(value) => {
+                  field.onChange(value);
+                  const nextMethod: LoginMethod =
+                    /^[+0-9]/.test(value.trim()) ? "phone" : "email";
+                  if (nextMethod !== loginMode) setLoginMode(nextMethod);
+                  clearErrors("identifier");
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder={translateKey(
+                  en.auth.login.emailOrPhonePlaceholder,
+                  "auth.login.emailOrPhonePlaceholder",
+                )}
+                accessibilityLabel={translateKey(
+                  en.auth.login.emailOrPhoneLabel,
+                  "auth.login.emailOrPhoneLabel",
+                )}
+                error={!!errors.identifier}
+                errorMessage={errors.identifier?.message}
+                mode={textInputMode.OUTLINE}
+                contentStyle={{ paddingLeft: 40 }}
+                outlineStyle={{
+                  borderRadius: 14,
+                  borderColor: colors.outline,
+                  height: 56,
+                }}
+                style={{ marginTop: 0, marginBottom: 0 }}
+              />
+            </View>
+          </View>
         }
       />
       <Controller
         control={control}
         name="password"
         render={({ field }) => (
-          <PasswordInput
-            secureTextEntry
-            value={field.value}
-            onChangeText={field.onChange}
-            error={!!errors.password}
-            errorMessage={errors?.password?.message}
-            style={{ marginTop: 0, marginBottom: 0 }}
-            label={translateKey(en.auth.login.password, "auth.login.password")}
-            mode={textInputMode.OUTLINE}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
-            }}
-          />
+          <View>
+            <Text
+              style={{
+                color: colors.onSurface,
+                fontSize: scale(14),
+                fontFamily: "PlusJakartaSansSemiBold",
+                marginBottom: 8,
+              }}
+            >
+              {t(translateKey(en.auth.login.password, "auth.login.password"))}
+            </Text>
+            <View style={{ position: "relative" }}>
+              <View
+                pointerEvents="none"
+                style={{ position: "absolute", left: 14, top: 17, zIndex: 1 }}
+              >
+                <LockKeyhole
+                  size={scale(19)}
+                  color={colors.onSurfaceVariant}
+                />
+              </View>
+              <PasswordInput
+                secureTextEntry
+                value={field.value}
+                onChangeText={field.onChange}
+                error={!!errors.password}
+                errorMessage={errors?.password?.message}
+                placeholder={translateKey(
+                  en.auth.login.passwordPlaceholder,
+                  "auth.login.passwordPlaceholder",
+                )}
+                contentStyle={{ paddingLeft: 40 }}
+                style={{ marginTop: 0, marginBottom: 0 }}
+                mode={textInputMode.OUTLINE}
+                outlineStyle={{
+                  borderRadius: 14,
+                  borderColor: colors.outline,
+                  height: 56,
+                }}
+              />
+            </View>
+          </View>
         )}
       />
 
@@ -300,7 +325,10 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            {translateKey(en.auth.login.setUpPassword)}
+            {translateKey(
+              en.auth.login.setUpPassword,
+              "auth.login.setUpPassword",
+            )}
           </Text>
         </TouchableOpacity>
       </View>
@@ -313,25 +341,45 @@ export default function Index() {
         }
         onPress={handleSubmit(
           async (values) => {
-            handlelogin(values);
+            await handlelogin(values);
           },
           () => {},
         )}
         loading={loading}
         style={{
-          marginTop: 20,
+          marginTop: 22,
           marginBottom: 0,
-          borderRadius: 7,
+          borderRadius: 14,
           backgroundColor: colors.primary,
         }}
-        contentStyle={{ height: 48 }}
+        contentStyle={{ height: 52 }}
         labelStyle={{
-          lineHeight: scale(21),
-          fontSize: scale(15),
+          lineHeight: scale(19),
+          fontSize: scale(14),
           fontFamily: "PlusJakartaSansSemiBold",
         }}
       />
-      <View style={{ alignItems: "center", marginTop: 18 }}>
+      <View
+        style={{
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "row",
+          marginTop: 22,
+        }}
+      >
+        <Text
+          style={{
+            color: colors.onSurfaceVariant,
+            fontSize: scale(13),
+          }}
+        >
+          {t(
+            translateKey(
+              en.auth.login.signUpPrompt,
+              "auth.login.signUpPrompt",
+            ),
+          )}{" "}
+        </Text>
         <TouchableOpacity
           onPress={() => router.push("/(auth)/register")}
           accessibilityRole="link"
@@ -343,7 +391,7 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            {t(translateKey(en.auth.login.register, "auth.login.register"))}
+            {t(translateKey(en.auth.login.signUp, "auth.login.signUp"))}
           </Text>
         </TouchableOpacity>
       </View>

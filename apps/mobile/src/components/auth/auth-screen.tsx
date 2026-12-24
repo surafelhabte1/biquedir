@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
 import { Card, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { Text } from "@/src/components/ui/text";
@@ -8,9 +14,11 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
 type AuthScreenProps = {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
+  compact?: boolean;
+  variant?: "standard" | "login";
   children: ReactNode;
 };
 
@@ -18,6 +26,8 @@ export function AuthScreen({
   eyebrow,
   title,
   description,
+  compact = false,
+  variant = "standard",
   children,
 }: AuthScreenProps) {
   const { colors } = useTheme();
@@ -35,112 +45,160 @@ export function AuthScreen({
           flexGrow: 1,
           justifyContent: "center",
           alignItems: "center",
-          paddingHorizontal: 20,
-          paddingVertical: 36,
+          paddingHorizontal: compact ? 22 : 20,
+          paddingVertical: compact ? 20 : 36,
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={{ width: "100%", maxWidth: 440, alignItems: "center" }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-              marginBottom: 28,
-            }}
-          >
+          {variant === "login" ? (
             <View
               style={{
-                width: scale(38),
-                height: scale(38),
+                width: "100%",
                 alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 10,
-                backgroundColor: colors.primary,
+                marginBottom: 30,
               }}
             >
-              <Text
+              <View
                 style={{
-                  color: colors.onPrimary,
-                  fontSize: scale(20),
-                  fontFamily: "PlusJakartaSansBold",
+                  width: scale(82),
+                  height: scale(82),
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: scale(20),
+                  backgroundColor: colors.surfaceVariant,
+                  marginBottom: 22,
                 }}
               >
-                B
-              </Text>
-            </View>
-            <Text
-              style={{
-                color: colors.onSurface,
-                fontSize: scale(18),
-                letterSpacing: 2,
-                fontFamily: "PlusJakartaSansBold",
-              }}
-            >
-              BIQUEDIR
-            </Text>
-          </View>
-
-          <Card
-            mode="outlined"
-            style={{
-              width: "100%",
-              borderRadius: 18,
-              borderColor: colors.outline,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <Card.Content style={{ padding: 24 }}>
-              <Text
-                style={{
-                  color: colors.primary,
-                  fontSize: scale(11),
-                  letterSpacing: 2,
-                  fontFamily: "PlusJakartaSansBold",
-                  marginBottom: 12,
-                }}
-              >
-                {eyebrow}
-              </Text>
+                <Image
+                  source={require("../../../assets/images/icon.png")}
+                  resizeMode="contain"
+                  style={{ width: scale(74), height: scale(74) }}
+                />
+              </View>
               <Text
                 style={{
                   color: colors.onSurface,
-                  fontSize: scale(25),
-                  lineHeight: scale(32),
+                  fontSize: scale(27),
+                  lineHeight: scale(34),
+                  textAlign: "center",
                   fontFamily: "PlusJakartaSansBold",
-                  marginBottom: 8,
                 }}
               >
                 {title}
               </Text>
-              <Text
+              {description ? (
+                <Text
+                  style={{
+                    color: colors.onSurfaceVariant,
+                    fontSize: scale(14),
+                    lineHeight: scale(21),
+                    textAlign: "center",
+                    marginTop: 8,
+                  }}
+                >
+                  {description}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              <View
                 style={{
-                  color: colors.onSurfaceVariant,
-                  fontSize: scale(14),
-                  lineHeight: scale(22),
-                  marginBottom: 22,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: compact ? 8 : 10,
+                  marginBottom: compact ? 16 : 28,
                 }}
               >
-                {description}
-              </Text>
-              {children}
-            </Card.Content>
-          </Card>
-
-          <Text
-            style={{
-              color: colors.onSurfaceVariant,
-              fontSize: scale(12),
-              textAlign: "center",
-              marginTop: 22,
-            }}
-          >
-            {translateKey(
-              en.auth.footer,
-              "auth.footer",
-            )}
-          </Text>
+                <View
+                  style={{
+                    width: scale(compact ? 34 : 38),
+                    height: scale(compact ? 34 : 38),
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 10,
+                    backgroundColor: colors.primary,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.onPrimary,
+                      fontSize: scale(compact ? 18 : 20),
+                      fontFamily: "PlusJakartaSansBold",
+                    }}
+                  >
+                    B
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    color: colors.onSurface,
+                    fontSize: scale(compact ? 16 : 18),
+                    letterSpacing: 2,
+                    fontFamily: "PlusJakartaSansBold",
+                  }}
+                >
+                  BIQUEDIR
+                </Text>
+              </View>
+              <Card
+                mode="outlined"
+                style={{
+                  width: "100%",
+                  borderRadius: 18,
+                  borderColor: colors.outline,
+                  backgroundColor: colors.surface,
+                }}
+              >
+                <Card.Content style={{ padding: compact ? 18 : 24 }}>
+                  {eyebrow ? (
+                    <Text
+                      style={{
+                        color: colors.primary,
+                        fontSize: scale(11),
+                        letterSpacing: 2,
+                        fontFamily: "PlusJakartaSansBold",
+                        marginBottom: 12,
+                      }}
+                    >
+                      {eyebrow}
+                    </Text>
+                  ) : null}
+                  <Text
+                    style={{
+                      color: colors.onSurface,
+                      fontSize: scale(compact ? 16 : 16),
+                      lineHeight: scale(compact ? 20 : 20),
+                      fontFamily: "PlusJakartaSansBold",
+                      marginBottom: compact ? 12 : 12,
+                      // textAlign: "center",
+                      fontWeight: "light",
+                    }}
+                  >
+                    {title}
+                  </Text>
+                  {description ? (
+                    <Text
+                      style={{
+                        color: colors.onSurfaceVariant,
+                        fontSize: scale(compact ? 12 : 14),
+                        lineHeight: scale(compact ? 18 : 22),
+                        marginBottom: compact ? 10 : 22,
+                      }}
+                    >
+                      {description}
+                    </Text>
+                  ) : null}
+                  {children}
+                </Card.Content>
+              </Card>
+            </>
+          )}
+          {variant === "login" ? (
+            <View style={{ width: "100%" }}>{children}</View>
+          ) : null}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

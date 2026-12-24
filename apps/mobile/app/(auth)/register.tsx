@@ -258,11 +258,7 @@ export default function Register() {
   const productName = product === "EDIR" ? t("EDIR") : t("EQUB");
 
   return (
-    <AuthScreen
-      eyebrow={translateKey(en.auth.registration.eyebrow)}
-      title={translateKey(en.auth.registration.title)}
-      description={translateKey(en.auth.registration.description)}
-    >
+    <AuthScreen title={translateKey(en.auth.registration.title)} compact>
       <View
         accessibilityRole="tablist"
         style={{
@@ -271,7 +267,7 @@ export default function Register() {
           overflow: "hidden",
           padding: 4,
           gap: 4,
-          marginBottom: 16,
+          marginBottom: 12,
           backgroundColor: colors.surfaceVariant,
         }}
       >
@@ -310,19 +306,6 @@ export default function Register() {
           );
         })}
       </View>
-
-      <Text
-        style={{
-          color: colors.onSurfaceVariant,
-          fontSize: scale(13),
-          lineHeight: scale(19),
-          marginBottom: 16,
-        }}
-      >
-        {t(translateKey(en.auth.registration.requestDescription), {
-          product: productName,
-        })}
-      </Text>
 
       {submitted && (
         <View
@@ -399,17 +382,6 @@ export default function Register() {
         outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
         style={{ marginTop: 0, marginBottom: 0 }}
       />
-      <Text
-        style={{
-          color: colors.onSurfaceVariant,
-          fontSize: scale(11),
-          lineHeight: scale(16),
-          marginTop: 2,
-          marginBottom: 12,
-        }}
-      >
-        {translateKey(en.auth.registration.phoneHint)}
-      </Text>
 
       <Button
         title={
@@ -430,10 +402,10 @@ export default function Register() {
           borderRadius: 7,
           backgroundColor: colors.primary,
         }}
-        contentStyle={{ height: 48 }}
+        contentStyle={{ height: 44 }}
         labelStyle={{
-          lineHeight: scale(21),
-          fontSize: scale(15),
+          lineHeight: scale(19),
+          fontSize: scale(14),
           fontFamily: "PlusJakartaSansSemiBold",
         }}
       />
@@ -443,7 +415,7 @@ export default function Register() {
           flexDirection: "row",
           justifyContent: "center",
           alignItems: "center",
-          marginTop: 18,
+          marginTop: 12,
         }}
       >
         <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(13) }}>

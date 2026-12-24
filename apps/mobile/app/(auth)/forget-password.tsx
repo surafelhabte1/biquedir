@@ -340,17 +340,7 @@ export default function ForgetPassword() {
 
   return (
     <AuthScreen
-      eyebrow={
-        isResettingExistingPassword && step === "password"
-          ? translateKey(
-              en.auth.resetPassword.eyebrow,
-              "auth.resetPassword.eyebrow",
-            )
-          : translateKey(
-              en.auth.forgotPassword.eyebrow[step],
-              `auth.forgotPassword.eyebrow.${step}`,
-            )
-      }
+      compact
       title={translateKey(
         isResettingExistingPassword
           ? en.auth.resetPassword.title
@@ -366,7 +356,7 @@ export default function ForgetPassword() {
                 en.auth.login.passwordSetupRequiredMessage,
                 "auth.login.passwordSetupRequiredMessage",
               )
-            : translateKey(en.auth.forgotPassword.description.phone)
+            : undefined
           : step === "otp"
             ? t(
                 translateKey(
@@ -581,16 +571,16 @@ export default function ForgetPassword() {
 
 const styles = StyleSheet.create({
   primaryButton: {
-    marginTop: 20,
+    marginTop: 12,
     marginBottom: 0,
     borderRadius: 7,
   },
   buttonContent: {
-    height: 48,
+    height: 44,
   },
   buttonLabel: {
-    lineHeight: scale(21),
-    fontSize: scale(15),
+    lineHeight: scale(19),
+    fontSize: scale(14),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   secondaryButton: {
@@ -609,7 +599,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 6,
-    marginTop: 20,
+    marginTop: 12,
   },
   backLinkText: {
     fontFamily: "PlusJakartaSansSemiBold",

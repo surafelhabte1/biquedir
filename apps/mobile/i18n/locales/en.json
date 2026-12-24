@@ -344,8 +344,14 @@
     "footer": "Organization management with BIQUEDIR",
     "login": {
       "eyebrow": "Welcome back",
-      "title": "Sign in to BIQUEDIR",
+      "title": "Login",
       "description": "Use your email address or phone number and password to continue.",
+      "accountSubtitle": "Log in to your account",
+      "emailOrPhoneLabel": "Email or phone",
+      "emailOrPhonePlaceholder": "Enter email or phone number",
+      "passwordPlaceholder": "Enter your password",
+      "signUpPrompt": "Don't have an account?",
+      "signUp": "Sign up",
       "emailOrUsername": "Email address or username",
       "email": "Email address",
       "phone": "Phone number",
@@ -359,7 +365,7 @@
       "setup": "Set up",
       "signingIn": "Signing in...",
       "signIn": "Sign in",
-      "register": "New to BIQUEDIR? Register",
+      "register": "Register",
       "error": {
         "title": "Error",
         "tryAgain": "Please try again."
