@@ -20,6 +20,13 @@ import {
 } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
+import { Banner, IconTile } from "@/src/components/ui/design-kit";
+import {
+  CheckCircle2,
+  Circle,
+  HeartHandshake,
+  PiggyBank,
+} from "lucide-react-native";
 import {
   useConfirmationModalStore,
   useModalStore,
@@ -258,18 +265,76 @@ export default function Register() {
   const productName = product === "EDIR" ? t("EDIR") : t("EQUB");
 
   return (
-    <AuthScreen title={translateKey(en.auth.registration.title)} compact>
+    <AuthScreen
+      title={translateKey(en.auth.registration.title)}
+      description={translateKey(
+        en.auth.registration.description,
+        "auth.registration.description",
+      )}
+      compact
+      footer={
+        <>
+          <Button
+            title={
+              checkingPendingRequest
+                ? translateKey(en.auth.registration.checkingPendingRequest)
+                : pending
+                  ? translateKey(en.auth.registration.submitting)
+                  : t(translateKey(en.auth.registration.submit), {
+                      product: productName,
+                    })
+            }
+            onPress={requestConfirmation}
+            loading={pending || checkingPendingRequest}
+            disabled={pending || checkingPendingRequest}
+            style={{
+              marginTop: 0,
+              marginBottom: 0,
+              borderRadius: 14,
+              backgroundColor: colors.primary,
+            }}
+            contentStyle={{ height: 52 }}
+            labelStyle={{
+              lineHeight: scale(19),
+              fontSize: scale(14),
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          />
+
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              alignItems: "center",
+              marginTop: 12,
+            }}
+          >
+            <Text
+              style={{ color: colors.onSurfaceVariant, fontSize: scale(13) }}
+            >
+              {translateKey(en.auth.registration.alreadyRegistered)}{" "}
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.replace("/(auth)/login")}
+              accessibilityRole="link"
+            >
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                  fontSize: scale(13),
+                }}
+              >
+                {translateKey(en.auth.registration.signIn)}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      }
+    >
       <View
         accessibilityRole="tablist"
-        style={{
-          flexDirection: "row",
-          borderRadius: 50,
-          overflow: "hidden",
-          padding: 4,
-          gap: 4,
-          marginBottom: 12,
-          backgroundColor: colors.surfaceVariant,
-        }}
+        style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}
       >
         {(["EDIR", "EQUB"] as const).map((option) => {
           const selected = product === option;
@@ -284,63 +349,66 @@ export default function Register() {
               disabled={pending || checkingPendingRequest}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
+              borderless
               style={{
                 flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingVertical: 10,
-                borderRadius: 50,
-                backgroundColor: selected ? colors.surface : "transparent",
+                padding: 14,
+                borderRadius: 16,
+                borderWidth: selected ? 2 : 1,
+                borderColor: selected ? colors.primary : colors.outlineVariant,
+                backgroundColor: selected
+                  ? colors.secondaryContainer
+                  : colors.surface,
               }}
             >
-              <Text
-                style={{
-                  color: selected ? colors.primary : colors.onSurfaceVariant,
-                  fontFamily: "PlusJakartaSansSemiBold",
-                  fontSize: scale(13),
-                }}
-              >
-                {option}
-              </Text>
+              <View style={{ gap: 10 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <IconTile
+                    icon={option === "EDIR" ? HeartHandshake : PiggyBank}
+                    tone={selected ? "primary" : "neutral"}
+                    size={36}
+                  />
+                  {selected ? (
+                    <CheckCircle2 size={scale(20)} color={colors.primary} />
+                  ) : (
+                    <Circle size={scale(20)} color={colors.outline} />
+                  )}
+                </View>
+                <Text
+                  disableTranslation
+                  style={{
+                    color: selected ? colors.primary : colors.onSurface,
+                    fontFamily: "PlusJakartaSansBold",
+                    fontSize: scale(14),
+                    letterSpacing: 1,
+                  }}
+                >
+                  {option}
+                </Text>
+              </View>
             </TouchableRipple>
           );
         })}
       </View>
 
       {submitted && (
-        <View
-          accessibilityRole="alert"
-          style={{
-            borderRadius: 8,
-            padding: 12,
-            marginBottom: 16,
-            backgroundColor: colors.primaryContainer,
-          }}
-        >
-          <Text
-            style={{ color: colors.onPrimaryContainer, fontSize: scale(13) }}
-          >
-            {t(translateKey(en.auth.registration.success), {
-              product: productName,
-              role: t(translateKey(en.auth.registration.chairperson)),
-            })}
-          </Text>
-        </View>
+        <Banner
+          tone="success"
+          style={{ marginBottom: 16 }}
+          message={t(translateKey(en.auth.registration.success), {
+            product: productName,
+            role: t(translateKey(en.auth.registration.chairperson)),
+          })}
+        />
       )}
       {!!error && (
-        <View
-          accessibilityRole="alert"
-          style={{
-            borderRadius: 8,
-            padding: 12,
-            marginBottom: 16,
-            backgroundColor: colors.errorContainer,
-          }}
-        >
-          <Text style={{ color: colors.onErrorContainer, fontSize: scale(13) }}>
-            {error}
-          </Text>
-        </View>
+        <Banner tone="danger" style={{ marginBottom: 16 }} message={error} />
       )}
 
       <TextInput
@@ -354,7 +422,7 @@ export default function Register() {
         error={!!fieldErrors.name}
         errorMessage={fieldErrors.name}
         mode={textInputMode.OUTLINE}
-        outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
+        outlineStyle={{ borderRadius: 14, borderColor: colors.outline }}
         style={{ marginTop: 0, marginBottom: 0 }}
       />
       <TextArea
@@ -366,7 +434,7 @@ export default function Register() {
         error={!!fieldErrors.description}
         errorMessage={fieldErrors.description}
         mode={textInputMode.OUTLINE}
-        outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
+        outlineStyle={{ borderRadius: 14, borderColor: colors.outline }}
         style={{ marginTop: 0, marginBottom: 0 }}
       />
       <PhoneNumberInput
@@ -379,63 +447,9 @@ export default function Register() {
         error={!!fieldErrors.phone}
         errorMessage={fieldErrors.phone}
         mode={textInputMode.OUTLINE}
-        outlineStyle={{ borderRadius: 7, borderColor: colors.onSurfaceVariant }}
+        outlineStyle={{ borderRadius: 14, borderColor: colors.outline }}
         style={{ marginTop: 0, marginBottom: 0 }}
       />
-
-      <Button
-        title={
-          checkingPendingRequest
-            ? translateKey(en.auth.registration.checkingPendingRequest)
-            : pending
-              ? translateKey(en.auth.registration.submitting)
-              : t(translateKey(en.auth.registration.submit), {
-                  product: productName,
-                })
-        }
-        onPress={requestConfirmation}
-        loading={pending || checkingPendingRequest}
-        disabled={pending || checkingPendingRequest}
-        style={{
-          marginTop: 8,
-          marginBottom: 0,
-          borderRadius: 7,
-          backgroundColor: colors.primary,
-        }}
-        contentStyle={{ height: 44 }}
-        labelStyle={{
-          lineHeight: scale(19),
-          fontSize: scale(14),
-          fontFamily: "PlusJakartaSansSemiBold",
-        }}
-      />
-
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "center",
-          alignItems: "center",
-          marginTop: 12,
-        }}
-      >
-        <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(13) }}>
-          {translateKey(en.auth.registration.alreadyRegistered)}{" "}
-        </Text>
-        <TouchableOpacity
-          onPress={() => router.replace("/(auth)/login")}
-          accessibilityRole="link"
-        >
-          <Text
-            style={{
-              color: colors.primary,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(13),
-            }}
-          >
-            {translateKey(en.auth.registration.signIn)}
-          </Text>
-        </TouchableOpacity>
-      </View>
     </AuthScreen>
   );
 }

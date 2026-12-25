@@ -1,13 +1,13 @@
 import { fetch } from "expo/fetch";
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
+import { OtpInput } from "react-native-otp-entry";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { API_ENDPOINT } from "@/constants/constants";
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { AuthScreen } from "@/src/components/auth/auth-screen";
+import { AuthFieldLabel, AuthScreen } from "@/src/components/auth/auth-screen";
 import {
   credentialOtpRequestSchema,
   credentialOtpVerifySchema,
@@ -17,7 +17,6 @@ import { Text } from "@/src/components/ui/text";
 import {
   PasswordInput,
   textInputMode,
-  TextInput,
   PhoneNumberInput,
 } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
@@ -341,6 +340,8 @@ export default function ForgetPassword() {
   return (
     <AuthScreen
       compact
+      step={step === "phone" ? 1 : step === "otp" ? 2 : 3}
+      totalSteps={3}
       title={translateKey(
         isResettingExistingPassword
           ? en.auth.resetPassword.title
@@ -375,6 +376,89 @@ export default function ForgetPassword() {
                   "auth.forgotPassword.description.password",
                 )
       }
+      footer={
+        <>
+          {step === "phone" && (
+            <>
+              <Button
+                title={
+                  pending
+                    ? translateKey(en.auth.forgotPassword.sendingOtp)
+                    : translateKey(en.auth.forgotPassword.sendOtp)
+                }
+                onPress={() => void sendOtp()}
+                loading={pending}
+                disabled={pending}
+                style={styles.primaryButton}
+                contentStyle={styles.buttonContent}
+                labelStyle={styles.buttonLabel}
+              />
+            </>
+          )}
+          {step === "otp" && (
+            <>
+              <Button
+                title={
+                  pending
+                    ? translateKey(en.auth.forgotPassword.verifying)
+                    : translateKey(en.auth.forgotPassword.verifyPhone)
+                }
+                onPress={() => void verifyOtp()}
+                loading={pending}
+                disabled={pending}
+                style={styles.primaryButton}
+                contentStyle={styles.buttonContent}
+                labelStyle={styles.buttonLabel}
+              />
+              <Button
+                title={translateKey(
+                  en.auth.forgotPassword.changePhone,
+                  "auth.forgotPassword.changePhone",
+                )}
+                onPress={changePhone}
+                disabled={pending}
+                mode={buttonMode.TEXT}
+                tranparent
+                style={styles.secondaryButton}
+                contentStyle={styles.secondaryButtonContent}
+                textColor={colors.primary}
+                labelStyle={styles.secondaryButtonLabel}
+              />
+            </>
+          )}
+          {step === "password" && (
+            <>
+              <Button
+                title={
+                  pending
+                    ? translateKey(en.auth.forgotPassword.savingPassword)
+                    : isResettingExistingPassword
+                      ? translateKey(en.auth.resetPassword.reset)
+                      : translateKey(en.auth.forgotPassword.savePassword)
+                }
+                onPress={() => void savePassword()}
+                loading={pending}
+                disabled={pending}
+                style={styles.primaryButton}
+                contentStyle={styles.buttonContent}
+                labelStyle={styles.buttonLabel}
+              />
+            </>
+          )}
+          {step !== "otp" && (
+            <View style={styles.backLink}>
+              <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
+                <Text style={[styles.backLinkText, { color: colors.primary }]}>
+                  {translateKey(
+                    en.auth.forgotPassword.backToSignIn,
+                    "auth.forgotPassword.backToSignIn",
+                  )}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </>
+      }
     >
       {step === "phone" && (
         <>
@@ -399,184 +483,148 @@ export default function ForgetPassword() {
             mode={textInputMode.OUTLINE}
             style={{ marginTop: 0, marginBottom: 0 }}
             outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
+              borderRadius: 14,
+              borderColor: colors.outline,
             }}
-          />
-          <Button
-            title={
-              pending
-                ? translateKey(en.auth.forgotPassword.sendingOtp)
-                : translateKey(en.auth.forgotPassword.sendOtp)
-            }
-            onPress={() => void sendOtp()}
-            loading={pending}
-            disabled={pending}
-            style={styles.primaryButton}
-            contentStyle={styles.buttonContent}
-            labelStyle={styles.buttonLabel}
           />
         </>
       )}
 
       {step === "otp" && (
         <>
-          <TextInput
-            keyboardType="number-pad"
-            value={code}
-            onChangeText={(value) => {
-              setCode(value.replace(/\D/g, "").slice(0, 6));
-              setCodeError("");
-            }}
-            error={!!codeError}
-            errorMessage={codeError}
-            label={translateKey(
+          <Text style={[styles.otpLabel, { color: colors.onSurface }]}>
+            {translateKey(
               en.auth.forgotPassword.otp,
               "auth.forgotPassword.otp",
             )}
-            placeholder={translateKey(
-              en.auth.forgotPassword.otpPlaceholder,
-              "auth.forgotPassword.otpPlaceholder",
-            )}
-            maxLength={6}
-            mode={textInputMode.OUTLINE}
-            style={{ marginTop: 0, marginBottom: 0 }}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
+          </Text>
+          <OtpInput
+            numberOfDigits={6}
+            type="numeric"
+            autoFocus
+            onTextChange={(value) => {
+              setCode(value.replace(/\D/g, "").slice(0, 6));
+              setCodeError("");
+            }}
+            theme={{
+              containerStyle: styles.otpInput,
+              pinCodeContainerStyle: {
+                ...styles.otpCell,
+                backgroundColor: colors.surface,
+                borderColor: codeError ? colors.error : colors.outline,
+              },
+              focusedPinCodeContainerStyle: { borderColor: colors.primary },
+              pinCodeTextStyle: {
+                color: colors.onSurface,
+                fontSize: scale(20),
+                fontFamily: "PlusJakartaSansBold",
+              },
+              focusStickStyle: { backgroundColor: colors.primary },
             }}
           />
-          <Button
-            title={
-              pending
-                ? translateKey(en.auth.forgotPassword.verifying)
-                : translateKey(en.auth.forgotPassword.verifyPhone)
-            }
-            onPress={() => void verifyOtp()}
-            loading={pending}
-            disabled={pending}
-            style={styles.primaryButton}
-            contentStyle={styles.buttonContent}
-            labelStyle={styles.buttonLabel}
-          />
-          <Button
-            title={translateKey(
-              en.auth.forgotPassword.changePhone,
-              "auth.forgotPassword.changePhone",
-            )}
-            onPress={changePhone}
-            disabled={pending}
-            mode={buttonMode.TEXT}
-            tranparent
-            style={styles.secondaryButton}
-            contentStyle={styles.secondaryButtonContent}
-            textColor={colors.primary}
-            labelStyle={styles.secondaryButtonLabel}
-          />
+          {codeError ? (
+            <Text
+              disableTranslation
+              style={[styles.otpError, { color: colors.error }]}
+            >
+              {codeError}
+            </Text>
+          ) : null}
         </>
       )}
 
       {step === "password" && (
         <>
-          <PasswordInput
-            value={password}
-            onChangeText={(value) => {
-              setPassword(value);
-              setPasswordError("");
-            }}
-            error={!!passwordError}
-            errorMessage={passwordError}
-            label={translateKey(
-              isResettingExistingPassword
-                ? en.auth.resetPassword.newPassword
-                : en.auth.forgotPassword.createPassword,
-              isResettingExistingPassword
-                ? "auth.resetPassword.newPassword"
-                : "auth.forgotPassword.createPassword",
-            )}
-            placeholder={translateKey(
-              isResettingExistingPassword
-                ? en.auth.resetPassword.newPassword
-                : en.auth.forgotPassword.createPassword,
-              isResettingExistingPassword
-                ? "auth.resetPassword.newPassword"
-                : "auth.forgotPassword.createPassword",
-            )}
-            maxLength={128}
-            mode={textInputMode.OUTLINE}
-            style={{ marginTop: 0, marginBottom: 16 }}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
-            }}
-          />
-          <PasswordInput
-            value={confirmation}
-            onChangeText={(value) => {
-              setConfirmation(value);
-              setConfirmationError("");
-            }}
-            error={!!confirmationError}
-            errorMessage={confirmationError}
-            label={translateKey(
-              isResettingExistingPassword
-                ? en.auth.resetPassword.confirmPassword
-                : en.auth.forgotPassword.confirmPassword,
-              isResettingExistingPassword
-                ? "auth.resetPassword.confirmPassword"
-                : "auth.forgotPassword.confirmPassword",
-            )}
-            maxLength={128}
-            mode={textInputMode.OUTLINE}
-            style={{ marginTop: 0, marginBottom: 0 }}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
-            }}
-          />
-          <Button
-            title={
-              pending
-                ? translateKey(en.auth.forgotPassword.savingPassword)
-                : isResettingExistingPassword
-                  ? translateKey(en.auth.resetPassword.reset)
-                  : translateKey(en.auth.forgotPassword.savePassword)
-            }
-            onPress={() => void savePassword()}
-            loading={pending}
-            disabled={pending}
-            style={styles.primaryButton}
-            contentStyle={styles.buttonContent}
-            labelStyle={styles.buttonLabel}
-          />
+          <View>
+            <AuthFieldLabel>
+              {translateKey(
+                isResettingExistingPassword
+                  ? en.auth.resetPassword.newPassword
+                  : en.auth.forgotPassword.createPassword,
+                isResettingExistingPassword
+                  ? "auth.resetPassword.newPassword"
+                  : "auth.forgotPassword.createPassword",
+              )}
+            </AuthFieldLabel>
+            <PasswordInput
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value);
+                setPasswordError("");
+              }}
+              error={!!passwordError}
+              errorMessage={passwordError}
+              placeholder={translateKey(
+                isResettingExistingPassword
+                  ? en.auth.resetPassword.newPassword
+                  : en.auth.forgotPassword.createPassword,
+                isResettingExistingPassword
+                  ? "auth.resetPassword.newPassword"
+                  : "auth.forgotPassword.createPassword",
+              )}
+              contentStyle={{ height: 56 }}
+              maxLength={128}
+              mode={textInputMode.OUTLINE}
+              style={{ marginTop: 0, marginBottom: 0 }}
+              outlineStyle={{
+                borderRadius: 14,
+                borderColor: colors.outline,
+                height: 56,
+              }}
+            />
+          </View>
+          <View>
+            <AuthFieldLabel>
+              {translateKey(
+                isResettingExistingPassword
+                  ? en.auth.resetPassword.confirmPassword
+                  : en.auth.forgotPassword.confirmPassword,
+                isResettingExistingPassword
+                  ? "auth.resetPassword.confirmPassword"
+                  : "auth.forgotPassword.confirmPassword",
+              )}
+            </AuthFieldLabel>
+            <PasswordInput
+              value={confirmation}
+              onChangeText={(value) => {
+                setConfirmation(value);
+                setConfirmationError("");
+              }}
+              error={!!confirmationError}
+              errorMessage={confirmationError}
+              placeholder={translateKey(
+                isResettingExistingPassword
+                  ? en.auth.resetPassword.confirmPassword
+                  : en.auth.forgotPassword.confirmPassword,
+                isResettingExistingPassword
+                  ? "auth.resetPassword.confirmPassword"
+                  : "auth.forgotPassword.confirmPassword",
+              )}
+              contentStyle={{ height: 56 }}
+              maxLength={128}
+              mode={textInputMode.OUTLINE}
+              style={{ marginTop: 0, marginBottom: 0 }}
+              outlineStyle={{
+                borderRadius: 14,
+                borderColor: colors.outline,
+                height: 56,
+              }}
+            />
+          </View>
         </>
       )}
-
-      <View style={styles.backLink}>
-        <ArrowLeft size={scale(14)} color={colors.onSurfaceVariant} />
-        <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
-          <Text
-            style={[styles.backLinkText, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(
-              en.auth.forgotPassword.backToSignIn,
-              "auth.forgotPassword.backToSignIn",
-            )}
-          </Text>
-        </TouchableOpacity>
-      </View>
     </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
   primaryButton: {
-    marginTop: 12,
+    marginTop: 0,
     marginBottom: 0,
-    borderRadius: 7,
+    borderRadius: 14,
   },
   buttonContent: {
-    height: 44,
+    height: 52,
   },
   buttonLabel: {
     lineHeight: scale(19),
@@ -599,7 +647,26 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 6,
-    marginTop: 12,
+    marginTop: 14,
+  },
+  otpLabel: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansSemiBold",
+    marginBottom: 8,
+  },
+  otpInput: { width: "100%", gap: 8 },
+  otpCell: {
+    flex: 1,
+    width: undefined,
+    height: scale(52),
+    borderWidth: 1,
+    borderRadius: 14,
+  },
+  otpError: {
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansMedium",
+    marginTop: 6,
+    paddingHorizontal: 4,
   },
   backLinkText: {
     fontFamily: "PlusJakartaSansSemiBold",

@@ -7,9 +7,9 @@ import {
 } from "@/src/components/ui/text-inputs";
 import {
   LoginForm,
-  LoginMethod,
   loginSchema,
   normalizeLoginPhoneIdentifier,
+  detectLoginMethod,
 } from "@/schema";
 import { EthiopianPhoneSchema } from "../../../../packages/validation/src/shared/workspace";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,7 +41,6 @@ import { LockKeyhole, Mail } from "lucide-react-native";
 export default function Index() {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
-  const [loginMode, setLoginMode] = useState<LoginMethod>("email");
   const { setUserData } = useUserStore((state) => state);
   const { openModal, setModalProps } = useModalStore((state) => state);
   const openConfirmationModal = useConfirmationModalStore(
@@ -49,10 +48,7 @@ export default function Index() {
   );
 
   const { colors } = useTheme();
-  const resolver = useMemo(
-    () => zodResolver(loginSchema(loginMode)),
-    [loginMode],
-  );
+  const resolver = useMemo(() => zodResolver(loginSchema()), []);
 
   const {
     control,
@@ -71,6 +67,7 @@ export default function Index() {
 
   const handlelogin = async (values: LoginForm) => {
     let identifier = values.identifier.trim();
+    const loginMode = detectLoginMethod(identifier);
     if (loginMode === "phone") {
       const parsedPhone = EthiopianPhoneSchema.safeParse(
         normalizeLoginPhoneIdentifier(identifier),
@@ -213,7 +210,7 @@ export default function Index() {
         control={control}
         name="identifier"
         render={({ field }) => (
-          <View style={{ marginBottom: 18 }}>
+          <View style={{ marginBottom: 10 }}>
             <Text
               style={{
                 color: colors.onSurface,
@@ -240,13 +237,6 @@ export default function Index() {
                 value={field.value}
                 onChangeText={(value) => {
                   field.onChange(value);
-                  const trimmedValue = value.trim();
-                  const nextMethod: LoginMethod =
-                    trimmedValue.includes("@") ||
-                    !/^[+0-9]/.test(trimmedValue)
-                      ? "email"
-                      : "phone";
-                  if (nextMethod !== loginMode) setLoginMode(nextMethod);
                   clearErrors("identifier");
                 }}
                 keyboardType="email-address"
@@ -262,7 +252,7 @@ export default function Index() {
                 error={!!errors.identifier}
                 errorMessage={errors.identifier?.message}
                 mode={textInputMode.OUTLINE}
-                contentStyle={{ paddingLeft: 40 }}
+                contentStyle={{ paddingLeft: 40, height: 56 }}
                 outlineStyle={{
                   borderRadius: 14,
                   borderColor: colors.outline,
@@ -294,10 +284,7 @@ export default function Index() {
                 pointerEvents="none"
                 style={{ position: "absolute", left: 14, top: 17, zIndex: 1 }}
               >
-                <LockKeyhole
-                  size={scale(19)}
-                  color={colors.onSurfaceVariant}
-                />
+                <LockKeyhole size={scale(19)} color={colors.onSurfaceVariant} />
               </View>
               <PasswordInput
                 secureTextEntry
@@ -309,7 +296,7 @@ export default function Index() {
                   en.auth.login.passwordPlaceholder,
                   "auth.login.passwordPlaceholder",
                 )}
-                contentStyle={{ paddingLeft: 40 }}
+                contentStyle={{ paddingLeft: 40, height: 56 }}
                 style={{ marginTop: 0, marginBottom: 0 }}
                 mode={textInputMode.OUTLINE}
                 outlineStyle={{
@@ -323,7 +310,13 @@ export default function Index() {
         )}
       />
 
-      <View style={{ alignItems: "flex-end", marginTop: 8 }}>
+      <View
+        style={{
+          alignItems: "flex-end",
+          // The password field keeps room for its (hidden) error text.
+          marginTop: errors.password ? 0 : -12,
+        }}
+      >
         <TouchableOpacity
           onPress={() => {
             router.push("/(auth)/forget-password");
@@ -358,7 +351,7 @@ export default function Index() {
         )}
         loading={loading}
         style={{
-          marginTop: 22,
+          marginTop: 18,
           marginBottom: 0,
           borderRadius: 14,
           backgroundColor: colors.primary,
@@ -385,10 +378,7 @@ export default function Index() {
           }}
         >
           {t(
-            translateKey(
-              en.auth.login.signUpPrompt,
-              "auth.login.signUpPrompt",
-            ),
+            translateKey(en.auth.login.signUpPrompt, "auth.login.signUpPrompt"),
           )}{" "}
         </Text>
         <TouchableOpacity

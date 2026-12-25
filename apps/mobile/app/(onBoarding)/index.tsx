@@ -14,9 +14,92 @@ import {
 } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import { ArrowRight } from "lucide-react-native";
+import { toneColors, type Tone } from "@/src/components/ui/design-kit";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+
+/** Two soft rings, a blue tile in the middle and two floating chips. */
+function Illustration({
+  slide,
+  size,
+}: {
+  slide: OnboardingSlide;
+  size: number;
+}) {
+  const theme = useTheme();
+  const { colors } = theme;
+  const Icon = slide.Icon;
+  const k = size / 300;
+  const tile = 110 * k;
+  const chipTones: Tone[] = ["success", "primary"];
+  return (
+    <View style={{ width: size, height: size }} accessibilityElementsHidden>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { borderRadius: size / 2, backgroundColor: colors.primaryContainer },
+        ]}
+      />
+      <View
+        style={{
+          position: "absolute",
+          top: 40 * k,
+          left: 40 * k,
+          right: 40 * k,
+          bottom: 40 * k,
+          borderRadius: size,
+          backgroundColor: colors.secondaryContainer,
+          borderWidth: 1,
+          borderColor: "#CDE6F3",
+        }}
+      />
+      <View
+        style={[
+          styles.tile,
+          {
+            left: (size - tile) / 2,
+            top: (size - tile) / 2,
+            width: tile,
+            height: tile,
+            borderRadius: 34 * k,
+            backgroundColor: colors.primary,
+            shadowColor: colors.primary,
+          },
+        ]}
+      >
+        <Icon size={54 * k} color={colors.onPrimary} strokeWidth={1.8} />
+      </View>
+      {slide.chips.map((chip, index) => {
+        const ChipIcon = chip.Icon;
+        const tone = toneColors(theme, chipTones[index]!);
+        return (
+          <View
+            key={index}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+              index === 0
+                ? { left: -6, top: 46 * k }
+                : { right: -10, bottom: 54 * k },
+            ]}
+          >
+            <View style={[styles.chipIcon, { backgroundColor: tone.bg }]}>
+              <ChipIcon size={16} color={tone.fg} />
+            </View>
+            <Text style={[styles.chipText, { color: colors.onSurface }]}>
+              {chip.label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function Onboarding() {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -32,50 +115,42 @@ export default function Onboarding() {
     router.replace("/(auth)/login");
   };
 
-  const renderSlide = ({ item }: ListRenderItemInfo<OnboardingSlide>) => {
-    const Icon = item.Icon;
+  const illustrationSize = Math.min(slideWidth - 56, 300);
 
-    return (
-      <View
-        style={[
-          styles.slide,
-          {
-            width: slideWidth,
-            paddingHorizontal: scale(32),
-            paddingVertical: scale(20),
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.illustration,
-            { backgroundColor: colors.primaryContainer },
-          ]}
-        >
-          <Icon size={scale(52)} color={colors.primary} strokeWidth={1.6} />
-        </View>
-        <View style={styles.copy}>
-          <Text style={[styles.title, { color: colors.onSurface }]}>
-            {item.title}
-          </Text>
-          <Text style={[styles.description, { color: colors.onSurfaceVariant }]}>
-            {item.description}
-          </Text>
-        </View>
+  const renderSlide = ({ item }: ListRenderItemInfo<OnboardingSlide>) => (
+    <View style={[styles.slide, { width: slideWidth }]}>
+      <Illustration slide={item} size={illustrationSize} />
+      <View style={styles.copy}>
+        <Text style={[styles.title, { color: colors.onSurface }]}>
+          {item.title}
+        </Text>
+        <Text style={[styles.description, { color: colors.onSurfaceVariant }]}>
+          {item.description}
+        </Text>
       </View>
-    );
-  };
+    </View>
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={styles.frame}>
         <View style={styles.header}>
-          <Text
-            disableTranslation
-            style={[styles.brand, { color: colors.onSurface }]}
-          >
-            BIQUEDIR
-          </Text>
+          <View style={styles.brandRow}>
+            <View style={[styles.logo, { backgroundColor: colors.primary }]}>
+              <Text
+                disableTranslation
+                style={[styles.logoText, { color: colors.onPrimary }]}
+              >
+                B
+              </Text>
+            </View>
+            <Text
+              disableTranslation
+              style={[styles.brand, { color: colors.primary }]}
+            >
+              BIQUEDIR
+            </Text>
+          </View>
           <View style={styles.headerActions}>
             <LanguageSwitcher />
             <Pressable
@@ -83,7 +158,12 @@ export default function Onboarding() {
               onPress={finishOnboarding}
               style={styles.skipButton}
             >
-              <Text style={[styles.skipButtonLabel, { color: colors.primary }]}>
+              <Text
+                style={[
+                  styles.skipButtonLabel,
+                  { color: colors.onSurfaceVariant },
+                ]}
+              >
                 {translateKey(en.onboarding.skip)}
               </Text>
             </Pressable>
@@ -123,9 +203,9 @@ export default function Onboarding() {
                 style={[
                   styles.dot,
                   {
-                    width: index === currentIndex ? scale(22) : scale(7),
+                    width: index === currentIndex ? 26 : 8,
                     backgroundColor:
-                      index === currentIndex ? colors.primary : colors.outline,
+                      index === currentIndex ? colors.primary : "#C5D7E4",
                   },
                 ]}
               />
@@ -151,6 +231,10 @@ export default function Onboarding() {
             style={styles.nextButton}
             contentStyle={styles.nextButtonContent}
             labelStyle={styles.nextButtonLabel}
+            iconPosition="trailing"
+            icon={({ color }: { color: string }) => (
+              <ArrowRight size={18} color={color} />
+            )}
           />
         </View>
       </View>
@@ -170,18 +254,27 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   header: {
-    minHeight: 56,
+    minHeight: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  logo: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoText: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
   brand: {
-    fontSize: scale(15),
-    letterSpacing: 2,
+    fontSize: scale(14),
+    letterSpacing: 1.4,
     fontFamily: "PlusJakartaSansBold",
   },
   skipButton: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
   },
   headerActions: {
@@ -203,55 +296,81 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: scale(30),
+    gap: 28,
+    paddingHorizontal: 8,
   },
-  illustration: {
-    width: scale(144),
-    height: scale(144),
-    borderRadius: scale(40),
+  tile: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowOpacity: 0.35,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 16 },
+    elevation: 10,
+  },
+  chip: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    shadowColor: "#17324D",
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  chipIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },
+  chipText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
   copy: {
     width: "100%",
     maxWidth: 380,
     alignItems: "center",
-    gap: scale(12),
+    gap: 10,
   },
   title: {
     fontSize: scale(22),
-    lineHeight: scale(30),
+    lineHeight: scale(28),
     textAlign: "center",
-    fontFamily: "PlusJakartaSansSemiBold",
+    fontFamily: "PlusJakartaSansBold",
   },
   description: {
-    fontSize: scale(14),
-    lineHeight: scale(23),
+    fontSize: scale(13.5),
+    lineHeight: scale(21),
     textAlign: "center",
   },
   footer: {
-    paddingBottom: scale(16),
+    paddingBottom: scale(20),
   },
   pagination: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: scale(7),
-    marginBottom: scale(22),
+    gap: 8,
+    marginBottom: 22,
   },
   dot: {
-    height: scale(7),
-    borderRadius: 999,
+    height: 8,
+    borderRadius: 4,
   },
   nextButton: {
     marginBottom: 0,
-    borderRadius: 8,
+    borderRadius: 14,
   },
   nextButtonContent: {
-    height: 48,
+    height: 52,
   },
   nextButtonLabel: {
     fontSize: scale(15),
-    fontFamily: "PlusJakartaSansSemiBold",
+    fontFamily: "PlusJakartaSansBold",
   },
 });

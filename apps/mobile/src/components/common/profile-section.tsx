@@ -10,6 +10,7 @@ import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { MemberAvatar } from "@/src/components/common/member-avatar";
+import { Pill } from "@/src/components/ui/design-kit";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
@@ -27,7 +28,12 @@ type ProfileData = {
   avatarUri: string | null;
 };
 
-export function ProfileSection() {
+export function ProfileSection({
+  variant = "default",
+}: {
+  /** "member": compact card with role and organization pills (rename for officers). */
+  variant?: "default" | "member";
+} = {}) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const openModal = useModalStore((state) => state.openModal);
@@ -134,6 +140,70 @@ export function ProfileSection() {
     });
   };
 
+  if (variant === "member") {
+    return (
+      <View
+        style={[
+          styles.memberCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <MemberAvatar
+          name={name}
+          tenantId={tenant?.id}
+          avatarUri={profileQuery.data?.avatarUri ?? user.image}
+          size={40}
+        />
+        <View style={styles.copy}>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.memberName, { color: colors.onSurface }]}
+          >
+            {name}
+          </Text>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.contact, { color: colors.onSurfaceVariant }]}
+          >
+            {contact}
+          </Text>
+          <View style={styles.pills}>
+            <Pill label={role} tone="primary" />
+            <Pill label={organizationName} tone="neutral" />
+          </View>
+        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`${t(translateKey(en.more.profile.switchOrganization))}: ${organizationName}`}
+          onPress={switchOrganization}
+          style={[styles.switchButton, { borderColor: colors.outlineVariant }]}
+        >
+          <ArrowLeftRight size={16} color={colors.onSurface} />
+        </TouchableOpacity>
+        {canRenameOrganization ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t(
+              translateKey(en.more.profile.editOrganizationName),
+            )}
+            onPress={openRenameDialog}
+            style={[
+              styles.switchButton,
+              { borderColor: colors.outlineVariant },
+            ]}
+          >
+            <Pencil size={15} color={colors.onSurface} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  }
+
   return (
     <View
       style={[
@@ -164,28 +234,17 @@ export function ProfileSection() {
             {contact}
           </Text>
         </View>
-      </View>
-
-      <View
-        style={[
-          styles.role,
-          {
-            backgroundColor: colors.secondaryContainer,
-          },
-        ]}
-      >
-        <Text
-          style={[styles.roleLabel, { color: colors.onSecondaryContainer }]}
+        <View
+          style={[styles.role, { backgroundColor: colors.secondaryContainer }]}
         >
-          {i18n.t(translateKey(en.common.role))}
-        </Text>
-        <Text
-          disableTranslation
-          numberOfLines={1}
-          style={[styles.roleValue, { color: colors.onSecondaryContainer }]}
-        >
-          {role}
-        </Text>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.roleValue, { color: colors.onSecondaryContainer }]}
+          >
+            {role}
+          </Text>
+        </View>
       </View>
 
       <View style={[styles.organization, { borderTopColor: colors.outline }]}>
@@ -343,6 +402,32 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
+  memberCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  memberName: {
+    fontSize: scale(15),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  pills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 4,
+  },
+  switchButton: {
+    width: 36,
+    height: 36,
+    borderWidth: 1,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   identity: {
     flexDirection: "row",
     alignItems: "center",
@@ -361,21 +446,15 @@ const styles = StyleSheet.create({
     fontSize: scale(12),
   },
   role: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
+    flexShrink: 0,
     borderRadius: 99,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    gap: 5,
-  },
-  roleLabel: {
-    fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
   },
   roleValue: {
-    maxWidth: 180,
+    maxWidth: 120,
     fontSize: scale(10),
+    fontFamily: "PlusJakartaSansSemiBold",
   },
   organization: {
     borderTopWidth: StyleSheet.hairlineWidth,

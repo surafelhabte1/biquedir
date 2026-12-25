@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
   Dialog,
+  IconButton,
   Portal,
   useTheme,
 } from "react-native-paper";
+import { ShieldCheck, X } from "lucide-react-native";
+import { useDialogPop } from "@/src/components/ui/use-dialog-pop";
 import { OtpInput } from "react-native-otp-entry";
 import { scale } from "react-native-size-matters";
 import { apiRequest } from "@/src/services/api";
-import Button, { buttonMode } from "@/src/components/ui/button";
+import Button from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
@@ -93,10 +96,7 @@ export function usePhoneOtpVerification(
     if (!visible || expiresAt === null) return;
 
     const updateRemainingTime = () => {
-      const remaining = Math.max(
-        0,
-        Math.ceil((expiresAt - Date.now()) / 1000),
-      );
+      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
       setRemainingSeconds(remaining);
       if (remaining === 0) setFeedback(translateKey(en.common.otpExpired));
     };
@@ -246,33 +246,67 @@ export function PhoneOtpDialog({
     dismiss,
   } = verification;
 
+  const pop = useDialogPop(visible);
+  const busy = sending || verifying;
+  const canResend = !busy && (expiresAt === null || remainingSeconds <= 0);
+  const timer = `${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(
+    remainingSeconds % 60,
+  ).padStart(2, "0")}`;
+
   return (
     <Portal>
       <Dialog
         visible={visible}
         onDismiss={dismiss}
-        dismissable={!sending && !verifying}
-        style={[styles.dialog, { backgroundColor: colors.surface }]}
+        dismissable={false}
+        dismissableBackButton={!busy}
+        style={[styles.dialog, { backgroundColor: colors.surface }, pop]}
       >
-        <Dialog.Title
-          style={[styles.title, { color: colors.onSurface }]}
-        >
-          {i18n.t(translateKey(en.common.verifyPhoneNumber))}
-        </Dialog.Title>
-        <Dialog.Content style={styles.content}>
+        <IconButton
+          icon={({ size, color }) => <X size={size} color={color} />}
+          size={16}
+          mode="contained"
+          containerColor={colors.secondaryContainer}
+          iconColor={colors.onSurfaceVariant}
+          onPress={dismiss}
+          disabled={busy}
+          accessibilityLabel={i18n.t(translateKey(en.common.cancel))}
+          style={styles.close}
+        />
+        <View style={styles.body}>
+          <View
+            style={[styles.badge, { backgroundColor: colors.primaryContainer }]}
+          >
+            <ShieldCheck size={26} color={colors.primary} />
+          </View>
           <Text
             disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(12) }}
+            style={[styles.title, { color: colors.onSurface }]}
           >
-            {`${i18n.t(translateKey(en.common.enterTheCodeSentTo))} ${toPhoneE164(phone)}`}
+            {i18n.t(translateKey(en.common.verifyPhoneNumber))}
           </Text>
-          {sending ? (
-            <ActivityIndicator color={colors.primary} />
+          <Text
+            disableTranslation
+            style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
+          >
+            {`${i18n.t(translateKey(en.common.enterTheCodeSentTo))} `}
+            <Text
+              disableTranslation
+              style={[styles.phone, { color: colors.onSurface }]}
+            >
+              {toPhoneE164(phone)}
+            </Text>
+          </Text>
+
+          {sending && expiresAt === null ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
           ) : expiresAt !== null ? (
             <OtpInput
               key={inputVersion}
               numberOfDigits={6}
               type="numeric"
+              autoFocus={false}
+              disabled={verifying}
               onTextChange={setOtpValue}
               theme={{
                 containerStyle: styles.otpInput,
@@ -282,115 +316,155 @@ export function PhoneOtpDialog({
                   borderColor: colors.outline,
                 },
                 focusedPinCodeContainerStyle: { borderColor: colors.primary },
+                filledPinCodeContainerStyle: {
+                  borderColor: colors.primary,
+                  backgroundColor: colors.secondaryContainer,
+                },
                 pinCodeTextStyle: {
                   color: colors.onSurface,
-                  fontSize: scale(18),
+                  fontSize: scale(17),
+                  fontFamily: "PlusJakartaSansBold",
                 },
-                placeholderTextStyle: { color: colors.onSurfaceVariant },
+                focusStickStyle: { backgroundColor: colors.primary },
               }}
             />
           ) : null}
+
           {expiresAt !== null ? (
-            <Text
-              disableTranslation
-              style={{ color: colors.primary, fontSize: scale(12) }}
+            <View
+              style={[
+                styles.devCode,
+                { backgroundColor: colors.secondaryContainer },
+              ]}
             >
-              {`${i18n.t(translateKey(en.common.simulatedOtpCode))} ${SIMULATED_PHONE_OTP_CODE}`}
-            </Text>
+              <Text
+                disableTranslation
+                style={[styles.devCodeText, { color: colors.primary }]}
+              >
+                {`${i18n.t(translateKey(en.common.simulatedOtpCode))} ${SIMULATED_PHONE_OTP_CODE}`}
+              </Text>
+            </View>
           ) : null}
-          {expiresAt !== null ? (
-            <Text
-              disableTranslation
-              style={{ color: colors.onSurfaceVariant, fontSize: scale(12) }}
-            >
-              {`${i18n.t(translateKey(en.common.codeExpiresIn))} ${String(
-                Math.floor(remainingSeconds / 60),
-              ).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`}
-            </Text>
-          ) : null}
+
           {feedback ? (
             <Text
               disableTranslation
-              style={{ color: colors.error, fontSize: scale(12) }}
+              style={[styles.feedback, { color: colors.error }]}
             >
               {feedback}
             </Text>
           ) : null}
+
+          <View style={styles.resendRow}>
+            {expiresAt !== null && remainingSeconds > 0 ? (
+              <Text
+                disableTranslation
+                style={[styles.timer, { color: colors.onSurfaceVariant }]}
+              >
+                {`${i18n.t(translateKey(en.common.codeExpiresIn))} ${timer}`}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void sendOtp()}
+              disabled={!canResend}
+              hitSlop={8}
+            >
+              <Text
+                disableTranslation
+                style={[
+                  styles.resend,
+                  { color: canResend ? colors.primary : colors.outline },
+                ]}
+              >
+                {i18n.t(translateKey(en.common.resendCode))}
+              </Text>
+            </Pressable>
+          </View>
+
           <Button
             title={i18n.t(translateKey(en.common.verify))}
             onPress={() => void verify()}
             loading={verifying}
-            disabled={otpValue.length !== 6 || sending || verifying}
+            disabled={otpValue.length !== 6 || busy}
             style={styles.verifyButton}
             contentStyle={styles.verifyButtonContent}
             labelStyle={styles.buttonLabel}
           />
-          <View style={styles.secondaryActions}>
-            <Button
-              title={i18n.t(translateKey(en.common.resendCode))}
-              onPress={() => void sendOtp()}
-              mode={buttonMode.TEXT}
-              tranparent
-              loading={sending}
-              disabled={
-                sending ||
-                verifying ||
-                (expiresAt !== null && remainingSeconds > 0)
-              }
-              style={styles.secondaryButton}
-              contentStyle={styles.secondaryButtonContent}
-              labelStyle={styles.buttonLabel}
-              textColor={colors.primary}
-            />
-            <Button
-              title={i18n.t(translateKey(en.common.cancel))}
-              onPress={dismiss}
-              mode={buttonMode.TEXT}
-              tranparent
-              disabled={sending || verifying}
-              style={styles.secondaryButton}
-              contentStyle={styles.secondaryButtonContent}
-              labelStyle={styles.buttonLabel}
-              textColor={colors.onSurfaceVariant}
-            />
-          </View>
-        </Dialog.Content>
+        </View>
       </Dialog>
     </Portal>
   );
 }
 
 const styles = StyleSheet.create({
-  dialog: { borderRadius: 18 },
+  dialog: { borderRadius: 20 },
+  close: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    margin: 0,
+    marginTop: 0,
+    zIndex: 1,
+  },
+  body: {
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 18,
+    gap: 8,
+  },
+  badge: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
   title: {
-    paddingTop: 16,
-    paddingHorizontal: 20,
-    paddingBottom: 0,
-    marginBottom: 0,
-    fontSize: scale(17),
-    lineHeight: scale(23),
+    fontSize: scale(15),
+    fontFamily: "PlusJakartaSansBold",
+    textAlign: "center",
   },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 16,
-    gap: 8,
+  subtitle: {
+    fontSize: scale(11.5),
+    lineHeight: scale(17),
+    textAlign: "center",
   },
-  otpInput: { width: "100%", gap: 4 },
+  phone: { fontFamily: "PlusJakartaSansBold" },
+  loader: { marginVertical: 16 },
+  otpInput: { width: "100%", gap: 6, marginTop: 8 },
   otpCell: {
-    width: scale(36),
-    height: scale(40),
+    flex: 1,
+    width: undefined,
+    height: scale(44),
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 10,
   },
-  verifyButton: { marginTop: 0 },
-  verifyButtonContent: { height: 40 },
-  secondaryButtonContent: { height: 36 },
-  buttonLabel: { fontSize: scale(12) },
-  secondaryActions: {
+  devCode: {
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  devCodeText: {
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  feedback: { fontSize: scale(11), textAlign: "center" },
+  resendRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    marginTop: 2,
   },
-  secondaryButton: { flex: 1 },
+  timer: { fontSize: scale(11) },
+  resend: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  verifyButton: { marginTop: 8, marginBottom: 0, alignSelf: "stretch" },
+  verifyButtonContent: { height: 44 },
+  buttonLabel: { fontSize: scale(13) },
 });

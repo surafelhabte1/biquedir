@@ -6,46 +6,34 @@ import { apiRequest } from "@/src/services/api";
 import { authClient } from "@/lib/auth/auth-client";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
-import { availableProducts, newestWorkspaceForProduct } from "@/src/utils/workspace-selection";
+import {
+  availableProducts,
+  newestWorkspaceForProduct,
+} from "@/src/utils/workspace-selection";
 import type { WorkspaceResolution } from "../../../packages/contracts/src/platform/workspace-resolution";
 import type { ProductCode } from "../../../packages/contracts/src/platform/product";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, LogOut } from "lucide-react-native";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ArrowLeft,
+  ChevronRight,
+  HeartHandshake,
+  LogOut,
+  PiggyBank,
+} from "lucide-react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Banner, Card, IconTile, Pill } from "@/src/components/ui/design-kit";
 import { useEffect } from "react";
-import { useTheme, type MD3Theme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-
-type DestinationRowProps = {
-  label: string;
-  onPress: () => void;
-  colors: Pick<MD3Theme["colors"], "outline" | "surface" | "primary">;
-};
-
-function DestinationRow({ label, onPress, colors }: DestinationRowProps) {
-  return (
-    <Button
-      title={label}
-      onPress={onPress}
-      mode={buttonMode.CONTAINED}
-      tranparent
-      icon={(props: { color: string; size: number }) => (
-        <ChevronRight {...props} />
-      )}
-      style={{
-        ...styles.destination,
-        borderColor: colors.outline,
-        backgroundColor: colors.surface,
-      }}
-      contentStyle={styles.destinationContent}
-      textColor={colors.primary}
-      labelStyle={styles.destinationLabel}
-    />
-  );
-}
 
 export default function Contexts() {
   const { colors } = useTheme();
@@ -142,10 +130,7 @@ export default function Contexts() {
 
   useEffect(() => {
     if (!hasMatchingSession || !resolution) return;
-    if (
-      pushTenantId &&
-      (pushProduct === "EDIR" || pushProduct === "EQUB")
-    ) {
+    if (pushTenantId && (pushProduct === "EDIR" || pushProduct === "EQUB")) {
       const selection =
         resolution.workspaces.find(
           (workspace) =>
@@ -201,103 +186,122 @@ export default function Contexts() {
     setTenant,
   ]);
 
-  const renderSignOut = () => (
-    <Button
-      title={translateKey(en.app.signOut)}
-      mode={buttonMode.TEXT}
-      tranparent
-      icon={(props: { color: string; size: number }) => <LogOut {...props} />}
-      disabled={signingOut}
-      onPress={handleSignOut}
-      style={styles.signOut}
-      contentStyle={styles.signOutContent}
-      textColor={colors.onSurfaceVariant}
-      labelStyle={styles.signOutLabel}
-    />
-  );
+  const isLoading = sessionQuery.isLoading || resolutionQuery.isLoading;
+  const hasError = Boolean(sessionQuery.error || resolutionQuery.error);
 
-  const cardStyle = [
-    styles.card,
-    {
-      backgroundColor: colors.surface,
-      borderColor: colors.outline,
-      shadowColor: colors.onBackground,
-    },
-  ];
+  const productDetails = (product: ProductCode) => {
+    if (!resolution) return { count: 0, names: [] as string[] };
+    const names = resolution.workspaces.length
+      ? resolution.workspaces
+          .filter((workspace) => workspace.product === product)
+          .map((workspace) => workspace.workspaceName || workspace.tenantName)
+      : resolution.tenants
+          .filter((tenant) => tenant.products.includes(product))
+          .map((tenant) => tenant.name);
+    return { count: names.length, names };
+  };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.frame}>
-        <View style={styles.brand}>
-          <View style={[styles.brandMark, { backgroundColor: colors.primary }]}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View
+          style={[
+            styles.hero,
+            { backgroundColor: colors.primary, paddingTop: 20 },
+          ]}
+        >
+          <View style={[styles.blob, { backgroundColor: colors.onPrimary }]} />
+          <View style={styles.frame}>
+            <View style={styles.heroTop}>
+              {from ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={i18n.t(
+                    translateKey(en.equb.payout.back, "equb.payout.back"),
+                  )}
+                  onPress={() => router.back()}
+                  style={styles.heroIconButton}
+                  hitSlop={6}
+                >
+                  <ArrowLeft size={scale(20)} color={colors.onPrimary} />
+                </Pressable>
+              ) : null}
+              <View style={styles.brand}>
+                <View
+                  style={[
+                    styles.brandMark,
+                    { backgroundColor: colors.onPrimary },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[styles.brandLetter, { color: colors.primary }]}
+                  >
+                    B
+                  </Text>
+                </View>
+                <Text
+                  disableTranslation
+                  style={[styles.brandName, { color: colors.onPrimary }]}
+                >
+                  BIQUEDIR
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t(translateKey(en.app.signOut))}
+                disabled={signingOut}
+                onPress={handleSignOut}
+                style={[styles.heroIconButton, signingOut && { opacity: 0.6 }]}
+                hitSlop={6}
+              >
+                {signingOut ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <LogOut size={scale(20)} color={colors.onPrimary} />
+                )}
+              </Pressable>
+            </View>
+
             <Text
               disableTranslation
-              style={[styles.brandLetter, { color: colors.onPrimary }]}
+              style={[styles.title, { color: colors.onPrimary }]}
             >
-              B
+              {translateKey(en.edir.edirworkspacetsx.chooseAProduct)}
+            </Text>
+            <Text
+              disableTranslation
+              style={[styles.description, { color: colors.onPrimary }]}
+            >
+              {translateKey(
+                en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou,
+              )}
             </Text>
           </View>
-          <Text
-            disableTranslation
-            style={[styles.brandName, { color: colors.onSurface }]}
-          >
-            BIQUEDIR
-          </Text>
         </View>
 
-        <View style={cardStyle}>
-          {from ? (
-            <Button
-              title={translateKey(en.equb.payout.back, "equb.payout.back")}
-              onPress={() => router.back()}
-              mode={buttonMode.TEXT}
-              tranparent
-              textColor={colors.onSurfaceVariant}
-              style={styles.backButton}
-            />
-          ) : null}
-          <Text
-            disableTranslation
-            style={[styles.eyebrow, { color: colors.primary }]}
-          >
-            {translateKey(en.common.products)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.title, { color: colors.onSurface }]}
-          >
-            {translateKey(en.edir.edirworkspacetsx.chooseAProduct)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.description, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(
-              en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou,
-            )}
-          </Text>
-          {sessionQuery.isLoading || resolutionQuery.isLoading ? (
-            <View style={styles.status}>
+        <View style={[styles.frame, styles.list]}>
+          {isLoading ? (
+            <Card style={styles.statusCard}>
               <ActivityIndicator color={colors.primary} />
               <Text
                 disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
+                style={[styles.statusText, { color: colors.onSurfaceVariant }]}
               >
                 {translateKey(en.app.loadingYourDestinations)}
               </Text>
-            </View>
-          ) : sessionQuery.error || resolutionQuery.error ? (
-            <View style={styles.status}>
-              <Text
-                disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
-              >
-                {translateKey(en.app.couldNotLoadYourDestinations)}
-              </Text>
+            </Card>
+          ) : hasError ? (
+            <Card style={styles.statusCard}>
+              <Banner
+                tone="danger"
+                message={translateKey(en.app.couldNotLoadYourDestinations)}
+                style={{ alignSelf: "stretch" }}
+              />
               <Button
                 title={translateKey(en.common.tryAgain)}
                 onPress={() =>
@@ -305,217 +309,227 @@ export default function Contexts() {
                     ? void resolutionQuery.refetch()
                     : void sessionQuery.refetch()
                 }
-                loading={
-                  sessionQuery.isFetching || resolutionQuery.isFetching
-                }
-                disabled={
-                  sessionQuery.isFetching || resolutionQuery.isFetching
-                }
+                loading={sessionQuery.isFetching || resolutionQuery.isFetching}
+                disabled={sessionQuery.isFetching || resolutionQuery.isFetching}
                 mode={buttonMode.OUTLINE}
                 tranparent
                 textColor={colors.primary}
+                style={styles.retryButton}
               />
-            </View>
+            </Card>
           ) : products.length ? (
-            <View
-              style={[
-                styles.group,
-                {
-                  borderTopColor: colors.outline,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                },
-              ]}
-            >
-              {products.map((product) => {
-                const count = resolution
-                  ? resolution.workspaces.length
-                    ? resolution.workspaces.filter(
-                        (workspace) => workspace.product === product,
-                      ).length
-                    : resolution.tenants.filter((tenant) =>
-                        tenant.products.includes(product),
-                      ).length
-                  : 0;
-                return (
-                  <View key={product} style={styles.productRow}>
-                    <DestinationRow
-                      label={product}
-                      onPress={() => enterWorkspace(product)}
-                      colors={colors}
+            products.map((product) => {
+              const { count, names } = productDetails(product);
+              const isEdir = product === "EDIR";
+              return (
+                <Card
+                  key={product}
+                  onPress={() => enterWorkspace(product)}
+                  accessibilityLabel={product}
+                  style={styles.productCard}
+                >
+                  <View style={styles.productMain}>
+                    <IconTile
+                      icon={isEdir ? HeartHandshake : PiggyBank}
+                      tone={isEdir ? "primary" : "neutral"}
+                      size={scale(52)}
                     />
-                    <Text
-                      disableTranslation
-                      style={[
-                        styles.productDescription,
-                        { color: colors.onSurfaceVariant },
-                      ]}
-                    >
-                      {translateKey(
-                        product === "EQUB"
-                          ? en.app.equbProductDescription
-                          : en.app.edirProductDescription,
-                      )}
-                    </Text>
-                    <Text
-                      disableTranslation
-                      style={[
-                        styles.productCount,
-                        { color: colors.onSurfaceVariant },
-                      ]}
-                    >
-                      {i18n.t(translateKey(en.app.workspaceAccessCount), {
+                    <View style={styles.productText}>
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.productName,
+                          { color: colors.onSurface },
+                        ]}
+                      >
+                        {product}
+                      </Text>
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.productDescription,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {translateKey(
+                          isEdir
+                            ? en.app.edirProductDescription
+                            : en.app.equbProductDescription,
+                        )}
+                      </Text>
+                    </View>
+                    <ChevronRight
+                      size={scale(20)}
+                      color={colors.onSurfaceVariant}
+                    />
+                  </View>
+                  <View
+                    style={[
+                      styles.productFooter,
+                      { borderTopColor: colors.outlineVariant },
+                    ]}
+                  >
+                    <Pill
+                      label={i18n.t(translateKey(en.app.workspaceAccessCount), {
                         count,
                       })}
-                    </Text>
+                      tone="primary"
+                    />
+                    {names.length ? (
+                      <Text
+                        disableTranslation
+                        numberOfLines={1}
+                        style={[
+                          styles.productNames,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {names.join(" · ")}
+                      </Text>
+                    ) : null}
                   </View>
-                );
-              })}
-            </View>
+                </Card>
+              );
+            })
           ) : (
-            <View style={styles.status}>
+            <Card style={styles.statusCard}>
               <Text
                 disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
+                style={[styles.statusText, { color: colors.onSurfaceVariant }]}
               >
                 {translateKey(en.app.noWorkspaceAccess)}
               </Text>
-            </View>
+            </Card>
           )}
-          {renderSignOut()}
         </View>
-
-        <Text
-          disableTranslation
-          style={[styles.footer, { color: colors.onSurfaceVariant }]}
-        >
-          {translateKey(
-            en.app.organizationManagementWithBiquedir,
-            "app.organizationManagementWithBiquedir",
-          )}
-        </Text>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
-    alignItems: "center",
+    paddingBottom: 32,
+  },
+  hero: {
     paddingHorizontal: 20,
-    paddingVertical: 36,
+    paddingBottom: 96,
+    overflow: "hidden",
+  },
+  blob: {
+    position: "absolute",
+    right: -70,
+    top: -60,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    opacity: 0.08,
   },
   frame: {
     width: "100%",
     maxWidth: 480,
+    alignSelf: "center",
   },
-  brand: {
+  heroTop: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 12,
+  },
+  heroIconButton: {
+    width: scale(40),
+    height: scale(40),
+    borderRadius: scale(20),
+    alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  brand: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
-    marginBottom: 28,
   },
   brandMark: {
     width: scale(38),
     height: scale(38),
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 12,
   },
   brandLetter: {
-    fontSize: scale(20),
+    fontSize: scale(19),
     fontFamily: "PlusJakartaSansBold",
   },
   brandName: {
-    fontSize: scale(18),
+    fontSize: scale(15),
     letterSpacing: 2,
     fontFamily: "PlusJakartaSansBold",
-  },
-  card: {
-    padding: 24,
-    borderWidth: 1,
-    borderRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    elevation: 2,
-  },
-  eyebrow: {
-    fontSize: scale(9),
-    letterSpacing: 2,
-    fontFamily: "PlusJakartaSansBold",
-    marginBottom: 12,
   },
   title: {
-    fontSize: scale(20),
-    lineHeight: scale(32),
+    fontSize: scale(24),
+    lineHeight: scale(31),
+    letterSpacing: -0.4,
     fontFamily: "PlusJakartaSansBold",
-    marginBottom: 8,
+    marginTop: 28,
   },
   description: {
-    fontSize: scale(12),
-    lineHeight: scale(22),
-    marginBottom: 22,
+    fontSize: scale(13),
+    lineHeight: scale(19),
+    marginTop: 8,
+    opacity: 0.86,
   },
-  group: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
-    marginBottom: 20,
+  list: {
+    marginTop: -44,
+    paddingHorizontal: 16,
+    gap: 14,
   },
-  backButton: {
-    alignSelf: "flex-start",
-    marginBottom: 8,
+  productCard: {
+    padding: 18,
   },
-  status: {
+  productMain: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 20,
+    gap: 14,
   },
-  productRow: {
+  productText: {
+    flex: 1,
     gap: 4,
   },
+  productName: {
+    fontSize: scale(18),
+    fontFamily: "PlusJakartaSansBold",
+  },
   productDescription: {
-    fontSize: scale(11),
-    lineHeight: scale(16),
-    paddingHorizontal: 4,
+    fontSize: scale(12),
+    lineHeight: scale(17),
   },
-  productCount: {
-    fontSize: scale(10),
-    paddingHorizontal: 4,
+  productFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderTopWidth: 1,
+    marginTop: 16,
+    paddingTop: 14,
   },
-  destination: {
-    borderWidth: 1,
-    borderRadius: 8,
-    marginBottom: 0,
-  },
-  destinationContent: {
-    height: 48,
-    flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-  },
-  destinationLabel: {
+  productNames: {
     flex: 1,
+    textAlign: "right",
     fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
   },
-  signOut: {
-    marginTop: 4,
-    marginBottom: 0,
+  statusCard: {
+    alignItems: "center",
+    gap: 12,
+    padding: 22,
   },
-  signOutContent: {
-    height: 40,
-  },
-  signOutLabel: {
-    fontSize: scale(13),
-  },
-  footer: {
-    fontSize: scale(12),
+  statusText: {
+    fontSize: scale(12.5),
+    lineHeight: scale(19),
     textAlign: "center",
-    marginTop: 22,
+  },
+  retryButton: {
+    alignSelf: "stretch",
+    marginTop: 0,
+    marginBottom: 0,
   },
 });

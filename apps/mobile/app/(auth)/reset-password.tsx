@@ -4,7 +4,6 @@ import { useTheme } from "react-native-paper";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft, TriangleAlert } from "lucide-react-native";
 import { scale } from "react-native-size-matters";
 import Button from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
@@ -14,7 +13,8 @@ import { SetNewPasswordForm, setNewPasswordSchema } from "@/schema";
 import { resetPassword } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
-import { AuthScreen } from "@/src/components/auth/auth-screen";
+import { AuthFieldLabel, AuthScreen } from "@/src/components/auth/auth-screen";
+import { Banner } from "@/src/components/ui/design-kit";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -45,10 +45,16 @@ export default function Index() {
       if (error) {
         Toast.show({
           type: "error",
-          text1: translateKey(en.auth.resetPassword.error.title, "auth.resetPassword.error.title"),
+          text1: translateKey(
+            en.auth.resetPassword.error.title,
+            "auth.resetPassword.error.title",
+          ),
           text2: getErrorMessage(
             error,
-            translateKey(en.auth.resetPassword.error.description, "auth.resetPassword.error.description"),
+            translateKey(
+              en.auth.resetPassword.error.description,
+              "auth.resetPassword.error.description",
+            ),
           ),
         });
         return;
@@ -56,15 +62,30 @@ export default function Index() {
 
       Toast.show({
         type: "success",
-        text1: translateKey(en.auth.resetPassword.success.title, "auth.resetPassword.success.title"),
-        text2: translateKey(en.auth.resetPassword.success.description, "auth.resetPassword.success.description"),
+        text1: translateKey(
+          en.auth.resetPassword.success.title,
+          "auth.resetPassword.success.title",
+        ),
+        text2: translateKey(
+          en.auth.resetPassword.success.description,
+          "auth.resetPassword.success.description",
+        ),
       });
       router.replace("/(auth)/login");
     } catch (e: unknown) {
       Toast.show({
         type: "error",
-        text1: translateKey(en.auth.resetPassword.error.title, "auth.resetPassword.error.title"),
-        text2: getErrorMessage(e, translateKey(en.auth.resetPassword.error.description, "auth.resetPassword.error.description")),
+        text1: translateKey(
+          en.auth.resetPassword.error.title,
+          "auth.resetPassword.error.title",
+        ),
+        text2: getErrorMessage(
+          e,
+          translateKey(
+            en.auth.resetPassword.error.description,
+            "auth.resetPassword.error.description",
+          ),
+        ),
       });
     } finally {
       setLoading(false);
@@ -73,55 +94,109 @@ export default function Index() {
 
   return (
     <AuthScreen
-      eyebrow={translateKey(en.auth.resetPassword.eyebrow, "auth.resetPassword.eyebrow")}
-      title={translateKey(en.auth.resetPassword.title, "auth.resetPassword.title")}
-      description={translateKey(en.auth.resetPassword.description, "auth.resetPassword.description")}
-    >
-      {!token && (
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 8,
-            backgroundColor: colors.errorContainer,
-            borderRadius: 12,
-            padding: 12,
-            marginBottom: 16,
-          }}
-        >
-          <TriangleAlert
-            size={scale(16)}
-            color={colors.onErrorContainer}
-          />
-          <Text
+      eyebrow={translateKey(
+        en.auth.resetPassword.eyebrow,
+        "auth.resetPassword.eyebrow",
+      )}
+      title={translateKey(
+        en.auth.resetPassword.title,
+        "auth.resetPassword.title",
+      )}
+      description={translateKey(
+        en.auth.resetPassword.description,
+        "auth.resetPassword.description",
+      )}
+      footer={
+        <>
+          <Button
+            title={
+              loading
+                ? translateKey(en.auth.resetPassword.resetting)
+                : translateKey(en.auth.resetPassword.reset)
+            }
+            onPress={handleSubmit(handleResetPassword)}
+            loading={loading}
+            disabled={!token}
             style={{
-              flex: 1,
-              fontSize: scale(12),
-              color: colors.onErrorContainer,
+              marginTop: 0,
+              marginBottom: 0,
+              borderRadius: 14,
+              backgroundColor: colors.primary,
+            }}
+            contentStyle={{ height: 52 }}
+            labelStyle={{
+              lineHeight: scale(21),
+              fontSize: scale(15),
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          />
+
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: 6,
+              marginTop: 14,
             }}
           >
-            {translateKey(en.auth.resetPassword.invalidLink)}
-          </Text>
-        </View>
+            <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
+              <Text
+                style={{
+                  color: colors.primary,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                  fontSize: scale(13),
+                }}
+              >
+                {translateKey(
+                  en.auth.resetPassword.backToSignIn,
+                  "auth.resetPassword.backToSignIn",
+                )}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      }
+    >
+      {!token && (
+        <Banner
+          tone="danger"
+          style={{ marginBottom: 16 }}
+          message={translateKey(en.auth.resetPassword.invalidLink)}
+        />
       )}
 
       <Controller
         control={control}
         name="password"
         render={({ field }) => (
-          <PasswordInput
-            secureTextEntry
-            value={field.value}
-            onChangeText={field.onChange}
-            error={!!errors.password}
-            errorMessage={errors?.password?.message}
-            style={{ marginTop: 0, marginBottom: 16 }}
-            label={translateKey(en.auth.resetPassword.newPassword, "auth.resetPassword.newPassword")}
-            mode={textInputMode.OUTLINE}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
-            }}
-          />
+          <View>
+            <AuthFieldLabel>
+              {translateKey(
+                en.auth.resetPassword.newPassword,
+                "auth.resetPassword.newPassword",
+              )}
+            </AuthFieldLabel>
+            <PasswordInput
+              secureTextEntry
+              value={field.value}
+              onChangeText={field.onChange}
+              error={!!errors.password}
+              errorMessage={errors?.password?.message}
+              style={{ marginTop: 0, marginBottom: 0 }}
+              placeholder={translateKey(
+                en.auth.resetPassword.newPassword,
+                "auth.resetPassword.newPassword",
+              )}
+              contentStyle={{ height: 56 }}
+              mode={textInputMode.OUTLINE}
+              outlineStyle={{
+                borderRadius: 14,
+                borderColor: colors.outline,
+                height: 56,
+              }}
+            />
+          </View>
         )}
       />
 
@@ -129,69 +204,35 @@ export default function Index() {
         control={control}
         name="confirmPassword"
         render={({ field }) => (
-          <PasswordInput
-            secureTextEntry
-            value={field.value}
-            onChangeText={field.onChange}
-            error={!!errors.confirmPassword}
-            errorMessage={errors?.confirmPassword?.message}
-            style={{ marginBottom: 0, marginTop: 0 }}
-            label={translateKey(en.auth.resetPassword.confirmPassword, "auth.resetPassword.confirmPassword")}
-            mode={textInputMode.OUTLINE}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
-            }}
-          />
+          <View>
+            <AuthFieldLabel>
+              {translateKey(
+                en.auth.resetPassword.confirmPassword,
+                "auth.resetPassword.confirmPassword",
+              )}
+            </AuthFieldLabel>
+            <PasswordInput
+              secureTextEntry
+              value={field.value}
+              onChangeText={field.onChange}
+              error={!!errors.confirmPassword}
+              errorMessage={errors?.confirmPassword?.message}
+              style={{ marginBottom: 0, marginTop: 0 }}
+              placeholder={translateKey(
+                en.auth.resetPassword.confirmPassword,
+                "auth.resetPassword.confirmPassword",
+              )}
+              contentStyle={{ height: 56 }}
+              mode={textInputMode.OUTLINE}
+              outlineStyle={{
+                borderRadius: 14,
+                borderColor: colors.outline,
+                height: 56,
+              }}
+            />
+          </View>
         )}
       />
-
-      <Button
-        title={
-          loading ? translateKey(en.auth.resetPassword.resetting) : translateKey(en.auth.resetPassword.reset)
-        }
-        onPress={handleSubmit(handleResetPassword)}
-        loading={loading}
-        disabled={!token}
-        style={{
-          marginTop: 20,
-          marginBottom: 0,
-          borderRadius: 7,
-          backgroundColor: colors.primary,
-        }}
-        contentStyle={{ height: 48 }}
-        labelStyle={{
-          lineHeight: scale(21),
-          fontSize: scale(15),
-          fontFamily: "PlusJakartaSansSemiBold",
-        }}
-      />
-
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 6,
-          marginTop: 20,
-        }}
-      >
-        <ArrowLeft size={scale(14)} color={colors.onSurfaceVariant} />
-        <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
-          <Text
-            style={{
-              color: colors.onSurfaceVariant,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(13),
-            }}
-          >
-            {translateKey(
-              en.auth.resetPassword.backToSignIn,
-              "auth.resetPassword.backToSignIn",
-            )}
-          </Text>
-        </TouchableOpacity>
-      </View>
     </AuthScreen>
   );
 }
