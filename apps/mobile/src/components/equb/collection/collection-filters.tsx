@@ -1,17 +1,15 @@
-import i18n from "@/i18n";
-import Button, { buttonMode } from "@/src/components/ui/button";
-import { StaticSelect } from "@/src/components/common/static-select";
 import { Text } from "@/src/components/ui/text";
-import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
-import { ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react-native";
+import { Chips, SearchField } from "@/src/components/ui/design-kit";
+import { StyleSheet, View } from "react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { SlidersHorizontal } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { scale } from "react-native-size-matters";
-const statusOptions = [
+export const statusOptions = [
   {
     value: "ALL",
     label: translateKey(en.equb.collection.allStatuses),
@@ -42,87 +40,84 @@ export function CollectionFilters({
   onStatusFilterChange: (value: string) => void;
 }) {
   const { colors } = useTheme();
-  const [expanded, setExpanded] = useState(false);
+  const { t } = useTranslation();
+  const [showFilters, setShowFilters] = useState(statusFilter !== "ALL");
+  const statusActive = statusFilter !== "ALL";
   const activeFilterCount =
     Number(Boolean(search.trim())) + Number(statusFilter !== "ALL");
 
   return (
-    <View
-      style={[
-        componentStyles.container,
-        {
-          borderColor: colors.outlineVariant,
-          backgroundColor: colors.surface,
-        },
-      ]}
-    >
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((current) => !current)}
-        style={componentStyles.header}
-      >
-        <SlidersHorizontal size={18} color={colors.primary} />
-        <View style={componentStyles.headerText}>
-          <Text
-            disableTranslation
-            style={[componentStyles.title, { color: colors.onSurface }]}
-          >
-            {translateKey(en.equb.collection.filters)}
-          </Text>
-          <Text
-            disableTranslation
-            numberOfLines={1}
-            style={[
-              componentStyles.subtitle,
-              { color: colors.onSurfaceVariant },
-            ]}
-          >
-            {activeFilterCount
-              ? i18n.t(translateKey(en.equb.collection.activeFiltersCount), {
-                  count: activeFilterCount,
-                })
-              : translateKey(en.equb.collection.searchAndStatusFilters)}
-          </Text>
-        </View>
-        {expanded ? (
-          <ChevronUp size={18} color={colors.onSurfaceVariant} />
-        ) : (
-          <ChevronDown size={18} color={colors.onSurfaceVariant} />
-        )}
-      </TouchableOpacity>
-      {expanded ? (
-        <View
+    <View style={componentStyles.container}>
+      <View style={componentStyles.searchRow}>
+        <SearchField
+          value={search}
+          onChangeText={onSearchChange}
+          placeholder={translateKey(
+            en.equb.collection.searchMembersOrPositions,
+          )}
+          style={componentStyles.search}
+        />
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t(translateKey(en.equb.collection.filters))}
+          accessibilityState={{ expanded: showFilters }}
+          onPress={() => setShowFilters((visible) => !visible)}
           style={[
-            componentStyles.content,
-            { borderTopColor: colors.outlineVariant },
+            componentStyles.filterButton,
+            {
+              backgroundColor: showFilters
+                ? colors.secondaryContainer
+                : colors.surface,
+              borderColor: showFilters ? colors.primary : colors.outlineVariant,
+            },
           ]}
         >
-          <TextInput
-            label={translateKey(en.equb.collection.searchMembersOrPositions)}
-            mode={textInputMode.OUTLINE}
-            value={search}
-            onChangeText={onSearchChange}
-          />
-          <StaticSelect
-            label={translateKey(en.equb.collection.filterByPaymentStatus)}
-            placeholder={translateKey(en.equb.collection.allStatuses)}
-            value={statusFilter}
-            onChangeText={onStatusFilterChange}
-            options={statusOptions}
-          />
+          <SlidersHorizontal size={20} color={colors.onSurface} />
+          {statusActive ? (
+            <View
+              style={[
+                componentStyles.badge,
+                {
+                  backgroundColor: colors.primary,
+                  borderColor: colors.surface,
+                },
+              ]}
+            >
+              <Text
+                disableTranslation
+                style={[componentStyles.badgeText, { color: colors.onPrimary }]}
+              >
+                1
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </View>
+      {showFilters ? (
+        <View style={componentStyles.chipRow}>
+          <View style={componentStyles.chips}>
+            <Chips
+              options={statusOptions}
+              value={statusFilter}
+              onChange={onStatusFilterChange}
+            />
+          </View>
           {activeFilterCount ? (
-            <Button
-              title={translateKey(en.equb.collection.clearFilters)}
+            <TouchableOpacity
+              accessibilityRole="button"
+              hitSlop={8}
               onPress={() => {
                 onSearchChange("");
                 onStatusFilterChange("ALL");
               }}
-              mode={buttonMode.OUTLINE}
-              tranparent
-              textColor={colors.primary}
-              style={componentStyles.clearButton}
-            />
+            >
+              <Text
+                disableTranslation
+                style={[componentStyles.clear, { color: colors.primary }]}
+              >
+                {translateKey(en.equb.collection.clearFilters)}
+              </Text>
+            </TouchableOpacity>
           ) : null}
         </View>
       ) : null}
@@ -132,34 +127,51 @@ export function CollectionFilters({
 
 const componentStyles = StyleSheet.create({
   container: {
-    borderWidth: 1,
-    borderRadius: 12,
-    overflow: "hidden",
+    gap: 10,
   },
-  header: {
-    minHeight: 54,
+  searchRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
   },
-  headerText: {
+  search: {
     flex: 1,
   },
-  title: {
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansMedium",
+  filterButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  subtitle: {
+  badge: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontFamily: "PlusJakartaSansBold",
+  },
+  chipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  chips: {
+    flex: 1,
+    minWidth: 0,
+  },
+  clear: {
     fontSize: scale(11),
-  },
-  content: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    padding: scale(10),
-    gap: 8,
-  },
-  clearButton: {
-    marginBottom: 0,
+    fontFamily: "PlusJakartaSansSemiBold",
   },
 });

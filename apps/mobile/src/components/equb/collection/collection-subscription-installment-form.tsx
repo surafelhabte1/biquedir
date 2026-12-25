@@ -1,8 +1,17 @@
-import { FormWrapper, type FieldConfig } from "@/src/components/forms/form-wrapper";
+import {
+  FormWrapper,
+  type FieldConfig,
+} from "@/src/components/forms/form-wrapper";
+import { CreditCard } from "lucide-react-native";
+import { Banner, IconTile } from "@/src/components/ui/design-kit";
 import { StaticSelect } from "@/src/components/common/static-select";
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import { DateField } from "./collection-payment-form";
-import { TextArea, textInputMode, TextInput } from "@/src/components/ui/text-inputs";
+import {
+  TextArea,
+  textInputMode,
+  TextInput,
+} from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -227,33 +236,47 @@ export function CollectionSubscriptionInstallmentForm({
       schema={formSchema}
       fields={fields}
       topElement={
-        <View
-          style={{
-            gap: 4,
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: colors.surfaceVariant,
-          }}
-        >
-          <Text
-            disableTranslation
+        <View style={{ gap: 10 }}>
+          <View
             style={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(13),
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              padding: 14,
+              borderRadius: 18,
+              backgroundColor: colors.primary,
             }}
           >
-            {i18n.t(
-              translateKey(en.equb.collection.subscriptionPaymentForRound),
-              { number: installment.installmentNo },
-            )}
-          </Text>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(12) }}
-          >
-            {formatMoney(installment.amountEtb, "ETB")}
-          </Text>
+            <IconTile icon={CreditCard} onHero size={40} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text
+                disableTranslation
+                style={{
+                  color: colors.onPrimary,
+                  opacity: 0.85,
+                  fontSize: scale(10.5),
+                }}
+              >
+                {i18n.t(
+                  translateKey(en.equb.collection.subscriptionPaymentForRound),
+                  { number: installment.installmentNo },
+                )}
+              </Text>
+              <Text
+                disableTranslation
+                style={{
+                  color: colors.onPrimary,
+                  fontFamily: "PlusJakartaSansBold",
+                  fontSize: scale(17),
+                }}
+              >
+                {formatMoney(installment.amountEtb, "ETB")} ETB
+              </Text>
+            </View>
+          </View>
+          {installment.status === "REJECTED" && installment.reviewNote ? (
+            <Banner tone="danger" message={installment.reviewNote} />
+          ) : null}
         </View>
       }
       buttonTitle={translateKey(en.equb.collection.submitPaymentForReview)}

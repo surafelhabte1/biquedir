@@ -3,7 +3,6 @@ import FlatList from "@/src/components/common/flat-list";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
-import { ChevronRight } from "lucide-react-native";
 import {
   getEqubRoundMemberStatus,
   getEqubRoundMemberTotals,
@@ -12,20 +11,15 @@ import type {
   EqubRoundGroup,
   EqubRoundMemberRow,
 } from "../../../../../../packages/contracts/src/equb";
-import { StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { useState } from "react";
 import { useTheme } from "react-native-paper";
-import { StatusIndicator } from "../../common/status";
-import {
-  formatMoney,
-  formatStatus,
-  InfoRow,
-  styles,
-} from "../workspace-shared";
+import { formatMoney, formatStatus, styles } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-import { CollectionFilters } from "./collection-filters";
+import { CollectionFilters, statusOptions } from "./collection-filters";
+import { Pill, toneColors, type Tone } from "@/src/components/ui/design-kit";
 
 export function CollectionRoundDetails({
   round,
@@ -33,21 +27,21 @@ export function CollectionRoundDetails({
   allowFiltering = true,
   onBack,
   onSelectMember,
+  onRefresh,
 }: {
   round: EqubRoundGroup;
   currency: string;
   allowFiltering?: boolean;
   onBack: () => void;
   onSelectMember: (member: EqubRoundMemberRow) => void;
+  /** Pull to refresh: reloads the collection data this round comes from. */
+  onRefresh?: () => Promise<unknown>;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const collectingNow = round.isCurrent && Number(round.outstandingAmount) > 0;
-  const paidPercent =
-    round.memberCount > 0
-      ? Math.min(100, (round.settledCount / round.memberCount) * 100)
-      : 0;
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const members = round.members.filter((member) => {
     if (
@@ -67,20 +61,52 @@ export function CollectionRoundDetails({
     return searchableText.includes(normalizedSearch);
   });
 
+  const statusCounts = round.members.reduce(
+    (counts, member) => {
+      const { status } = getEqubRoundMemberStatus(member);
+      counts[status] = (counts[status] ?? 0) + 1;
+      return counts;
+    },
+    {} as Record<string, number>,
+  );
+  const summary = statusOptions
+    .filter((option) => option.value !== "ALL")
+    .map((option) => ({
+      ...option,
+      count: statusCounts[option.value] ?? 0,
+      tone: statusTones[option.value] ?? "neutral",
+    }));
+
   return (
     <View style={componentStyles.screen}>
-      <Header title={round.label} onBackPress={onBack} />
+      <Header
+        title={i18n.t(translateKey(en.equb.memberOverview.roundNumber), {
+          number: round.roundNo,
+        })}
+        onBackPress={onBack}
+      />
       <FlatList<EqubRoundMemberRow>
         data={members}
         keyExtractor={(member) => member.userId}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                void onRefresh().finally(() => setRefreshing(false));
+              }}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+            />
+          ) : undefined
+        }
         renderItem={({ item: member }) => {
           const totals = getEqubRoundMemberTotals(member);
           const status = getEqubRoundMemberStatus(member);
-          const amounts = [
-            ["Expected", totals.expectedAmount],
-            ["Paid", totals.paidAmount],
-            ["Remaining", totals.outstandingAmount],
-          ] as const;
+          const tone = statusTones[status.status] ?? "neutral";
+          const name =
+            member.personName || translateKey(en.equb.members.nameUnavailable);
 
           return (
             <TouchableOpacity
@@ -91,93 +117,121 @@ export function CollectionRoundDetails({
               )}
               onPress={() => onSelectMember(member)}
               style={[
-                styles.card,
+                componentStyles.memberRow,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.outline,
+                  borderColor: colors.outlineVariant,
                 },
               ]}
             >
               <View style={componentStyles.memberHeading}>
+                <View
+                  style={[
+                    componentStyles.avatar,
+                    { backgroundColor: colors.primaryContainer },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.avatarText,
+                      { color: colors.onPrimaryContainer },
+                    ]}
+                  >
+                    {initialsOf(name)}
+                  </Text>
+                </View>
                 <View style={styles.memberDetails}>
                   <Text
                     disableTranslation
-                    style={[styles.cardTitle, { color: colors.onSurface }]}
+                    numberOfLines={1}
+                    style={[
+                      componentStyles.memberName,
+                      { color: colors.onSurface },
+                    ]}
                   >
-                    {member.personName ||
-                      translateKey(en.equb.members.nameUnavailable)}
+                    {name}
                   </Text>
                   <Text
                     disableTranslation
-                    style={[styles.body, { color: colors.onSurfaceVariant }]}
+                    style={[
+                      componentStyles.memberMeta,
+                      { color: colors.onSurfaceVariant },
+                    ]}
                   >
                     {i18n.t(translateKey(en.equb.positionValueValue), {
                       value0: member.positions.length === 1 ? "" : "s",
                       value1: member.positions.join(", "),
                     })}
                     {member.coMemberNames.length
-                      ? ` · ${i18n.t(
-                          translateKey(en.equb.collection.sharedWith),
-                          {
-                            value0: member.coMemberNames.join(", "),
-                          },
-                        )}`
+                      ? ` · ${`${i18n.t(translateKey(en.equb.collection.sharedWith))} ${member.coMemberNames.join(", ")}`}`
                       : ""}
                     {member.hasPendingRequest
-                      ? ` ${translateKey(
-                          en.equb.collection.paymentAwaitingReview,
+                      ? ` · ${i18n.t(
+                          translateKey(
+                            en.equb.collection.paymentAwaitingReview,
+                          ),
                         )}`
-                      : ""}
+                      : Number(totals.outstandingAmount) > 0 &&
+                          Number(totals.paidAmount) > 0
+                        ? ` · ${formatMoney(String(totals.paidAmount), member.currency || currency)} / ${formatMoney(String(totals.expectedAmount), member.currency || currency)}`
+                        : ` · ${formatMoney(String(totals.expectedAmount), member.currency || currency)}`}
                   </Text>
                 </View>
-                <StatusIndicator status={formatStatus(status.status)} />
-                <ChevronRight size={16} color={colors.onSurfaceVariant} />
-              </View>
-              {status.note ? (
-                <Text
-                  disableTranslation
-                  style={[
-                    componentStyles.statusNote,
-                    { color: colors.onSurfaceVariant },
-                  ]}
-                >
-                  {formatStatus(status.note)}
-                </Text>
-              ) : null}
-              <View
-                style={[
-                  componentStyles.amountGrid,
-                  { borderTopColor: colors.outlineVariant },
-                ]}
-              >
-                {amounts.map(([label, amount]) => (
-                  <View key={label} style={componentStyles.amountCell}>
+                <View style={componentStyles.statusColumn}>
+                  <Pill label={formatStatus(status.status)} tone={tone} />
+                  {status.note ? (
                     <Text
                       disableTranslation
                       style={[
-                        componentStyles.amountLabel,
+                        componentStyles.statusNote,
                         { color: colors.onSurfaceVariant },
                       ]}
                     >
-                      {label}
+                      {formatStatus(status.note)}
                     </Text>
-                    <Text
-                      disableTranslation
-                      style={[
-                        componentStyles.amountValue,
-                        { color: colors.onSurface },
-                      ]}
-                    >
-                      {formatMoney(String(amount), member.currency || currency)}
-                    </Text>
-                  </View>
-                ))}
+                  ) : null}
+                </View>
               </View>
             </TouchableOpacity>
           );
         }}
         header={
           <View style={componentStyles.listHeader}>
+            <View style={componentStyles.summary}>
+              {summary.map((item) => (
+                <View
+                  key={item.value}
+                  style={[
+                    componentStyles.summaryCell,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[
+                      componentStyles.summaryLabel,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.summaryValue,
+                      { color: toneColors(theme, item.tone).fg },
+                    ]}
+                  >
+                    {item.count.toLocaleString()}
+                  </Text>
+                </View>
+              ))}
+            </View>
             {allowFiltering ? (
               <CollectionFilters
                 search={search}
@@ -196,6 +250,7 @@ export function CollectionRoundDetails({
         alternateRowStyle={false}
         contentContainerStyle={[
           styles.content,
+          componentStyles.listContent,
           { backgroundColor: colors.background },
         ]}
       />
@@ -203,61 +258,82 @@ export function CollectionRoundDetails({
   );
 }
 
+const statusTones: Record<string, Tone> = {
+  PAID: "success",
+  UNPAID: "danger",
+  IN_REVIEW: "warning",
+};
+
+function initialsOf(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "?"
+  );
+}
+
 const componentStyles = StyleSheet.create({
   screen: { flex: 1 },
-  listHeader: { gap: 12 },
-  summaryHeading: {
+  listContent: { paddingHorizontal: 12, paddingTop: 12, gap: 6 },
+  listHeader: { gap: 8, marginBottom: -6 },
+  summary: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
-  currentBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
+  summaryCell: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 1,
   },
-  currentBadgeText: {
+  summaryLabel: {
     fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
   },
-  progressTrack: {
-    height: scale(6),
-    borderRadius: scale(999),
+  summaryValue: {
+    fontSize: scale(15),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  memberRow: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: scale(999),
   },
   memberHeading: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
-  statusNote: {
-    marginTop: -4,
-    fontSize: scale(10),
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  memberName: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  memberMeta: {
+    fontSize: scale(10.5),
     lineHeight: scale(14),
   },
-  amountGrid: {
-    flexDirection: "row",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
-    gap: 8,
-  },
-  amountCell: {
-    flex: 1,
-    minWidth: 0,
+  statusColumn: {
+    alignItems: "flex-end",
     gap: 3,
   },
-  amountLabel: {
-    fontSize: scale(9),
-    lineHeight: scale(13),
-  },
-  amountValue: {
-    fontSize: scale(11),
-    fontFamily: "PlusJakartaSansSemiBold",
+  statusNote: {
+    fontSize: scale(9.5),
   },
 });

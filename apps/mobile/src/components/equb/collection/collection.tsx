@@ -5,8 +5,8 @@ import { Index as ConfirmationModal } from "@/src/components/common/confirmation
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
-import { ChevronRight } from "lucide-react-native";
-import { getEqubRoundMemberStatus } from "../../../../../../packages/contracts/src/equb";
+import { Trash2 } from "lucide-react-native";
+import { Pill, ProgressBar, toneColors } from "@/src/components/ui/design-kit";
 import type {
   EqubCollectionRounds,
   EqubCycle,
@@ -14,7 +14,7 @@ import type {
 } from "../../../../../../packages/contracts/src/equb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { router } from "expo-router";
 import Toast from "@/src/utils/toast";
@@ -34,9 +34,11 @@ import {
 } from "../workspace-shared";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-import { CollectionFilters } from "./collection-filters";
 import { CollectionSubscriptionInstallmentForm } from "./collection-subscription-installment-form";
 import { scale } from "react-native-size-matters";
+
+import { MemberCollection } from "./member-collection";
+import type { SelectedTenantContext } from "../../../../../../packages/contracts/src/platform/selected-context";
 
 export type CollectionAddRoundAction = {
   onPress: () => void;
@@ -51,6 +53,7 @@ export function Collection({
   cycle,
   canRead,
   canRecord,
+  isMemberView = false,
   onAddRoundActionChange,
 }: {
   tenantId: string;
@@ -58,13 +61,29 @@ export function Collection({
   cycle: EqubCycle | null;
   canRead: boolean;
   canRecord: boolean;
+  /** The signed-in user is a plain member of this Equb. */
+  isMemberView?: boolean;
   onAddRoundActionChange: (action: CollectionAddRoundAction | null) => void;
 }) {
-  const { colors } = useTheme();
-  const queryClient = useQueryClient();
+  const theme = useTheme();
+  const { colors } = theme;
   const currentUserId = useUserStore((state) => state.userData.id);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const queryClient = useQueryClient();
+  // Same lookup the round screens use: a member's own id in collection rows.
+  const tenantContextQuery = useQuery({
+    queryKey: ["tenant-context", currentUserId, tenantId, workspaceId, "EQUB"],
+    queryFn: () =>
+      apiRequest<SelectedTenantContext>(
+        `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/EQUB?workspaceId=${encodeURIComponent(workspaceId)}`,
+      ),
+    enabled: Boolean(currentUserId && tenantId && workspaceId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const contextMemberId =
+    tenantContextQuery.data?.audience === "MEMBER"
+      ? tenantContextQuery.data.userId
+      : undefined;
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -79,6 +98,7 @@ export function Collection({
     workspaceId,
     cycle?.equbCycleId,
   ] as const;
+  const [refreshing, setRefreshing] = useState(false);
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: collectionQueryKey,
     queryFn: () =>
@@ -268,8 +288,7 @@ export function Collection({
       Toast.show({
         type: "error",
         text1:
-          addRoundHint ??
-          translateKey(en.equb.collection.couldNotOpenRound),
+          addRoundHint ?? translateKey(en.equb.collection.couldNotOpenRound),
       });
       return;
     }
@@ -365,57 +384,101 @@ export function Collection({
 
   const rounds =
     data?.rounds.slice().sort((a, b) => b.roundNo - a.roundNo) ?? [];
+  const rowUserIds = [
+    ...new Set(
+      rounds.flatMap((round) => round.members.map((member) => member.userId)),
+    ),
+  ];
+  const hasOwnRow = Boolean(
+    currentUserId && rowUserIds.includes(currentUserId),
+  );
+  // A member's collection only lists their own rows; their member id can
+  // differ from the signed-in account id, so fall back to the single id listed.
   const memberUserId =
-    !canRecord &&
-    currentUserId &&
-    rounds.some((round) =>
-      round.members.some((member) => member.userId === currentUserId),
-    )
-      ? currentUserId
-      : undefined;
-  const normalizedSearch = search.trim().toLocaleLowerCase();
-  const filteredRounds = rounds.filter((round) => {
-    if (!normalizedSearch && statusFilter === "ALL") return true;
-    const matchingMember = round.members.some((member) => {
-      if (
-        statusFilter !== "ALL" &&
-        getEqubRoundMemberStatus(member).status !== statusFilter
-      ) {
-        return false;
-      }
-      const searchableText = [
-        member.personName,
-        ...member.positions.map(String),
-        ...member.coMemberNames,
-      ]
-        .join(" ")
-        .toLocaleLowerCase();
-      return !normalizedSearch || searchableText.includes(normalizedSearch);
+    contextMemberId && rowUserIds.includes(contextMemberId)
+      ? contextMemberId
+      : isMemberView || !canRecord
+        ? hasOwnRow
+          ? currentUserId
+          : isMemberView && rowUserIds.length === 1
+            ? rowUserIds[0]
+            : undefined
+        : undefined;
+  if (memberUserId && data) {
+    return (
+      <MemberCollection
+        tenantId={tenantId}
+        workspaceId={workspaceId}
+        cycleId={cycle.equbCycleId}
+        userId={memberUserId}
+        data={data}
+        refreshing={refreshing}
+        onRefresh={() => {
+          setRefreshing(true);
+          void refetch().finally(() => setRefreshing(false));
+        }}
+      />
+    );
+  }
+  const filteredRounds = rounds;
+  const openRound = (roundNo: number) =>
+    router.push({
+      pathname: "/equb/collection/round/[roundNo]",
+      params: {
+        tenantId,
+        workspaceId,
+        cycleId: cycle.equbCycleId,
+        roundNo: String(roundNo),
+        ...(memberUserId ? { userId: memberUserId } : {}),
+      },
     });
-    const matchingLabel =
-      statusFilter === "ALL" &&
-      round.label.toLocaleLowerCase().includes(normalizedSearch);
-    return matchingMember || matchingLabel;
-  });
   return (
     <FlatList<EqubRoundGroup>
       data={filteredRounds}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            void refetch().finally(() => setRefreshing(false));
+          }}
+          tintColor={theme.colors.primary}
+          colors={[theme.colors.primary]}
+        />
+      }
       keyExtractor={(round) => String(round.roundNo)}
+      numColumns={2}
+      columnWrapperStyle={componentStyles.gridRow}
       renderItem={({ item: round }) => {
         const collectingNow =
           round.isCurrent && Number(round.outstandingAmount) > 0;
+        const settled = Number(round.outstandingAmount) <= 0;
         const paidPercent =
           round.memberCount > 0
             ? Math.min(100, (round.settledCount / round.memberCount) * 100)
             : 0;
-        const outstanding =
-          Number(round.outstandingAmount) > 0
-            ? formatMoney(round.outstandingAmount, data?.currency)
-            : "Settled";
-        const outstandingDescription =
-          outstanding === "Settled" ? "settled" : `${outstanding} outstanding`;
+        const outstanding = settled
+          ? translateKey(en.equb.collection.settled)
+          : formatMoney(round.outstandingAmount, data?.currency);
+        const outstandingDescription = settled
+          ? "settled"
+          : `${outstanding} outstanding`;
+        const tone = settled
+          ? "success"
+          : collectingNow
+            ? "primary"
+            : "neutral";
+        const toneFg = toneColors(theme, tone).fg;
         return (
-          <View style={componentStyles.roundItem}>
+          <View
+            style={[
+              componentStyles.roundItem,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={i18n.t(
@@ -424,145 +487,105 @@ export function Collection({
                     .viewValueCollectionDetailsValueOfValueMembersPaidValue,
                 ),
                 {
-                  value0: round.label,
+                  value0: i18n.t(
+                    translateKey(en.equb.memberOverview.roundNumber),
+                    { number: round.roundNo },
+                  ),
                   value1: round.settledCount,
                   value2: round.memberCount,
                   value3: outstandingDescription,
                 },
               )}
-              onPress={() =>
-                router.push({
-                  pathname: "/equb/collection/round/[roundNo]",
-                  params: {
-                    tenantId,
-                    workspaceId,
-                    cycleId: cycle.equbCycleId,
-                    roundNo: String(round.roundNo),
-                    ...(memberUserId ? { userId: memberUserId } : {}),
-                  },
-                })
-              }
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: collectingNow ? colors.primary : colors.outline,
-                },
-              ]}
+              onPress={() => openRound(round.roundNo)}
+              style={componentStyles.roundRow}
             >
-              <View style={styles.roundRow}>
-                <View style={styles.memberDetails}>
-                  <Text
-                    disableTranslation
-                    style={[styles.cardTitle, { color: colors.onSurface }]}
-                  >
-                    {round.label}
-                  </Text>
-                </View>
-                {collectingNow ? (
-                  <View
-                    style={[
-                      componentStyles.currentBadge,
-                      { backgroundColor: colors.primaryContainer },
-                    ]}
-                  >
-                    <Text
-                      disableTranslation
-                      style={[
-                        componentStyles.currentBadgeText,
-                        { color: colors.onPrimaryContainer },
-                      ]}
-                    >
-                      {translateKey(en.equb.collection.collectingNow)}
-                    </Text>
-                  </View>
-                ) : null}
-                <ChevronRight size={16} color={colors.onSurfaceVariant} />
-              </View>
-              <View style={componentStyles.progressSummary}>
-                <Text
-                  disableTranslation
-                  style={[styles.body, { color: colors.onSurfaceVariant }]}
-                >
-                  {i18n.t(translateKey(en.equb.valueValueMembersPaid), {
-                    value0: round.settledCount.toLocaleString(),
-                    value1: round.memberCount.toLocaleString(),
-                  })}
-                </Text>
-                <Text
-                  disableTranslation
-                  style={[
-                    styles.roundAmount,
-                    {
-                      color:
-                        Number(round.outstandingAmount) > 0
-                          ? colors.onSurface
-                          : colors.onSurfaceVariant,
-                    },
-                  ]}
-                >
-                  {outstanding}
-                </Text>
-              </View>
-              <View
-                style={[
-                  componentStyles.progressTrack,
-                  { backgroundColor: colors.surfaceVariant },
-                ]}
-              >
+              <View style={componentStyles.cardTop}>
                 <View
                   style={[
-                    componentStyles.progressFill,
-                    {
-                      width: `${paidPercent}%`,
-                      backgroundColor: colors.primary,
-                    },
+                    componentStyles.roundNumber,
+                    { backgroundColor: toneColors(theme, tone).bg },
                   ]}
-                />
+                >
+                  <Text
+                    disableTranslation
+                    style={[componentStyles.roundNumberText, { color: toneFg }]}
+                  >
+                    {round.roundNo}
+                  </Text>
+                </View>
+                <View style={componentStyles.pillWrap}>
+                  <Pill
+                    label={
+                      settled
+                        ? translateKey(en.edir.contributions.paid3)
+                        : round.isCurrent
+                          ? translateKey(en.common.open, "common.open")
+                          : outstanding
+                    }
+                    tone={
+                      settled
+                        ? "success"
+                        : round.isCurrent
+                          ? "primary"
+                          : "warning"
+                    }
+                  />
+                </View>
               </View>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[
+                  componentStyles.roundTitle,
+                  { color: colors.onSurface },
+                ]}
+              >
+                {i18n.t(translateKey(en.equb.memberOverview.roundNumber), {
+                  number: round.roundNo,
+                })}
+              </Text>
+              <ProgressBar
+                percent={paidPercent}
+                tone={settled ? "success" : "primary"}
+              />
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[
+                  componentStyles.roundMeta,
+                  { color: colors.onSurfaceVariant },
+                ]}
+              >
+                {i18n.t(translateKey(en.equb.valueValueMembersPaid), {
+                  value0: round.settledCount.toLocaleString(),
+                  value1: round.memberCount.toLocaleString(),
+                })}
+              </Text>
             </TouchableOpacity>
             {canRecord && round.canRemove ? (
-              <Button
-                title={translateKey(en.equb.collection.removeRound)}
-                onPress={() => confirmRemoveRound(round.roundNo)}
+              <TouchableOpacity
+                accessibilityRole="button"
                 disabled={removeRoundMutation.isPending}
-                mode={buttonMode.OUTLINE}
-                tranparent
-                textColor={colors.error}
-                style={componentStyles.removeButton}
-              />
+                onPress={() => confirmRemoveRound(round.roundNo)}
+                style={[
+                  componentStyles.removeButton,
+                  removeRoundMutation.isPending
+                    ? componentStyles.disabled
+                    : undefined,
+                ]}
+              >
+                <Trash2 size={14} color={colors.error} />
+                <Text
+                  disableTranslation
+                  style={[componentStyles.removeText, { color: colors.error }]}
+                >
+                  {translateKey(en.equb.collection.removeRound)}
+                </Text>
+              </TouchableOpacity>
             ) : null}
           </View>
         );
       }}
-      header={
-        <View style={componentStyles.listHeader}>
-          {!memberUserId ? (
-            <CollectionFilters
-              search={search}
-              statusFilter={statusFilter}
-              onSearchChange={setSearch}
-              onStatusFilterChange={setStatusFilter}
-            />
-          ) : null}
-          {canRecord && addRoundHint ? (
-            <Text
-              disableTranslation
-              style={[
-                styles.body,
-                {
-                  color:
-                    installment?.status === "REJECTED"
-                      ? colors.error
-                      : colors.onSurfaceVariant,
-                },
-              ]}
-            >
-              {addRoundHint}
-            </Text>
-          ) : null}
-        </View>
-      }
       emptyDataTitle={
         <Text
           disableTranslation
@@ -590,38 +613,59 @@ export function Collection({
 }
 
 const componentStyles = StyleSheet.create({
-  listHeader: {
-    gap: 12,
-  },
-  roundItem: {
-    gap: 4,
-  },
-  removeButton: {
-    alignSelf: "flex-end",
-    marginBottom: 8,
-  },
-  currentBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  currentBadgeText: {
-    fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  progressSummary: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+  gridRow: {
     gap: 10,
   },
-  progressTrack: {
-    height: 6,
-    borderRadius: 999,
-    overflow: "hidden",
+  roundItem: {
+    width: "48.5%",
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 10,
   },
-  progressFill: {
-    height: "100%",
-    borderRadius: 999,
+  cardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  pillWrap: {
+    flexShrink: 1,
+    alignItems: "flex-end",
+  },
+  roundRow: {
+    gap: 7,
+  },
+  roundNumber: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  roundNumberText: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  roundTitle: {
+    flexShrink: 1,
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  roundMeta: {
+    fontSize: scale(10.5),
+  },
+  removeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 10,
+  },
+  removeText: {
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  disabled: {
+    opacity: 0.5,
   },
 });

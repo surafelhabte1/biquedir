@@ -1,7 +1,7 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { apiRequest } from "@/src/services/api";
 import { useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import type { ReactElement } from "react";
 import type {
   EqubCycle,
@@ -81,12 +81,7 @@ function useCollectionRouteData() {
       isMemberView,
     ],
     queryFn: () =>
-      loadEqubWorkspace(
-        tenantId!,
-        historicalCycle,
-        workspaceId,
-        isMemberView,
-      ),
+      loadEqubWorkspace(tenantId!, historicalCycle, workspaceId, isMemberView),
     enabled: Boolean(tenantId && tenantContextQuery.isSuccess),
     retry: false,
   });
@@ -284,11 +279,33 @@ export function CollectionRoundRouteScreen() {
       />
     );
   }
+  // Members only see their own row, so skip the round list and open it.
+  if (route.isMemberView) {
+    const ownRow = route.round.members.find((member) =>
+      memberRowBelongsToUser(member, route.memberUserId),
+    );
+    if (ownRow) {
+      return (
+        <Redirect
+          href={{
+            pathname: "/equb/collection/round/[roundNo]/member/[userId]",
+            params: {
+              tenantId: route.tenantId!,
+              workspaceId: route.workspaceId!,
+              cycleId: route.cycleId!,
+              roundNo: String(route.roundNo),
+              userId: ownRow.userId,
+            },
+          }}
+        />
+      );
+    }
+  }
   const round = route.isMemberView
     ? {
         ...route.round,
-        members: route.round.members.filter(
-          (member) => memberRowBelongsToUser(member, route.memberUserId),
+        members: route.round.members.filter((member) =>
+          memberRowBelongsToUser(member, route.memberUserId),
         ),
       }
     : route.round;
@@ -297,6 +314,7 @@ export function CollectionRoundRouteScreen() {
       round={round}
       currency={route.collectionQuery.data!.currency}
       allowFiltering={!route.isMemberView}
+      onRefresh={() => route.collectionQuery.refetch()}
       onBack={() => router.back()}
       onSelectMember={(member: EqubRoundMemberRow) =>
         router.push({
@@ -323,8 +341,7 @@ export function CollectionMemberRouteScreen() {
   const member = route.round?.members.find(
     (item) =>
       item.userId === route.userId &&
-      (!route.isMemberView ||
-        memberRowBelongsToUser(item, route.memberUserId)),
+      (!route.isMemberView || memberRowBelongsToUser(item, route.memberUserId)),
   );
   if (!route.round || !member) {
     return (
@@ -367,13 +384,11 @@ export function CollectionMemberRouteScreen() {
         route.workspaceQuery.data.workspace.profile.bankAccounts ?? []
       }
       canRecord={canRecord}
-      isMemberSelf={
-        Boolean(
-          route.isMemberView &&
-            route.memberUserId &&
-            route.userId === route.memberUserId,
-        )
-      }
+      isMemberSelf={Boolean(
+        route.isMemberView &&
+        route.memberUserId &&
+        route.userId === route.memberUserId,
+      )}
       onBack={() => router.back()}
     />
   );
