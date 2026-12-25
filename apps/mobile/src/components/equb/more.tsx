@@ -2,8 +2,8 @@ import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity
 import { Text } from "@/src/components/ui/text";
 import { router, type Href } from "expo-router";
 import {
-  ArrowRight,
   BookOpen,
+  ChevronRight,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
@@ -14,14 +14,17 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react-native";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import {
+  useLanguageSheet,
+  useLanguageThemeSummary,
+} from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
 import { SignOutSection } from "@/src/components/common/sign-out-section";
-import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
+import { IconTile, type Tone } from "@/src/components/ui/design-kit";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { useTenantStore } from "@/src/store/tenant.store";
@@ -33,6 +36,8 @@ type MoreItem = {
   icon: LucideIcon;
   path: Href;
   requiresCycle?: boolean;
+  /** Icon colour on the menu row. */
+  tone?: Tone;
 };
 
 const items: MoreItem[] = [
@@ -41,6 +46,7 @@ const items: MoreItem[] = [
     description: translateKey(en.equb.moretsx.seeWhoIsTakingPartInThisCycle),
     icon: UserGroup,
     path: "/equb/members" as Href,
+    tone: "primary",
   },
   {
     title: translateKey(en.equb.setup2, "equb.setup2"),
@@ -49,12 +55,14 @@ const items: MoreItem[] = [
     ),
     icon: Settings,
     path: "/equb/setup" as Href,
+    tone: "neutral",
   },
   {
     title: translateKey(en.equb.overviewtsx.reconcileAndClose),
     description: translateKey(en.equb.moretsx.settleTheCyclesBooksAndCloseIt),
     icon: ClipboardCheck,
     path: "/equb/reconcile" as Href,
+    tone: "success",
   },
   {
     title: translateKey(en.equb.moretsx.incomeAndExpenses),
@@ -63,6 +71,7 @@ const items: MoreItem[] = [
     ),
     icon: Wallet,
     path: "/equb/income-expense",
+    tone: "warning",
   },
   {
     title: translateKey(en.equb.bylaws, "equb.bylaws"),
@@ -71,18 +80,21 @@ const items: MoreItem[] = [
     ),
     icon: BookOpen,
     path: "/equb/bylaw" as Href,
+    tone: "primary",
   },
   {
     title: translateKey(en.audit.auditLog, "audit.auditLog"),
     description: translateKey(en.equb.reviewImportantActivityInYourEqub),
     icon: ClipboardList,
     path: "/equb/audit-log" as Href,
+    tone: "neutral",
   },
   {
     title: translateKey(en.equb.history, "equb.history"),
     description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
+    tone: "neutral",
   },
 ];
 
@@ -94,9 +106,18 @@ const subscriptionItem: MoreItem = {
   ),
   icon: CreditCard,
   path: "/subscription" as Href,
+  tone: "warning",
 };
 
 const memberItems: MoreItem[] = [
+  {
+    title: translateKey(en.more.members.title, "more.members.title"),
+    description: translateKey(en.equb.moretsx.seeWhoIsTakingPartInThisCycle),
+    icon: UserGroup,
+    path: "/equb/members" as Href,
+    tone: "primary",
+    requiresCycle: true,
+  },
   {
     title: translateKey(en.equb.setup2, "equb.setup2"),
     description: translateKey(
@@ -104,6 +125,7 @@ const memberItems: MoreItem[] = [
     ),
     icon: Settings,
     path: "/equb/setup" as Href,
+    tone: "neutral",
     requiresCycle: true,
   },
   {
@@ -111,6 +133,7 @@ const memberItems: MoreItem[] = [
     description: translateKey(en.equb.reviewThisEqubSBylawsAndVersions),
     icon: BookOpen,
     path: "/equb/bylaw" as Href,
+    tone: "primary",
     requiresCycle: true,
   },
   {
@@ -118,6 +141,7 @@ const memberItems: MoreItem[] = [
     description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
+    tone: "neutral",
   },
 ];
 
@@ -130,6 +154,8 @@ export function More({
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const openLanguageSheet = useLanguageSheet();
+  const languageThemeSummary = useLanguageThemeSummary();
   const tenant = useTenantStore((state) => state.tenant);
   const { isChairperson } = useSubscriptionChairperson(
     tenant?.id,
@@ -150,79 +176,129 @@ export function More({
             ]
           : []),
       ];
+  // The first five admin items are about the running cycle; the rest
+  // (audit log, history, subscription) are organization-wide.
+  const groups = isMemberView
+    ? [
+        {
+          title: translateKey(en.equb.moretsx.sectionThisEqub),
+          items: visibleItems,
+        },
+      ]
+    : [
+        {
+          title: translateKey(en.equb.moretsx.sectionThisCycle),
+          items: visibleItems.slice(0, 5),
+        },
+        {
+          title: translateKey(en.equb.moretsx.sectionOrganization),
+          items: visibleItems.slice(5),
+        },
+      ];
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <ProfileSection />
-      <View
-        style={[
-          styles.item,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}
-      >
-        <View
-          style={[styles.icon, { backgroundColor: colors.secondaryContainer }]}
+      <ProfileSection variant="member" />
+      {groups
+        .filter((group) => group.items.length)
+        .map((group) => (
+          <View key={group.title} style={styles.group}>
+            <Text
+              disableTranslation
+              style={[styles.groupTitle, { color: colors.onSurfaceVariant }]}
+            >
+              {group.title}
+            </Text>
+            <View
+              style={[
+                styles.groupCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.outlineVariant,
+                },
+              ]}
+            >
+              {group.items.map(
+                ({ title, description, icon, path, tone }, index) => (
+                  <TouchableOpacity
+                    key={title}
+                    accessibilityRole="button"
+                    accessibilityLabel={title}
+                    onPress={() => router.push(path)}
+                    style={[
+                      styles.row,
+                      {
+                        borderBottomColor: colors.outlineVariant,
+                        borderBottomWidth:
+                          index === group.items.length - 1
+                            ? 0
+                            : StyleSheet.hairlineWidth,
+                      },
+                    ]}
+                  >
+                    <IconTile icon={icon} tone={tone ?? "primary"} size={40} />
+                    <View style={styles.copy}>
+                      <Text
+                        disableTranslation
+                        style={[styles.title, { color: colors.onSurface }]}
+                      >
+                        {title}
+                      </Text>
+                      <Text
+                        disableTranslation
+                        numberOfLines={2}
+                        style={[
+                          styles.description,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {description}
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color={colors.onSurfaceVariant} />
+                  </TouchableOpacity>
+                ),
+              )}
+            </View>
+          </View>
+        ))}
+      <View style={styles.group}>
+        <Text
+          disableTranslation
+          style={[styles.groupTitle, { color: colors.onSurfaceVariant }]}
         >
-          <Globe size={20} color={colors.primary} />
-        </View>
-        <View style={styles.copy}>
-          <Text style={[styles.title, { color: colors.onSurface }]}>
-            {translateKey(en.more.language.title)}
-          </Text>
-          <Text
-            style={[styles.description, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(en.more.language.current)}
-          </Text>
-        </View>
-        <LanguageSwitcher />
-      </View>
-      <ThemeSwitcher />
-      {visibleItems.map(({ title, description, icon: Icon, path }) => (
-        <TouchableOpacity
-          key={title}
+          {translateKey(en.equb.moretsx.sectionApp)}
+        </Text>
+        <Pressable
           accessibilityRole="button"
-          accessibilityLabel={title}
-          onPress={() => router.push(path)}
+          accessibilityLabel={t(translateKey(en.language.open))}
+          onPress={openLanguageSheet}
           style={[
             styles.item,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.outline,
+              borderColor: colors.outlineVariant,
             },
           ]}
         >
-          <View
-            style={[
-              styles.icon,
-              { backgroundColor: colors.secondaryContainer },
-            ]}
-          >
-            <Icon size={20} color={colors.primary} />
-          </View>
+          <IconTile icon={Globe} tone="primary" size={40} />
           <View style={styles.copy}>
-            <Text
-              disableTranslation
-              style={[styles.title, { color: colors.onSurface }]}
-            >
-              {title}
+            <Text style={[styles.title, { color: colors.onSurface }]}>
+              {translateKey(en.more.languageTheme.title)}
             </Text>
             <Text
               disableTranslation
-              style={[
-                styles.description,
-                { color: colors.onSurfaceVariant },
-              ]}
+              style={[styles.description, { color: colors.onSurfaceVariant }]}
             >
-              {description}
+              {languageThemeSummary}
             </Text>
           </View>
-          <ArrowRight size={18} color={colors.onSurfaceVariant} />
-        </TouchableOpacity>
-      ))}
-      <SignOutSection />
+          <ChevronRight size={18} color={colors.onSurfaceVariant} />
+        </Pressable>
+      </View>
+      <SignOutSection outlined />
     </ScrollView>
   );
 }
@@ -232,34 +308,49 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16,
     paddingBottom: 24,
-    gap: 10,
+    gap: 16,
   },
-  item: {
-    minHeight: 76,
+  group: {
+    gap: 8,
+  },
+  groupTitle: {
+    marginLeft: 4,
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansBold",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  groupCard: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+  },
+  row: {
+    minHeight: 68,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    paddingVertical: 12,
   },
-  icon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+  item: {
+    minHeight: 68,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 12,
   },
   copy: {
     flex: 1,
     gap: 3,
   },
   title: {
-    fontSize: scale(13),
+    fontSize: scale(12.5),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   description: {
-    fontSize: scale(11),
-    lineHeight: scale(16),
+    fontSize: scale(10.5),
+    lineHeight: scale(15),
   },
 });

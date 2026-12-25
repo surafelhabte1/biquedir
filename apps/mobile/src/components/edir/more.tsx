@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  ChevronRight,
   ClipboardList,
   CreditCard,
   Globe,
@@ -14,15 +15,17 @@ import {
   UserGroup,
   type LucideIcon,
 } from "lucide-react-native";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { Workspace } from "../../../../../packages/contracts/src/edir";
 import { RegistrationSettingsDetails } from "./dashboard/registration-settings-details";
-import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import {
+  useLanguageSheet,
+  useLanguageThemeSummary,
+} from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
 import { SignOutSection } from "@/src/components/common/sign-out-section";
-import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -39,50 +42,70 @@ type MoreMenuItem = {
 const items = [
   {
     title: translateKey(en.more.members.title, "more.members.title"),
-    description: translateKey(en.more.members.description, "more.members.description"),
+    description: translateKey(
+      en.more.members.description,
+      "more.members.description",
+    ),
     icon: UserGroup,
     path: "/edir/members",
   },
   {
-    title: translateKey(en.more.amountSettings.title, "more.amountSettings.title"),
-    description: translateKey(en.more.amountSettings.description, "more.amountSettings.description"),
+    title: translateKey(
+      en.more.amountSettings.title,
+      "more.amountSettings.title",
+    ),
+    description: translateKey(
+      en.more.amountSettings.description,
+      "more.amountSettings.description",
+    ),
     icon: Settings,
     path: "/edir/amount-settings",
   },
   {
     title: translateKey(en.more.bylaw.title, "more.bylaw.title"),
-    description: translateKey(en.more.bylaw.description, "more.bylaw.description"),
+    description: translateKey(
+      en.more.bylaw.description,
+      "more.bylaw.description",
+    ),
     icon: BookOpen,
     path: "/edir/bylaw",
   },
   {
     title: translateKey(en.more.meetings.title, "more.meetings.title"),
-    description: translateKey(en.more.meetings.description, "more.meetings.description"),
+    description: translateKey(
+      en.more.meetings.description,
+      "more.meetings.description",
+    ),
     icon: CalendarDays,
     path: "/edir/meetings",
   },
   {
     title: translateKey(en.more.governance.title, "more.governance.title"),
-    description: translateKey(en.more.governance.description, "more.governance.description"),
+    description: translateKey(
+      en.more.governance.description,
+      "more.governance.description",
+    ),
     icon: Landmark,
     path: "/edir/governance",
   },
   {
     title: translateKey(en.more.auditLog.title, "more.auditLog.title"),
-    description: translateKey(en.more.auditLog.description, "more.auditLog.description"),
+    description: translateKey(
+      en.more.auditLog.description,
+      "more.auditLog.description",
+    ),
     icon: ClipboardList,
     path: "/edir/audit-log",
   },
 ] as const;
 
-const memberRestrictedPaths = new Set([
-  "/edir/governance",
-  "/edir/audit-log",
-]);
+const memberRestrictedPaths = new Set(["/edir/governance", "/edir/audit-log"]);
 
 export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const openLanguageSheet = useLanguageSheet();
+  const languageThemeSummary = useLanguageThemeSummary();
   const tenant = useTenantStore((state) => state.tenant);
   const { isChairperson } = useSubscriptionChairperson(
     tenant?.id,
@@ -101,7 +124,10 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   if (workspace) {
     if (isChairperson) {
       menuItems.push({
-        title: translateKey(en.more.subscription.title, "more.subscription.title"),
+        title: translateKey(
+          en.more.subscription.title,
+          "more.subscription.title",
+        ),
         description: translateKey(
           en.more.subscription.description,
           "more.subscription.description",
@@ -118,7 +144,10 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
     if (!isMember) {
       menuItems.push({
         title: translateKey(en.more.registration.title),
-        description: translateKey(en.more.registration.description, "more.registration.description"),
+        description: translateKey(
+          en.more.registration.description,
+          "more.registration.description",
+        ),
         icon: Settings,
         onPress: () =>
           openBottomSheet({
@@ -162,7 +191,10 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
       showsVerticalScrollIndicator={false}
     >
       <ProfileSection />
-      <View
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(translateKey(en.language.open))}
+        onPress={openLanguageSheet}
         style={[
           styles.item,
           { backgroundColor: colors.surface, borderColor: colors.outline },
@@ -175,17 +207,17 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
         </View>
         <View style={styles.copy}>
           <Text style={[styles.title, { color: colors.onSurface }]}>
-            {translateKey(en.more.language.title)}
+            {translateKey(en.more.languageTheme.title)}
           </Text>
           <Text
+            disableTranslation
             style={[styles.description, { color: colors.onSurfaceVariant }]}
           >
-            {translateKey(en.more.language.current)}
+            {languageThemeSummary}
           </Text>
         </View>
-        <LanguageSwitcher />
-      </View>
-      <ThemeSwitcher />
+        <ChevronRight size={18} color={colors.onSurfaceVariant} />
+      </Pressable>
       {menuItems.map(({ title, description, icon: Icon, onPress }) => (
         <TouchableOpacity
           key={title}

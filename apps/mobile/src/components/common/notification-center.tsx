@@ -3,7 +3,23 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Bell, X } from "lucide-react-native";
+import {
+  Award,
+  Bell,
+  CalendarDays,
+  CheckCheck,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Dices,
+  HandHeart,
+  ListChecks,
+  PenLine,
+  ReceiptText,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import {
@@ -15,16 +31,15 @@ import {
   Text as NativeText,
   View,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Badge, Checkbox, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import FlatList from "@/src/components/common/flat-list";
+import { IconTile, type Tone } from "@/src/components/ui/design-kit";
 import { Text } from "@/src/components/ui/text";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import {
   useConfirmationModalStore,
   useModalStore,
@@ -229,11 +244,11 @@ function displayDate(value: unknown, language: string): string {
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
-function notificationDetails(
+function notificationFields(
   notification: TenantNotification,
   language: string,
   t: TFunction,
-): string[] {
+): { label: string; value: string }[] {
   const payload = isRecord(notification.payload) ? notification.payload : {};
   const amountValue = payload.amount ?? payload.amountEtb;
   const rawAmount =
@@ -303,39 +318,54 @@ function notificationDetails(
       ([, value]) => value !== undefined && value !== null && value !== "",
     )
     .slice(0, 5)
-    .map(
-      ([key, value]) =>
-        `${t(`notifications.details.${key}`)}: ${String(value)}`,
-    );
+    .map(([key, value]) => ({
+      label: t(`notifications.details.${key}`),
+      value: String(value),
+    }));
 }
 
-function relativeTime(
-  value: string,
-  language: string,
-  justNow: string,
-): string {
-  const timestamp = new Date(value).getTime();
-  if (!Number.isFinite(timestamp)) return value;
-  const seconds = Math.round((timestamp - Date.now()) / 1000);
-  if (Math.abs(seconds) < 60) return justNow;
-  if (typeof Intl.RelativeTimeFormat !== "function") {
-    return displayDate(value, language);
-  }
-  const relative = new Intl.RelativeTimeFormat(
-    language.startsWith("am") ? "am" : "en",
-    { numeric: "auto" },
+type Visual = { icon: LucideIcon; tone: Tone };
+
+/** Icon and colour for a notification, from its event type. */
+function notificationVisual(eventType: string): Visual {
+  const type = eventType.toUpperCase();
+  if (/REJECTED|MISSED/.test(type)) return { icon: CircleX, tone: "danger" };
+  if (/DEATH|TIRUMBA|SUPPORT/.test(type))
+    return { icon: HandHeart, tone: "danger" };
+  if (/PENALTY/.test(type)) return { icon: ReceiptText, tone: "neutral" };
+  if (/MEETING/.test(type)) return { icon: CalendarDays, tone: "primary" };
+  if (/WON|WINNER|DRAW|ROUND_OPENED/.test(type))
+    return { icon: Dices, tone: "warning" };
+  if (/SIGNATURE/.test(type)) return { icon: PenLine, tone: "warning" };
+  if (/PLAN|SUBSCRIPTION|ADDON/.test(type))
+    return { icon: Award, tone: "neutral" };
+  if (/SUBMITTED/.test(type)) return { icon: Clock, tone: "warning" };
+  if (/APPROVED|PAID|RECORDED|DELIVERED|WAIVED|REMOVED|BOUGHT|SOLD/.test(type))
+    return { icon: CircleCheck, tone: "success" };
+  return { icon: Bell, tone: "primary" };
+}
+
+function isToday(value: string) {
+  const date = new Date(value);
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
   );
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["day", 86_400],
-    ["hour", 3_600],
-    ["minute", 60],
-  ];
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) {
-      return relative.format(Math.round(seconds / size), unit);
-    }
-  }
-  return justNow;
+}
+
+/** "9:12" for today, "Dec 20" otherwise. */
+function shortTime(value: string, language: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const locale = language.startsWith("am") ? "am-ET" : "en";
+  return new Intl.DateTimeFormat(
+    locale,
+    isToday(value)
+      ? { hour: "numeric", minute: "2-digit" }
+      : { month: "short", day: "numeric" },
+  ).format(date);
 }
 
 export function NotificationListScreen() {
@@ -410,6 +440,7 @@ export function NotificationListScreen() {
         `/api/notifications/${encodeURIComponent(tenantId)}/read-all`,
         {
           method: "POST",
+          data: {},
         },
       );
       await invalidateNotificationQueries();
@@ -427,7 +458,7 @@ export function NotificationListScreen() {
     try {
       await apiRequest(
         `/api/notifications/${encodeURIComponent(tenantId)}/${encodeURIComponent(notification.notificationId)}/read`,
-        { method: "POST" },
+        { method: "POST", data: {} },
       );
       await invalidateNotificationQueries();
     } catch (error) {
@@ -588,19 +619,49 @@ export function NotificationListScreen() {
     setSelectedIds(new Set<string>());
   };
 
-  const renderNotification = ({ item }: { item: TenantNotification }) => {
+  const [filter, setFilter] = useState<"ALL" | "UNREAD">("ALL");
+  const visibleItems =
+    filter === "UNREAD" ? items.filter((item) => !item.readAt) : items;
+  const groups = [
+    {
+      key: "today",
+      label: t(translateKey(en.notifications.today)),
+      items: visibleItems.filter((item) => isToday(item.createdAt)),
+    },
+    {
+      key: "earlier",
+      label: t(translateKey(en.notifications.earlier)),
+      items: visibleItems.filter((item) => !isToday(item.createdAt)),
+    },
+  ].filter((group) => group.items.length > 0);
+
+  const openNotification = (item: TenantNotification) => {
+    if (selectionMode) {
+      toggleSelection(item.notificationId);
+      return;
+    }
+    router.push({
+      pathname: "/notifications/[notificationId]",
+      params: { notificationId: item.notificationId, tenantId },
+    });
+  };
+
+  const renderNotification = (item: TenantNotification, index: number) => {
     const copy =
       templateCopy(item, language) ??
       ({
         title: eventTitle(item.eventType),
         body:
-          notificationDetails(item, language, t).join(" | ") ||
-          t(translateKey(en.notifications.viewDetails)),
+          notificationFields(item, language, t)
+            .map((field) => field.value)
+            .join(" · ") || t(translateKey(en.notifications.viewDetails)),
       } satisfies { title: string; body: string });
     const unread = !item.readAt;
-    const isPending = pendingAction === item.notificationId;
-    const isDeleting = pendingAction === `delete:${item.notificationId}`;
+    const busy =
+      pendingAction === item.notificationId ||
+      pendingAction === `delete:${item.notificationId}`;
     const selected = selectedIds.has(item.notificationId);
+    const visual = notificationVisual(item.eventType);
     const accessibilityLabel = [
       copy.title,
       copy.body,
@@ -614,130 +675,129 @@ export function NotificationListScreen() {
       .join(". ");
 
     return (
-      <View
+      <Pressable
+        key={item.notificationId}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected: selectionMode && selected }}
+        disabled={pendingAction !== null}
+        onPress={() => openNotification(item)}
+        android_ripple={{ color: colors.outlineVariant }}
         style={[
-          styles.notificationCard,
-          {
-            backgroundColor: unread
-              ? colors.secondaryContainer
-              : colors.surface,
-            borderColor: unread ? colors.primary : colors.outlineVariant,
+          styles.row,
+          index > 0 && {
+            borderTopWidth: 1,
+            borderTopColor: colors.outlineVariant,
           },
         ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ selected: selectionMode && selected }}
-          disabled={pendingAction !== null || (!selectionMode && !unread)}
-          hitSlop={0}
-          onPress={() =>
-            selectionMode
-              ? toggleSelection(item.notificationId)
-              : void markNotificationAsRead(item)
-          }
-          style={styles.notificationMain}
-        >
-          <View
+        {selectionMode ? (
+          <Checkbox
+            status={selected ? "checked" : "unchecked"}
+            onPress={() => toggleSelection(item.notificationId)}
+            disabled={pendingAction !== null}
+            color={colors.primary}
+            uncheckedColor={colors.outline}
+          />
+        ) : (
+          <IconTile icon={visual.icon} tone={visual.tone} size={38} />
+        )}
+        <View style={styles.rowCopy}>
+          <NativeText
             style={[
-              styles.statusDot,
+              styles.rowTitle,
               {
-                backgroundColor: unread
-                  ? colors.primary
-                  : colors.outlineVariant,
+                color: colors.onSurface,
+                fontFamily: unread
+                  ? "PlusJakartaSansBold"
+                  : "PlusJakartaSansSemiBold",
               },
             ]}
-          />
-          {selectionMode && (
-            <Checkbox
-              status={selected ? "checked" : "unchecked"}
-              onPress={() => toggleSelection(item.notificationId)}
-              disabled={pendingAction !== null}
-              color={colors.primary}
-              uncheckedColor={colors.outline}
-            />
-          )}
-          <View style={styles.notificationCopy}>
-            <View style={styles.notificationTitleRow}>
-              <NativeText
-                style={[
-                  styles.notificationTitle,
-                  {
-                    color: unread
-                      ? colors.onSecondaryContainer
-                      : colors.onSurface,
-                  },
-                ]}
-                numberOfLines={2}
-              >
-                {copy.title}
-              </NativeText>
-            </View>
-            {copy.body ? (
-              <NativeText
-                style={[
-                  styles.notificationBody,
-                  {
-                    color: unread
-                      ? colors.onSecondaryContainer
-                      : colors.onSurfaceVariant,
-                  },
-                ]}
-                numberOfLines={3}
-              >
-                {copy.body}
-              </NativeText>
-            ) : null}
+            numberOfLines={1}
+          >
+            {copy.title}
+          </NativeText>
+          {copy.body ? (
             <NativeText
-              style={[styles.timestamp, { color: colors.onSurfaceVariant }]}
+              style={[styles.rowBody, { color: colors.onSurfaceVariant }]}
+              numberOfLines={2}
             >
-              {relativeTime(
-                item.createdAt,
-                language,
-                t(translateKey(en.notifications.justNow)),
-              )}
+              {copy.body}
             </NativeText>
-          </View>
-        </Pressable>
-        <View style={styles.notificationActions}>
-          {isPending ? (
-            <ActivityIndicator color={colors.primary} size="small" />
-          ) : (
-            <View
-              style={[
-                styles.readStatus,
-                {
-                  backgroundColor: unread
-                    ? colors.primary
-                    : colors.surfaceVariant,
-                },
-              ]}
-            >
-              <Text
-                disableTranslation
-                style={[
-                  styles.readStatusText,
-                  {
-                    color: unread ? colors.onPrimary : colors.onSurfaceVariant,
-                  },
-                ]}
-              >
-                {t(
-                  unread
-                    ? translateKey(en.notifications.unread)
-                    : translateKey(en.notifications.read),
-                )}
-              </Text>
-            </View>
-          )}
+          ) : null}
         </View>
-      </View>
+        <View style={styles.rowMeta}>
+          <NativeText
+            style={[styles.rowTime, { color: colors.onSurfaceVariant }]}
+          >
+            {shortTime(item.createdAt, language)}
+          </NativeText>
+          {busy ? (
+            <ActivityIndicator color={colors.primary} size="small" />
+          ) : unread ? (
+            <View
+              style={[styles.unreadDot, { backgroundColor: colors.primary }]}
+            />
+          ) : null}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const filterChip = (value: "ALL" | "UNREAD", label: string) => {
+    const active = filter === value;
+    return (
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ checked: active }}
+        onPress={() => setFilter(value)}
+        style={[
+          styles.chip,
+          active
+            ? { backgroundColor: colors.primary, borderColor: colors.primary }
+            : { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        <NativeText
+          style={[
+            styles.chipText,
+            { color: active ? colors.onPrimary : colors.onSurface },
+          ]}
+        >
+          {label}
+        </NativeText>
+      </Pressable>
     );
   };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header title={translateKey(en.notifications.title)} />
+      <Header
+        title={translateKey(en.notifications.title)}
+        actions={
+          tenantId && items.length > 0
+            ? [
+                {
+                  icon: selectionMode ? (
+                    <X size={20} color={colors.onPrimary} />
+                  ) : (
+                    <ListChecks size={20} color={colors.onPrimary} />
+                  ),
+                  onPress: toggleSelectionMode,
+                  animated: false,
+                  disabled: pendingAction !== null,
+                  accessibilityLabel: t(
+                    translateKey(
+                      selectionMode
+                        ? en.notifications.cancelSelection
+                        : en.notifications.selectNotifications,
+                    ),
+                  ),
+                },
+              ]
+            : []
+        }
+      />
       {!tenantId ? (
         <View style={styles.state}>
           <Bell color={colors.onSurfaceVariant} size={30} />
@@ -757,7 +817,7 @@ export function NotificationListScreen() {
           <Text style={[styles.stateText, { color: colors.onSurfaceVariant }]}>
             {t(translateKey(en.notifications.loadError))}
           </Text>
-          <TouchableOpacity
+          <Pressable
             accessibilityRole="button"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -765,17 +825,11 @@ export function NotificationListScreen() {
             <Text style={{ color: colors.primary }}>
               {t(translateKey(en.notifications.retry))}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => item.notificationId}
-          renderItem={renderNotification}
-          alternateRowStyle={false}
+        <ScrollView
           contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          emptyDataTitle={t(translateKey(en.notifications.noNotifications))}
           refreshControl={
             <RefreshControl
               refreshing={query.isRefetching && !query.isFetchingNextPage}
@@ -784,153 +838,167 @@ export function NotificationListScreen() {
               colors={[colors.primary]}
             />
           }
-          header={
-            <View style={styles.listHeader}>
-              <View style={styles.listHeaderTop}>
-                <Text
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.toolbar}>
+            {filterChip("ALL", t(translateKey(en.notifications.all)))}
+            {filterChip(
+              "UNREAD",
+              t(translateKey(en.notifications.unreadFilter), {
+                count: unreadCount,
+              }),
+            )}
+            <View style={styles.flex} />
+            {unreadCount > 0 && !selectionMode ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={pendingAction !== null}
+                onPress={() => void markAllAsRead()}
+                hitSlop={6}
+                style={styles.markAll}
+              >
+                {pendingAction === "all" ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <CheckCheck size={15} color={colors.primary} />
+                )}
+                <NativeText
+                  style={[styles.markAllText, { color: colors.primary }]}
+                >
+                  {t(translateKey(en.notifications.markAllAsRead))}
+                </NativeText>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {selectionMode ? (
+            <View style={styles.selectionActions}>
+              <NativeText
+                style={[styles.metaText, { color: colors.onSurfaceVariant }]}
+              >
+                {t(translateKey(en.notifications.selectedCount), {
+                  count: selectedItems.length,
+                })}
+              </NativeText>
+              <View style={styles.flex} />
+              <Pressable
+                accessibilityRole="button"
+                disabled={pendingAction !== null}
+                onPress={toggleSelectAll}
+                hitSlop={6}
+              >
+                <NativeText
+                  style={[styles.markAllText, { color: colors.primary }]}
+                >
+                  {t(
+                    translateKey(
+                      allItemsSelected
+                        ? en.notifications.deselectAll
+                        : en.notifications.selectAll,
+                    ),
+                  )}
+                </NativeText>
+              </Pressable>
+              {selectedItems.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={pendingAction !== null}
+                  onPress={confirmDeleteSelected}
+                  hitSlop={6}
+                  style={styles.markAll}
+                >
+                  {pendingAction === "bulk-delete" ? (
+                    <ActivityIndicator size="small" color={colors.error} />
+                  ) : (
+                    <Trash2 size={14} color={colors.error} />
+                  )}
+                  <NativeText
+                    style={[styles.markAllText, { color: colors.error }]}
+                  >
+                    {t(translateKey(en.notifications.deleteSelected))}
+                  </NativeText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {actionError || (query.isError && query.data) ? (
+            <Text style={[styles.actionError, { color: colors.error }]}>
+              {actionError ||
+                getErrorMessage(
+                  query.error,
+                  t(translateKey(en.notifications.loadError)),
+                )}
+            </Text>
+          ) : null}
+
+          {groups.length ? (
+            groups.map((group) => (
+              <View key={group.key} style={styles.group}>
+                <NativeText
                   style={[
-                    styles.unreadCount,
+                    styles.groupLabel,
                     { color: colors.onSurfaceVariant },
                   ]}
                 >
-                  {t("notifications.unreadCount", { count: unreadCount })}
-                </Text>
-                {items.length > 0 ? (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    disabled={pendingAction !== null}
-                    onPress={toggleSelectionMode}
-                    style={styles.markAll}
-                  >
-                    <Text
-                      style={[styles.markAllText, { color: colors.primary }]}
-                    >
-                      {t(
-                        translateKey(
-                          selectionMode
-                            ? en.notifications.cancelSelection
-                            : en.notifications.selectNotifications,
-                        ),
-                      )}
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-              {unreadCount > 0 ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  disabled={pendingAction !== null}
-                  onPress={() => void markAllAsRead()}
-                  style={styles.markAll}
+                  {group.label.toLocaleUpperCase()}
+                </NativeText>
+                <View
+                  style={[
+                    styles.groupCard,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.outlineVariant,
+                    },
+                  ]}
                 >
-                  {pendingAction === "all" ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
-                  ) : null}
-                  <Text style={[styles.markAllText, { color: colors.primary }]}>
-                    {t(
-                      pendingAction === "all"
-                        ? translateKey(en.notifications.markingAllAsRead)
-                        : translateKey(en.notifications.markAllAsRead),
-                    )}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-              {selectionMode ? (
-                <View style={styles.selectionActions}>
-                  <Text
-                    style={[
-                      styles.unreadCount,
-                      { color: colors.onSurfaceVariant },
-                    ]}
-                  >
-                    {t(translateKey(en.notifications.selectedCount), {
-                      count: selectedItems.length,
-                    })}
-                  </Text>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    disabled={pendingAction !== null}
-                    onPress={toggleSelectAll}
-                    style={styles.markAll}
-                  >
-                    <Text
-                      style={[styles.markAllText, { color: colors.primary }]}
-                    >
-                      {t(
-                        translateKey(
-                          allItemsSelected
-                            ? en.notifications.deselectAll
-                            : en.notifications.selectAll,
-                        ),
-                      )}
-                    </Text>
-                  </TouchableOpacity>
-                  {selectedItems.length > 0 ? (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      disabled={pendingAction !== null}
-                      onPress={confirmDeleteSelected}
-                      style={styles.markAll}
-                    >
-                      {pendingAction === "bulk-delete" ? (
-                        <ActivityIndicator size="small" color={colors.error} />
-                      ) : null}
-                      <Text
-                        style={[styles.markAllText, { color: colors.error }]}
-                      >
-                        {t(translateKey(en.notifications.deleteSelected))}
-                      </Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  {group.items.map(renderNotification)}
                 </View>
-              ) : null}
-              {actionError || (query.isError && query.data) ? (
-                <Text style={[styles.actionError, { color: colors.error }]}>
-                  {actionError ||
-                    getErrorMessage(
-                      query.error,
-                      t(translateKey(en.notifications.loadError)),
-                    )}
-                </Text>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={
+              </View>
+            ))
+          ) : (
             <View style={styles.state}>
               <Bell color={colors.onSurfaceVariant} size={30} />
               <Text
                 style={[styles.stateText, { color: colors.onSurfaceVariant }]}
               >
-                {t(translateKey(en.notifications.noNotifications))}
+                {t(
+                  translateKey(
+                    filter === "UNREAD" && items.length
+                      ? en.notifications.noUnread
+                      : en.notifications.noNotifications,
+                  ),
+                )}
               </Text>
             </View>
-          }
-          ListFooterComponent={
-            query.hasNextPage ? (
-              <TouchableOpacity
-                accessibilityRole="button"
-                disabled={query.isFetchingNextPage}
-                onPress={() => void query.fetchNextPage()}
-                style={styles.loadMore}
+          )}
+
+          {query.hasNextPage ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={query.isFetchingNextPage}
+              onPress={() => void query.fetchNextPage()}
+              style={styles.loadMore}
+            >
+              {query.isFetchingNextPage ? (
+                <ActivityIndicator color={colors.primary} size="small" />
+              ) : null}
+              <NativeText
+                style={[styles.markAllText, { color: colors.primary }]}
               >
-                {query.isFetchingNextPage ? (
-                  <ActivityIndicator color={colors.primary} size="small" />
-                ) : null}
-                <Text style={{ color: colors.primary }}>
-                  {t(
-                    translateKey(
-                      query.isFetchingNextPage
-                        ? en.notifications.loadingOlder
-                        : query.isFetchNextPageError
-                          ? en.notifications.retry
-                          : en.notifications.loadOlder,
-                    ),
-                  )}
-                </Text>
-              </TouchableOpacity>
-            ) : null
-          }
-        />
+                {t(
+                  translateKey(
+                    query.isFetchingNextPage
+                      ? en.notifications.loadingOlder
+                      : query.isFetchNextPageError
+                        ? en.notifications.retry
+                        : en.notifications.loadOlder,
+                  ),
+                )}
+              </NativeText>
+            </Pressable>
+          ) : null}
+        </ScrollView>
       )}
     </View>
   );
@@ -981,7 +1049,7 @@ export function NotificationDetailScreen({
           notificationId,
         )}/read`;
     try {
-      await apiRequest(readEndpoint, { method: "POST" });
+      await apiRequest(readEndpoint, { method: "POST", data: {} });
       setReadError("");
       if (platformNotification) {
         await queryClient.invalidateQueries({
@@ -990,10 +1058,7 @@ export function NotificationDetailScreen({
       } else {
         await Promise.all([
           queryClient.invalidateQueries({
-            queryKey: tenantNotificationQueryKeys.list(
-              tenantId ?? "",
-              userId,
-            ),
+            queryKey: tenantNotificationQueryKeys.list(tenantId ?? "", userId),
             exact: true,
           }),
           queryClient.invalidateQueries({
@@ -1031,18 +1096,109 @@ export function NotificationDetailScreen({
     void markAsRead();
   }, [markAsRead, notification]);
 
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
+  const [deleting, setDeleting] = useState(false);
+  const canDelete = Boolean(notification && !platformNotification && tenantId);
+
+  const deleteNotification = async () => {
+    if (!canDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await apiRequest(
+        `/api/notifications/${encodeURIComponent(tenantId ?? "")}/${encodeURIComponent(notificationId)}`,
+        { method: "DELETE" },
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: tenantNotificationQueryKeys.list(tenantId ?? "", userId),
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: tenantNotificationQueryKeys.unreadCount(
+            tenantId ?? "",
+            userId,
+          ),
+          exact: true,
+        }),
+      ]);
+      toast.show({
+        text1: t(translateKey(en.common.success)),
+        text2: t(translateKey(en.notifications.deleteSuccess)),
+        type: "success",
+      });
+      if (router.canGoBack()) router.back();
+      else router.replace("/notifications");
+    } catch (error) {
+      toast.show({
+        type: "error",
+        text1: t(translateKey(en.notifications.deleteError)),
+        text2: getErrorMessage(error, ""),
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!canDelete || deleting) return;
+    openConfirmationModal({
+      title: t(translateKey(en.notifications.confirmDeleteTitle)),
+      content: t(translateKey(en.notifications.confirmDeleteMessage)),
+      okButtonText: t(translateKey(en.notifications.deleteButton)),
+      cancelButtonText: t(translateKey(en.common.cancel)),
+      onOk: () => deleteNotification(),
+      onCancel: () => {},
+    });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+    });
+  };
+
   const copy = notification ? templateCopy(notification, language) : null;
   const title =
     copy?.title ?? (notification ? eventTitle(notification.eventType) : "");
-  const body =
-    copy?.body ??
-    (notification
-      ? notificationDetails(notification, language, t).join(" | ")
-      : "");
+  const fields = notification
+    ? notificationFields(notification, language, t)
+    : [];
+  const payload =
+    notification && isRecord(notification.payload) ? notification.payload : {};
+  const organization = stringValue(
+    payload.organizationName ?? payload.workspaceName,
+  );
+  // With a written body, the fields below carry the specifics; without one,
+  // they are the whole message.
+  const rows = copy
+    ? fields
+    : fields.filter((field) => field.value !== organization);
+  const visual = notification
+    ? notificationVisual(notification.eventType)
+    : null;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header title={translateKey(en.notifications.title)} />
+      <Header
+        title={translateKey(en.notifications.detailTitle)}
+        actions={
+          canDelete
+            ? [
+                {
+                  icon: <Trash2 size={20} color={colors.onPrimary} />,
+                  onPress: confirmDelete,
+                  animated: false,
+                  disabled: deleting,
+                  accessibilityLabel: t(
+                    translateKey(en.notifications.deleteAccessibilityLabel),
+                  ),
+                },
+              ]
+            : []
+        }
+      />
       {query.isLoading ? (
         <View style={styles.state}>
           <ActivityIndicator color={colors.primary} />
@@ -1058,7 +1214,7 @@ export function NotificationDetailScreen({
               t(translateKey(en.notifications.loadError)),
             )}
           </Text>
-          <TouchableOpacity
+          <Pressable
             accessibilityRole="button"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -1066,7 +1222,7 @@ export function NotificationDetailScreen({
             <Text style={{ color: colors.primary }}>
               {t(translateKey(en.notifications.retry))}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.detailContent}>
@@ -1079,33 +1235,74 @@ export function NotificationDetailScreen({
               },
             ]}
           >
-            <Text
-              disableTranslation
-              style={[styles.detailTitle, { color: colors.onSurface }]}
-            >
-              {title}
-            </Text>
-            {body ? (
-              <Text
-                disableTranslation
-                style={[styles.detailBody, { color: colors.onSurfaceVariant }]}
-              >
-                {body}
-              </Text>
+            {visual ? (
+              <IconTile icon={visual.icon} tone={visual.tone} size={46} />
             ) : null}
-            <Text
-              disableTranslation
-              style={[styles.timestamp, { color: colors.onSurfaceVariant }]}
-            >
-              {displayDate(notification.createdAt, language)}
-            </Text>
+            <View style={styles.detailHead}>
+              <NativeText
+                style={[styles.detailTitle, { color: colors.onSurface }]}
+              >
+                {title}
+              </NativeText>
+              <NativeText
+                style={[styles.detailMeta, { color: colors.onSurfaceVariant }]}
+              >
+                {[organization, displayDate(notification.createdAt, language)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </NativeText>
+            </View>
+            {copy?.body ? (
+              <NativeText
+                style={[styles.detailBody, { color: colors.onSurface }]}
+              >
+                {copy.body}
+              </NativeText>
+            ) : null}
+            {rows.length ? (
+              <View
+                style={[
+                  styles.detailRows,
+                  { borderTopColor: colors.outlineVariant },
+                ]}
+              >
+                {rows.map((field, index) => (
+                  <View
+                    key={`${field.label}-${index}`}
+                    style={[
+                      styles.detailRow,
+                      index > 0 && {
+                        borderTopWidth: 1,
+                        borderStyle: "dashed",
+                        borderTopColor: colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <NativeText
+                      numberOfLines={1}
+                      style={[
+                        styles.detailLabel,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {field.label}
+                    </NativeText>
+                    <NativeText
+                      style={[styles.detailValue, { color: colors.onSurface }]}
+                    >
+                      {field.value}
+                    </NativeText>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
           {readError ? (
             <View style={styles.readErrorRow}>
               <Text style={[styles.actionError, { color: colors.error }]}>
                 {readError}
               </Text>
-              <TouchableOpacity
+              <Pressable
                 accessibilityRole="button"
                 onPress={() => {
                   readAttempted.current = null;
@@ -1116,7 +1313,7 @@ export function NotificationDetailScreen({
                 <Text style={{ color: colors.primary }}>
                   {t(translateKey(en.notifications.retry))}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           ) : null}
         </ScrollView>
@@ -1139,96 +1336,53 @@ const styles = StyleSheet.create({
     top: -4,
     right: -7,
   },
-  list: { flexGrow: 1, padding: 16, paddingBottom: 28 },
-  listHeader: { gap: 10, paddingBottom: 14 },
-  listHeaderTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  list: {
+    flexGrow: 1,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 24,
     gap: 10,
   },
+  flex: { flex: 1 },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 99,
+    height: 32,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+  },
+  chipText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansSemiBold" },
   selectionActions: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 12,
+    gap: 14,
   },
-  unreadCount: { fontSize: scale(11) },
-  markAll: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 8,
-    minHeight: 34,
-  },
-  markAllText: {
-    fontSize: scale(11),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
+  metaText: { fontSize: scale(11) },
+  markAll: { flexDirection: "row", alignItems: "center", gap: 5 },
+  markAllText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansSemiBold" },
   actionError: { fontSize: scale(11) },
-  notificationCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    minHeight: 82,
+  group: { gap: 6 },
+  groupLabel: {
+    fontSize: scale(10),
+    letterSpacing: 0.6,
+    fontFamily: "PlusJakartaSansBold",
+    paddingHorizontal: 2,
   },
-  notificationMain: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    flex: 1,
-    gap: 12,
-  },
-  notificationActions: {
+  groupCard: { borderWidth: 1, borderRadius: 16, overflow: "hidden" },
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  deleteButton: {
-    width: 28,
-    height: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginTop: 6,
-  },
-  notificationCopy: { flex: 1, gap: 5 },
-  notificationTitleRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  notificationTitle: {
-    flex: 1,
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  notificationBody: {
-    fontSize: scale(11),
-    lineHeight: scale(17),
-  },
-  readStatus: {
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  readStatusText: {
-    fontSize: scale(8),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  timestamp: {
-    fontSize: scale(9),
-    marginTop: 2,
-  },
-  separator: { height: 10 },
+  rowCopy: { flex: 1, minWidth: 0, gap: 1 },
+  rowTitle: { fontSize: scale(12.5) },
+  rowBody: { fontSize: scale(10.5), lineHeight: scale(15) },
+  rowMeta: { alignItems: "flex-end", alignSelf: "flex-start", gap: 6 },
+  rowTime: { fontSize: scale(10) },
+  unreadDot: { width: 8, height: 8, borderRadius: 4 },
   state: {
     flex: 1,
     alignItems: "center",
@@ -1236,24 +1390,34 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  stateText: {
-    fontSize: scale(12),
-    textAlign: "center",
-  },
-  detailContent: { flexGrow: 1, padding: 16 },
+  stateText: { fontSize: scale(12), textAlign: "center" },
+  detailContent: { flexGrow: 1, padding: 12 },
   detailCard: {
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 6,
+  },
+  detailHead: { gap: 2 },
+  detailTitle: { fontSize: scale(16), fontFamily: "PlusJakartaSansBold" },
+  detailMeta: { fontSize: scale(10.5) },
+  detailBody: { fontSize: scale(12), lineHeight: scale(18) },
+  detailRows: { borderTopWidth: 1, marginTop: 2 },
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
-    padding: 16,
+    paddingVertical: 9,
   },
-  detailTitle: {
-    fontSize: scale(14),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  detailBody: {
-    fontSize: scale(12),
-    lineHeight: scale(19),
+  detailLabel: { flexShrink: 0, maxWidth: "45%", fontSize: scale(11) },
+  detailValue: {
+    flex: 1,
+    textAlign: "right",
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansBold",
   },
   readErrorRow: { gap: 6, marginTop: 12 },
   retry: { padding: 10 },
@@ -1262,6 +1426,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
-    padding: 16,
+    padding: 12,
   },
 });

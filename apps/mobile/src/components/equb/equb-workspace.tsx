@@ -18,7 +18,7 @@ import {
   Shuffle,
 } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Easing, StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import {
   Collection,
@@ -254,6 +254,7 @@ function EqubWorkspace() {
         title={tenant?.name ?? "EQUB"}
         showBackIcon={false}
         actions={headerActions}
+        workspace={{ name: tenant?.name ?? "EQUB" }}
       />
       {isLoading ? (
         <LoadingWorkspace />
@@ -320,6 +321,9 @@ function EqubWorkspace() {
       ) : data && workspaceActions ? (
         <View style={{ flex: 1 }}>
           <BottomNavigation
+            sceneAnimationEnabled
+            sceneAnimationType="opacity"
+            sceneAnimationEasing={Easing.out(Easing.cubic)}
             navigationState={{
               index,
               routes,
@@ -336,6 +340,7 @@ function EqubWorkspace() {
                     cycle={data.cycle}
                     canRead={workspaceActions.readSavings}
                     canRecord={workspaceActions.manageSavingRecords}
+                    isMemberView={isMemberView}
                     onAddRoundActionChange={setCollectionAddRoundAction}
                   />
                 );
@@ -350,6 +355,7 @@ function EqubWorkspace() {
                     onGoToPayout={() =>
                       setActiveTab(isMemberView ? "overview" : "payout")
                     }
+                    readOnly={isReadOnlyCycle}
                   />
                 );
               }
@@ -413,7 +419,6 @@ function EqubWorkspace() {
               borderTopWidth: StyleSheet.hairlineWidth,
             }}
             activeIndicatorStyle={{ backgroundColor: colors.primaryContainer }}
-            sceneAnimationEnabled={false}
             labeled
             shifting={false}
           />

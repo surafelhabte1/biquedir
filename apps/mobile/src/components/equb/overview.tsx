@@ -1,47 +1,60 @@
 import i18n from "@/i18n";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
-import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
-import { statusColors as lightStatusColors } from "@/src/themes/light-theme";
 import { OverviewViewToggle } from "@/src/components/common/overview-view-toggle";
 import { useOverviewViewStore } from "@/src/store/overview-view.store";
 import {
   getEqubOverviewSteps,
-  subtractMoneyAmounts,
   type EqubOverviewStepKey,
 } from "../../../../../packages/contracts/src/equb";
 import { router, type Href } from "expo-router";
 import {
   CheckCircle2,
-  ChevronRight,
-  FileText,
+  Circle,
+  CircleDot,
+  ClipboardCheck,
   HandCoins,
   UsersRound,
   Wallet,
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
 import { useTheme } from "react-native-paper";
 import {
   formatMoney,
   formatStatus,
-  InfoRow,
-  Metric,
   styles,
   WorkspaceMessage,
 } from "./workspace-shared";
+import {
+  Card,
+  HeroBand,
+  HeroOverlap,
+  IconTile,
+  kit,
+  ListRow,
+  Pill,
+  ProgressBar,
+  SectionHeader,
+  StatTile,
+  toneColors,
+  type Tone,
+} from "@/src/components/ui/design-kit";
 import type { EqubWorkspaceDataResult } from "./workspace-data";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { scale } from "react-native-size-matters";
 
+/** Round progress "awaiting signature" colour from the approved design. */
+const AWAITING_ROUND_COLOR = "#FDE047";
+
 type EqubOverviewTab = "collection" | "draw" | "payout";
 type MetricItem = {
   label: string;
   value: string;
-  hint: string;
+  hint?: string;
   icon: LucideIcon;
+  tone?: Tone;
+  hintTone?: Tone;
 };
 type OverviewStep = {
   key: EqubOverviewStepKey;
@@ -87,127 +100,119 @@ const stepDestinations: Record<
   },
 };
 
-const ringSize = 96;
-const ringCenter = ringSize / 2;
-const ringRadius = 36;
-const ringStrokeWidth = 10;
-const ringCircumference = 2 * Math.PI * ringRadius;
-
 const overviewStyles = StyleSheet.create({
-  content: {
-    padding: 14,
-    paddingBottom: 24,
+  scroll: {
+    paddingBottom: 28,
+  },
+  body: {
+    paddingHorizontal: 14,
     gap: 10,
   },
-  dashboardHeader: {
-    gap: 8,
-    marginBottom: 4,
-  },
-  metricToggleHeader: {
-    alignItems: "flex-end",
-  },
-  metrics: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  metricList: {
-    gap: 8,
-  },
-  card: {
+  compactCard: {
     padding: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: scale(12.5),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  cardBody: {
-    fontSize: scale(11),
-    lineHeight: scale(17),
-  },
-  roundProgress: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 10,
   },
-  roundChart: {
-    width: ringSize,
-    height: ringSize,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  roundChartCenter: {
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  roundTotal: {
-    fontSize: scale(18),
-    lineHeight: 22,
-    fontFamily: "PlusJakartaSansBold",
-  },
-  roundUnit: {
-    fontSize: scale(10),
-    lineHeight: 14,
-    fontFamily: "PlusJakartaSansMedium",
-  },
-  roundLegend: {
-    flex: 1,
-    gap: 7,
-  },
-  roundLegendRow: {
+  heroTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 6,
+    gap: 8,
   },
-  roundLegendLabel: {
+  heroMain: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 8,
+    marginBottom: 14,
+  },
+  heroText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  grid: {
+    gap: 8,
+  },
+  gridRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  blocks: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+  },
+  block: {
+    height: 18,
+    borderRadius: 6,
+  },
+  stackedBar: {
+    height: 14,
+    borderRadius: 7,
+    flexDirection: "row",
+    overflow: "hidden",
+  },
+  legend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 14,
+    rowGap: 6,
+  },
+  legendItem: {
     flexDirection: "row",
     alignItems: "center",
-    flexShrink: 1,
     gap: 6,
   },
-  roundLegendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 3,
   },
-  roundLegendText: {
+  legendText: {
     fontSize: scale(10.5),
     fontFamily: "PlusJakartaSansMedium",
   },
-  roundLegendValue: {
-    fontSize: scale(10.5),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  stepRow: {
-    minHeight: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-  },
-  stepLabel: {
-    flex: 1,
-    fontSize: scale(11),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  stepBadge: {
-    paddingHorizontal: scale(8),
-    paddingVertical: scale(3),
-    borderRadius: scale(999),
-  },
-  stepBadgeText: {
-    fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
+  stepsBody: {
+    marginTop: 0,
   },
   stepsComplete: {
     fontSize: scale(11),
     fontFamily: "PlusJakartaSansMedium",
+    paddingBottom: 14,
+  },
+  reconRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  reconText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  reconTitle: {
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  reconBody: {
+    fontSize: scale(10.5),
+  },
+  emptyCard: {
+    margin: 14,
+  },
+  emptyTitle: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  emptyBody: {
+    fontSize: scale(11),
+    lineHeight: scale(17),
   },
 });
+
+/** Above this many rounds the progress card switches from blocks to one stacked bar. */
+const maxRoundBlocks = 24;
 
 export function EqubOverview({
   data,
@@ -237,141 +242,88 @@ export function EqubOverview({
   }
   if (!cycle || !overview) {
     return (
-      <View style={[styles.content, overviewStyles.content]}>
-        <View
-          style={[
-            overviewStyles.card,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
-          ]}
+      <Card style={overviewStyles.emptyCard}>
+        <Text
+          disableTranslation
+          style={[overviewStyles.emptyTitle, { color: colors.onSurface }]}
         >
-          <Text
-            disableTranslation
-            style={[overviewStyles.cardTitle, { color: colors.onSurface }]}
-          >
-            {translateKey(en.equb.overviewtsx.noCurrentCycle)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[overviewStyles.cardBody, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(
-              en.equb.overviewtsx
-                .thereIsNoActiveOrReadyCycleAvailableForThisWorkspace,
-            )}
-          </Text>
-        </View>
-      </View>
+          {translateKey(en.equb.overviewtsx.noCurrentCycle)}
+        </Text>
+        <Text
+          disableTranslation
+          style={[overviewStyles.emptyBody, { color: colors.onSurfaceVariant }]}
+        >
+          {translateKey(
+            en.equb.overviewtsx
+              .thereIsNoActiveOrReadyCycleAvailableForThisWorkspace,
+          )}
+        </Text>
+      </Card>
     );
   }
 
-  const { participants, contributions, payouts, expenses, income } = overview;
+  const { participants, contributions, payouts } = overview;
   const expected = Number(contributions.expectedAmount);
   const collected = Number(contributions.collectedAmount);
   const collectionRate =
     Number.isFinite(expected) && Number.isFinite(collected) && expected > 0
       ? Math.min(100, Math.max(0, (collected / expected) * 100))
       : 0;
-  const unfulfilledPayouts = Math.max(
-    0,
-    payouts.authorizedCount - payouts.fulfilledCount,
-  );
-  const netRevenue = subtractMoneyAmounts(income.amount, expenses.amount);
   const metrics: MetricItem[] = [
     {
       label: translateKey(en.edir.contributions.collected2),
       value: formatMoney(contributions.collectedAmount, undefined),
-      hint: i18n.t(translateKey(en.equb.valueOfExpectedContributions), {
-        value0: Math.round(collectionRate),
-      }),
       icon: Wallet,
+      tone: "success",
     },
     {
       label: translateKey(en.common.members, "common.members"),
       value: participants.people.toLocaleString(),
-      hint: i18n.t(translateKey(en.equb.valueActivePositions), {
-        value0: participants.positions.toLocaleString(),
-      }),
       icon: UsersRound,
-    },
-    {
-      label: translateKey(en.equb.overviewtsx.outstandingContributions),
-      value: formatMoney(contributions.outstandingAmount, undefined),
-      hint: i18n.t(translateKey(en.equb.valueOverdue), {
-        value0: contributions.missedCount.toLocaleString(),
-      }),
-      icon: FileText,
+      tone: "neutral",
     },
     {
       label: translateKey(en.equb.overviewtsx.paidOut),
       value: formatMoney(payouts.fulfilledAmount, undefined),
-      hint: i18n.t(translateKey(en.equb.valueFulfilledValueRemaining), {
-        value0: payouts.fulfilledCount.toLocaleString(),
-        value1: unfulfilledPayouts.toLocaleString(),
-      }),
       icon: HandCoins,
-    },
-    {
-      label: translateKey(en.equb.overviewtsx.totalIncome),
-      value: formatMoney(income.amount, undefined),
-      hint: i18n.t(translateKey(en.equb.valueRecorded), {
-        value0: income.count.toLocaleString(),
-      }),
-      icon: Wallet,
-    },
-    {
-      label: translateKey(en.equb.overviewtsx.totalExpense),
-      value: formatMoney(expenses.amount, undefined),
-      hint: i18n.t(translateKey(en.equb.valueRecorded), {
-        value0: expenses.count.toLocaleString(),
-      }),
-      icon: FileText,
-    },
-    {
-      label: translateKey(en.equb.overviewtsx.netRevenue),
-      value: formatMoney(netRevenue, undefined),
-      hint: translateKey(en.equb.overviewtsx.totalIncomeLessTotalExpense),
-      icon: CheckCircle2,
+      tone: "primary",
     },
   ];
-  const metricRows = Array.from(
-    { length: Math.ceil(metrics.length / 2) },
-    (_, index) => metrics.slice(index * 2, index * 2 + 2),
-  );
-  const statusPalette = theme.dark ? darkStatusColors : lightStatusColors;
+  // Collected, members and paid out share one compact row of tiles.
+  const summaryMetrics = metrics;
   const roundSegments: RoundSegment[] = [
-    {
-      key: "awaitingSignature",
-      label: translateKey(en.equb.awaiting),
-      count: overview.roundProgress.awaitingSignature,
-      color: statusPalette.warning.textColor,
-    },
     {
       key: "finished",
       label: translateKey(en.equb.finished, "equb.finished"),
       count: overview.roundProgress.finished,
-      color: statusPalette.success.textColor,
+      color: colors.primary,
+    },
+    {
+      key: "awaitingSignature",
+      label: translateKey(en.equb.awaiting),
+      count: overview.roundProgress.awaitingSignature,
+      color: AWAITING_ROUND_COLOR,
     },
     {
       key: "remaining",
       label: translateKey(en.common.remaining, "common.remaining"),
       count: overview.roundProgress.remaining,
-      color: statusPalette.neutral.textColor,
+      color: colors.outlineVariant,
     },
   ];
-  let ringOffset = 0;
-  const roundArcs = roundSegments.map((segment) => {
-    const length =
-      overview.roundProgress.total > 0
-        ? (segment.count / overview.roundProgress.total) * ringCircumference
-        : 0;
-    const arc = { ...segment, length, offset: ringOffset };
-    ringOffset += length;
-    return arc;
-  });
-  const flowSteps: OverviewStep[] = getEqubOverviewSteps(overview)
-    .filter((step) => !step.done)
-    .slice(0, 4)
-    .map(({ key }) => ({ key, ...stepDestinations[key] }));
+  const roundTotal = overview.roundProgress.total;
+  const roundBlocks =
+    roundTotal > 0 && roundTotal <= maxRoundBlocks
+      ? roundSegments.flatMap((segment) =>
+          Array.from({ length: segment.count }, () => segment.color),
+        )
+      : [];
+  const allSteps = getEqubOverviewSteps(overview);
+  const doneCount = allSteps.filter((step) => step.done).length;
+  const nextStepKey = allSteps.find((step) => !step.done)?.key;
+  const flowSteps: (OverviewStep & { done: boolean })[] = allSteps.map(
+    ({ key, done }) => ({ key, done, ...stepDestinations[key] }),
+  );
 
   const navigateToStep = (step: OverviewStep) => {
     if (step.tab) {
@@ -389,229 +341,228 @@ export function EqubOverview({
       }`
     : undefined;
 
+  const lifecycleStatus = cycle.lifecycleStatus ?? "";
+  const lifecycleTone =
+    lifecycleStatus.toUpperCase() === "ACTIVE" ? "success" : "neutral";
+  const frequency = cycle.snapshot?.rules?.frequencyCode;
+  const onHeroMuted = { color: colors.onPrimary, opacity: 0.82 };
+
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.content, overviewStyles.content]}
+      contentContainerStyle={overviewStyles.scroll}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={colors.primary}
+          tintColor={colors.onPrimary}
           colors={[colors.primary]}
+          progressBackgroundColor={colors.surface}
         />
       }
     >
-      <View style={overviewStyles.dashboardHeader}>
-        <View style={overviewStyles.metricToggleHeader}>
-          <OverviewViewToggle />
+      <HeroBand>
+        <View style={overviewStyles.heroTop}>
+          <Text disableTranslation style={[kit.heroLabel, onHeroMuted]}>
+            {frequency ? formatStatus(frequency) : cycle.name}
+          </Text>
+          {lifecycleStatus ? (
+            <Pill label={formatStatus(lifecycleStatus)} tone={lifecycleTone} />
+          ) : null}
         </View>
+        <View style={overviewStyles.heroMain}>
+          <View style={overviewStyles.heroText}>
+            <Text
+              disableTranslation
+              numberOfLines={2}
+              style={[kit.heroTitle, { color: colors.onPrimary }]}
+            >
+              {cycle.name}
+            </Text>
+            <Text disableTranslation style={[kit.heroBody, onHeroMuted]}>
+              {i18n.t(translateKey(en.equb.overviewtsx.roundsFinishedOfTotal), {
+                value0: overview.roundProgress.finished.toLocaleString(),
+                value1: roundTotal.toLocaleString(),
+              })}
+            </Text>
+          </View>
+          <OverviewViewToggle onHero />
+        </View>
+        <ProgressBar percent={collectionRate} onHero />
+      </HeroBand>
+
+      <HeroOverlap style={overviewStyles.body}>
         {overviewView === "grid" ? (
-          metricRows.map((row, rowIndex) => (
-            <View key={`metric-row-${rowIndex}`} style={overviewStyles.metrics}>
-              {row.map((metric) => (
-                <Metric key={metric.label} {...metric} compact />
-              ))}
-            </View>
-          ))
+          <View style={overviewStyles.gridRow}>
+            {summaryMetrics.map((metric) => (
+              <StatTile key={metric.label} {...metric} />
+            ))}
+          </View>
         ) : (
-          <View style={overviewStyles.metricList}>
-            {metrics.map((metric) => (
-              <Metric key={metric.label} {...metric} compact layout="list" />
+          <View style={overviewStyles.grid}>
+            {summaryMetrics.map((metric) => (
+              <StatTile key={metric.label} {...metric} layout="list" />
             ))}
           </View>
         )}
-      </View>
 
-      <View
-        style={[
-          overviewStyles.card,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}
-      >
-        <Text
-          disableTranslation
-          style={[overviewStyles.cardTitle, { color: colors.onSurface }]}
-        >
-          {translateKey(en.equb.overviewtsx.roundProgress)}
-        </Text>
-        <View style={overviewStyles.roundProgress}>
-          <View style={overviewStyles.roundChart}>
-            <Svg width={ringSize} height={ringSize}>
-              <Circle
-                cx={ringCenter}
-                cy={ringCenter}
-                r={ringRadius}
-                fill="none"
-                stroke={colors.surfaceVariant}
-                strokeWidth={ringStrokeWidth}
-              />
-              {roundArcs.map((arc) =>
-                arc.length > 0 ? (
-                  <Circle
-                    key={arc.key}
-                    cx={ringCenter}
-                    cy={ringCenter}
-                    r={ringRadius}
-                    fill="none"
-                    stroke={arc.color}
-                    strokeDasharray={`${arc.length} ${ringCircumference}`}
-                    strokeDashoffset={-arc.offset}
-                    strokeWidth={ringStrokeWidth}
+        <Card style={overviewStyles.compactCard}>
+          <SectionHeader
+            title={translateKey(en.equb.overviewtsx.roundProgress)}
+          />
+          {roundBlocks.length ? (
+            <View style={overviewStyles.blocks}>
+              {roundBlocks.map((color, index) => (
+                <View
+                  key={`round-${index}`}
+                  style={[
+                    overviewStyles.block,
+                    {
+                      backgroundColor: color,
+                      width: `${100 / Math.min(roundBlocks.length, 12) - 1}%`,
+                      flexGrow: 1,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          ) : (
+            <View
+              style={[
+                overviewStyles.stackedBar,
+                { backgroundColor: colors.outlineVariant },
+              ]}
+            >
+              {roundSegments.map((segment) =>
+                segment.count > 0 ? (
+                  <View
+                    key={segment.key}
+                    style={{
+                      flex: segment.count,
+                      backgroundColor: segment.color,
+                    }}
                   />
                 ) : null,
               )}
-            </Svg>
-            <View style={overviewStyles.roundChartCenter}>
-              <Text
-                disableTranslation
-                style={[overviewStyles.roundTotal, { color: colors.onSurface }]}
-              >
-                {overview.roundProgress.total.toLocaleString()}
-              </Text>
-              <Text
-                disableTranslation
-                style={[
-                  overviewStyles.roundUnit,
-                  { color: colors.onSurfaceVariant },
-                ]}
-              >
-                {translateKey(en.equb.rounds)}
-              </Text>
             </View>
-          </View>
-          <View style={overviewStyles.roundLegend}>
+          )}
+          <View style={overviewStyles.legend}>
             {roundSegments.map((segment) => (
-              <View key={segment.key} style={overviewStyles.roundLegendRow}>
-                <View style={overviewStyles.roundLegendLabel}>
-                  <View
-                    style={[
-                      overviewStyles.roundLegendDot,
-                      { backgroundColor: segment.color },
-                    ]}
-                  />
-                  <Text
-                    disableTranslation
-                    numberOfLines={1}
-                    style={[
-                      overviewStyles.roundLegendText,
-                      { color: colors.onSurfaceVariant },
-                    ]}
-                  >
-                    {segment.label}
-                  </Text>
-                </View>
+              <View key={segment.key} style={overviewStyles.legendItem}>
+                <View
+                  style={[
+                    overviewStyles.legendDot,
+                    { backgroundColor: segment.color },
+                  ]}
+                />
                 <Text
                   disableTranslation
                   style={[
-                    overviewStyles.roundLegendValue,
-                    { color: colors.onSurface },
+                    overviewStyles.legendText,
+                    { color: colors.onSurfaceVariant },
                   ]}
                 >
+                  {segment.label}{" "}
                   {i18n.t(translateKey(en.equb.valueValue3), {
                     value0: segment.count.toLocaleString(),
                     value1:
-                      overview.roundProgress.total > 0
-                        ? ` · ${Math.round((segment.count / overview.roundProgress.total) * 100)}%`
+                      roundTotal > 0
+                        ? ` · ${Math.round((segment.count / roundTotal) * 100)}%`
                         : "",
                   })}
                 </Text>
               </View>
             ))}
           </View>
-        </View>
-      </View>
+        </Card>
 
-      <View
-        style={[
-          overviewStyles.card,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}
-      >
-        <Text
-          disableTranslation
-          style={[overviewStyles.cardTitle, { color: colors.onSurface }]}
-        >
-          {translateKey(en.equb.overviewtsx.nextSteps)}
-        </Text>
-        {flowSteps.length ? (
-          flowSteps.map((step, index) => (
-            <TouchableOpacity
-              key={step.key}
-              accessibilityRole="button"
-              accessibilityLabel={`${step.label}, ${index === 0 ? translateKey(en.common.next, "common.next") : "Upcoming"}`}
-              onPress={() => navigateToStep(step)}
-              style={[
-                overviewStyles.stepRow,
-                {
-                  borderBottomColor: colors.outlineVariant,
-                  borderBottomWidth:
-                    index === flowSteps.length - 1
-                      ? 0
-                      : StyleSheet.hairlineWidth,
-                },
-              ]}
-            >
+        <Card flush>
+          <SectionHeader
+            title={translateKey(en.equb.overviewtsx.nextSteps)}
+            meta={i18n.t(translateKey(en.equb.overviewtsx.stepsDone), {
+              value0: doneCount,
+              value1: allSteps.length,
+            })}
+          />
+          <View style={overviewStyles.stepsBody}>
+            {nextStepKey ? null : (
               <Text
                 disableTranslation
-                numberOfLines={1}
                 style={[
-                  overviewStyles.stepLabel,
-                  { color: index === 0 ? colors.primary : colors.onSurface },
+                  overviewStyles.stepsComplete,
+                  { color: colors.onSurfaceVariant },
                 ]}
               >
-                {step.label}
+                {translateKey(en.equb.overviewtsx.allStepsAreComplete)}
               </Text>
-              <View
-                style={[
-                  overviewStyles.stepBadge,
-                  {
-                    backgroundColor:
-                      index === 0
-                        ? colors.primaryContainer
-                        : colors.surfaceVariant,
-                  },
-                ]}
-              >
+            )}
+            {flowSteps.map((step, index) => {
+              const isNext = step.key === nextStepKey;
+              const StepIcon = step.done
+                ? CheckCircle2
+                : isNext
+                  ? CircleDot
+                  : Circle;
+              const iconColor = step.done
+                ? toneColors(theme, "success").fg
+                : isNext
+                  ? colors.primary
+                  : colors.outline;
+              const stateLabel = step.done
+                ? translateKey(en.common.done, "common.done")
+                : isNext
+                  ? translateKey(en.common.next, "common.next")
+                  : translateKey(en.equb.overviewtsx.upcoming);
+              return (
+                <ListRow
+                  key={step.key}
+                  title={step.label}
+                  accessibilityLabel={`${i18n.t(step.label)}, ${i18n.t(stateLabel)}`}
+                  onPress={() => navigateToStep(step)}
+                  highlighted={isNext}
+                  dense
+                  last={index === flowSteps.length - 1}
+                  leading={<StepIcon size={20} color={iconColor} />}
+                  trailing={
+                    isNext ? (
+                      <Pill label={stateLabel} tone="primary" />
+                    ) : undefined
+                  }
+                />
+              );
+            })}
+          </View>
+        </Card>
+
+        {reconciliationSummary ? (
+          <Card style={overviewStyles.compactCard}>
+            <View style={overviewStyles.reconRow}>
+              <IconTile icon={ClipboardCheck} tone="neutral" size={32} />
+              <View style={overviewStyles.reconText}>
                 <Text
                   disableTranslation
                   style={[
-                    overviewStyles.stepBadgeText,
-                    {
-                      color:
-                        index === 0
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant,
-                    },
+                    overviewStyles.reconTitle,
+                    { color: colors.onSurface },
                   ]}
                 >
-                  {index === 0
-                    ? translateKey(en.onboarding.next, "onboarding.next")
-                    : "Upcoming"}
+                  {translateKey(en.equb.overviewtsx.latestReconciliation)}
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[
+                    overviewStyles.reconBody,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {reconciliationSummary}
                 </Text>
               </View>
-              <ChevronRight size={16} color={colors.onSurfaceVariant} />
-            </TouchableOpacity>
-          ))
-        ) : (
-          <Text
-            disableTranslation
-            style={[
-              overviewStyles.stepsComplete,
-              { color: colors.onSurfaceVariant },
-            ]}
-          >
-            {translateKey(en.equb.overviewtsx.allStepsAreComplete)}
-          </Text>
-        )}
-        {reconciliationSummary ? (
-          <InfoRow
-            label={translateKey(en.equb.overviewtsx.latestReconciliation)}
-            value={reconciliationSummary}
-          />
+            </View>
+          </Card>
         ) : null}
-      </View>
+      </HeroOverlap>
     </ScrollView>
   );
 }

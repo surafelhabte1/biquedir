@@ -93,7 +93,9 @@ export default function EdirTabsLayout() {
             tabBarAccessibilityLabel: i18n.t(
               translateKey(en.edir.financialregister.incomeAndExpenses),
             ),
-            tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
+            tabBarIcon: ({ color, size }) => (
+              <Wallet color={color} size={size} />
+            ),
           }}
         />
         <Tabs.Screen
