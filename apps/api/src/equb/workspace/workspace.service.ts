@@ -4463,6 +4463,17 @@ export class EqubWorkspaceService {
         // The wheel spins in the browser, so the result is re-checked here before it counts.
         // UPFRONT draws the full order on day one, so payment is not required to select.
         const winner = await this.requireEligiblePosition(tx, tenant, cycleId, round, data.positionNumber, upfront);
+        if (!upfront) {
+          // The last position left takes the final pot, so every position (including
+          // those that already won) must have paid this round in full first.
+          const standings = await this.positionStandings(tx, tenant, cycleId, round);
+          const remaining = standings.filter((row) => row.reason !== "ALREADY_WON");
+          const unpaid = standings.filter((row) => Number(row.outstandingAmount) > 0);
+          if (remaining.length === 1 && unpaid.length > 0)
+            throw new ConflictException(
+              `Every member must pay round ${round} before the last member can receive it. ${unpaid.length} still to pay.`,
+            );
+        }
         const pot = await this.potAmount(tx, tenant, cycleId, cycle.snapshot.rules.contributionAmount);
 
         if (payoutId) {
