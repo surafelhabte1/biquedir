@@ -1,25 +1,30 @@
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
-import { StaticSelect } from "@/src/components/common/static-select";
+import Button from "@/src/components/ui/button";
 import {
-  FormWrapper,
-  type FieldConfig,
-} from "@/src/components/forms/form-wrapper";
-import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+  AmountInput,
+  BoxInput,
+  FieldError,
+  FieldLabel,
+  PaymentMethodSegment,
+} from "../collection/collection-payment-form";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { useQueryClient } from "@tanstack/react-query";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm } from "react-hook-form";
 import type { PayoutDetail } from "../../../../../../packages/contracts/src/equb";
 import { SavingPaymentMethods } from "../../../../../../packages/validation/src/equb";
 import { useState } from "react";
-import { View } from "react-native";
-import { Text } from "@/src/components/ui/text";
-import { scale } from "react-native-size-matters";
-import { useTheme } from "react-native-paper";
-import { payoutRecordsQueryKey, payoutRecordsPath, type PayoutScope } from "./payout-data";
-import { formatMoney } from "../workspace-shared";
+import { StyleSheet, View } from "react-native";
+import {
+  payoutRecordsQueryKey,
+  payoutRecordsPath,
+  type PayoutScope,
+} from "./payout-data";
 import { z } from "zod";
 import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 import { translateKey } from "@/i18n/translationUtil";
 
 type DisbursementValues = {
@@ -29,16 +34,28 @@ type DisbursementValues = {
   evidence: string;
 };
 
+// Segment labels are translation keys; the segment's Text translates them.
 const paymentMethodOptions = [
+  {
+    value: "MOBILE_TRANSFER",
+    label: translateKey(en.edir.contributions.mobileTransfer),
+  },
   { value: "CASH", label: translateKey(en.common.cash, "common.cash") },
-  { value: "MOBILE_TRANSFER", label: translateKey(en.edir.contributions.mobileTransfer) },
-  { value: "BRANCH_TRANSFER", label: translateKey(en.edir.contributions.branchTransfer) },
+  {
+    value: "BRANCH_TRANSFER",
+    label: translateKey(en.edir.contributions.branchTransfer),
+  },
 ];
 
 function disbursementSchema(available: number) {
   return z
     .object({
-      amount: z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, translateKey(en.edir.contributions.enterAValidAmount)),
+      amount: z
+        .string()
+        .regex(
+          /^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/,
+          translateKey(en.edir.contributions.enterAValidAmount),
+        ),
       paymentMethod: z.enum(SavingPaymentMethods),
       reference: z.string().trim().max(200),
       evidence: z.string(),
@@ -46,12 +63,30 @@ function disbursementSchema(available: number) {
     .superRefine((values, context) => {
       const amount = Number(values.amount);
       if (amount <= 0) {
-        context.addIssue({ code: "custom", path: ["amount"], message: translateKey(en.edir.contributions.enterAnAmountGreaterThanZero) });
+        context.addIssue({
+          code: "custom",
+          path: ["amount"],
+          message: translateKey(
+            en.edir.contributions.enterAnAmountGreaterThanZero,
+          ),
+        });
       } else if (amount > available) {
-        context.addIssue({ code: "custom", path: ["amount"], message: translateKey(en.equb.payouts.theAmountExceedsWhatHasBeenCollectedAndNotPaidOut) });
+        context.addIssue({
+          code: "custom",
+          path: ["amount"],
+          message: translateKey(
+            en.equb.payouts.theAmountExceedsWhatHasBeenCollectedAndNotPaidOut,
+          ),
+        });
       }
       if (values.paymentMethod !== "CASH" && !values.reference.trim()) {
-        context.addIssue({ code: "custom", path: ["reference"], message: translateKey(en.equb.collection.enterTheTransactionReferenceForATransfer) });
+        context.addIssue({
+          code: "custom",
+          path: ["reference"],
+          message: translateKey(
+            en.equb.collection.enterTheTransactionReferenceForATransfer,
+          ),
+        });
       }
     });
 }
@@ -67,7 +102,6 @@ export function PayoutDisbursementForm({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
@@ -75,44 +109,19 @@ export function PayoutDisbursementForm({
     0,
     Number(detail.collectedAmount) - Number(detail.paidAmount),
   );
-  const fields: FieldConfig<DisbursementValues>[] = [
-    {
-      name: "amount",
-      element: TextInput,
-      props: {
-        label: translateKey(en.edir.eventsupport.paymentAmountEtb, "edir.eventsupport.paymentAmountEtb"),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
+  const fullAmount = String(Number(available.toFixed(4)));
+  const { control, handleSubmit, setValue, watch } =
+    useForm<DisbursementValues>({
+      resolver: zodResolver(disbursementSchema(available)),
+      defaultValues: {
+        amount: fullAmount,
+        paymentMethod: "CASH",
+        reference: "",
+        evidence: "",
       },
-    },
-    {
-      name: "paymentMethod",
-      element: StaticSelect,
-      props: {
-        label: translateKey(en.edir.contributions.paymentMethod),
-        placeholder: translateKey(en.equb.collection.choosePaymentMethod),
-        options: paymentMethodOptions,
-      },
-    },
-    {
-      name: "reference",
-      element: TextInput,
-      props: {
-        label: translateKey(en.edir.financialregister.transactionReference),
-        mode: textInputMode.OUTLINE,
-        maxLength: 200,
-      },
-      dependsOn: "paymentMethod",
-      showIf: (method) => method !== "CASH",
-    },
-    {
-      name: "evidence",
-      element: EvidenceUploadField,
-      props: { tenantId: scope.tenantId, onUploadingChange: setUploadingEvidence },
-      dependsOn: "paymentMethod",
-      showIf: (method) => method !== "CASH",
-    },
-  ];
+    });
+  const isTransfer = watch("paymentMethod") !== "CASH";
+  const busy = saving || uploadingEvidence;
 
   async function save(values: DisbursementValues) {
     setSaving(true);
@@ -124,19 +133,32 @@ export function PayoutDisbursementForm({
           data: {
             amount: values.amount,
             paymentMethod: values.paymentMethod,
-            ...(values.reference.trim() ? { reference: values.reference.trim() } : {}),
+            ...(values.reference.trim()
+              ? { reference: values.reference.trim() }
+              : {}),
             ...(values.evidence ? { evidence: values.evidence } : {}),
           },
         },
       );
-      await queryClient.invalidateQueries({ queryKey: payoutRecordsQueryKey(scope) });
-      Toast.show({ type: "success", text1: translateKey(en.equb.collection.paymentRecorded) });
+      await queryClient.invalidateQueries({
+        queryKey: payoutRecordsQueryKey(scope),
+      });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.collection.paymentRecorded),
+      });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotRecordPayment),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
@@ -144,35 +166,109 @@ export function PayoutDisbursementForm({
   }
 
   return (
-    <FormWrapper<DisbursementValues>
-      headerTitle={translateKey(en.equb.reconciliationandclosetsx.recordPayout)}
-      headerShown={false}
-      defaultValues={{
-        amount: String(Number(available.toFixed(4))),
-        paymentMethod: "CASH",
-        reference: "",
-        evidence: "",
-      }}
-      schema={disbursementSchema(available)}
-      fields={fields}
-      topElement={
-        <View style={{ padding: 12, borderRadius: 10, backgroundColor: colors.surfaceVariant }}>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(12) }}>
-            {formatMoney(String(available), detail.currency)} {translateKey(
-              en.equb.payouts.collectedAndNotYetPaidOut,
-            )}
-          </Text>
-        </View>
-      }
-      buttonTitle={translateKey(en.edir.contributions.recordPayment)}
-      cancelButtonTitle={translateKey(en.equb.payout.back, "equb.payout.back")}
-      onCancel={onCancel}
-      submitButtonPosition="footer"
-      loading={saving || uploadingEvidence}
-      disabled={saving || uploadingEvidence}
-      onSubmit={(values) => void save(values)}
-      onSuccess={() => {}}
-      onError={() => {}}
-    />
+    <View style={styles.form}>
+      <Controller
+        control={control}
+        name="amount"
+        render={({ field, fieldState }) => (
+          <View>
+            <FieldLabel>
+              {i18n.t(translateKey(en.edir.eventsupport.paymentAmount))}
+            </FieldLabel>
+            <AmountInput
+              value={field.value}
+              onChangeText={field.onChange}
+              currency={detail.currency}
+              fullLabel={i18n.t(translateKey(en.equb.payouts.max))}
+              onFull={() =>
+                setValue("amount", fullAmount, { shouldValidate: true })
+              }
+              error={Boolean(fieldState.error)}
+            />
+            <FieldError message={fieldState.error?.message} />
+          </View>
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="paymentMethod"
+        render={({ field, fieldState }) => (
+          <PaymentMethodSegment
+            label={i18n.t(translateKey(en.edir.contributions.paymentMethod))}
+            options={paymentMethodOptions}
+            value={field.value}
+            onChangeText={field.onChange}
+            errorMessage={fieldState.error?.message}
+          />
+        )}
+      />
+
+      {isTransfer ? (
+        <Controller
+          control={control}
+          name="reference"
+          render={({ field, fieldState }) => (
+            <View>
+              <FieldLabel>
+                {i18n.t(
+                  translateKey(en.edir.financialregister.transactionReference),
+                )}
+              </FieldLabel>
+              <BoxInput
+                value={field.value}
+                onChangeText={field.onChange}
+                maxLength={200}
+                error={Boolean(fieldState.error)}
+              />
+              <FieldError message={fieldState.error?.message} />
+            </View>
+          )}
+        />
+      ) : null}
+
+      {isTransfer ? (
+        <Controller
+          control={control}
+          name="evidence"
+          render={({ field, fieldState }) => (
+            <EvidenceUploadField
+              tenantId={scope.tenantId}
+              onUploadingChange={setUploadingEvidence}
+              value={field.value}
+              onChangeText={field.onChange}
+              error={Boolean(fieldState.error)}
+              errorMessage={fieldState.error?.message}
+            />
+          )}
+        />
+      ) : null}
+
+      <View style={styles.footer}>
+        <Button
+          title={translateKey(en.edir.contributions.recordPayment)}
+          onPress={handleSubmit((values) => void save(values))}
+          loading={busy}
+          disabled={busy}
+          style={styles.footerButton}
+        />
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  form: {
+    gap: 14,
+    paddingTop: 4,
+  },
+  footer: {
+    flexDirection: "row",
+    gap: 10,
+    paddingTop: 2,
+  },
+  footerButton: {
+    flex: 1,
+    marginBottom: 0,
+  },
+});

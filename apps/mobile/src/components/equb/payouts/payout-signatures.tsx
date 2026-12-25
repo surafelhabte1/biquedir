@@ -1,9 +1,10 @@
-import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import type { PayoutSignatureSlot } from "../../../../../../packages/contracts/src/equb";
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { OtpInput, type OtpInputRef } from "react-native-otp-entry";
+import { StyleSheet, View } from "react-native";
+import { CheckCircle2, Clock, UserX } from "lucide-react-native";
+import { Banner, IconTile, Pill } from "@/src/components/ui/design-kit";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { payoutStatusLabel } from "./payout-card";
@@ -22,123 +23,193 @@ export function PayoutSignatures({
   finished,
   busy,
   codes,
-  onRequestCodes,
   onSign,
 }: {
   signatures: PayoutSignatureSlot[];
   finished: boolean;
   busy: boolean;
   codes?: Array<{ role: string; code: string; label: string }>;
-  onRequestCodes: () => void;
   onSign: (role: string, code: string) => Promise<boolean>;
 }) {
   const { colors } = useTheme();
   const [values, setValues] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!codes?.length) return;
-    setValues((current) => {
-      const next = { ...current };
-      for (const { role, code } of codes) next[role] = code;
-      return next;
-    });
-  }, [codes]);
   const fullySigned =
     signatures.length > 0 && signatures.every((slot) => slot.signed);
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 8 }}>
       {!finished && !fullySigned ? (
-        <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-          {translateKey(en.equb.payouts.allAssignedRolesMustSignBeforeThePotCanBeHandedOver)}
-        </Text>
+        <Banner
+          compact
+          tone="warning"
+          message={translateKey(
+            en.equb.payouts.allAssignedRolesMustSignBeforeThePotCanBeHandedOver,
+          )}
+        />
       ) : null}
-      {signatures.map((slot) => (
+      {signatures.map((slot, index) => (
         <View
           key={slot.role}
           style={{
-            borderBottomWidth: 1,
+            borderBottomWidth:
+              index === signatures.length - 1 ? 0 : StyleSheet.hairlineWidth,
             borderBottomColor: colors.outlineVariant,
-            paddingBottom: 10,
-            gap: 4,
+            paddingVertical: 6,
+            paddingHorizontal: 4,
+            gap: 8,
           }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-            <Text disableTranslation style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(12) }}>
-              {roleLabels[slot.role] ?? payoutStatusLabel(slot.role)}
-            </Text>
-            <Text disableTranslation style={{ color: slot.signed ? colors.primary : colors.onSurfaceVariant, fontSize: scale(10) }}>
-              {slot.signed ? "Signed" : slot.assigned ? translateKey(
-                en.equb.payouts.notSigned,
-              ) : "Unassigned"}
-            </Text>
-          </View>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-            {slot.label ?? (slot.codeIssued ? translateKey(
-              en.equb.payouts.noOneHoldsThisRole,
-            ) : translateKey(
-              en.equb.payouts.noSignatoryAssigned,
-            ))}
-          </Text>
-          {!slot.signed && slot.assigned && slot.codeIssued && !finished ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <TextInput
-                  label={translateKey(en.equb.payouts.sixDigitCode)}
-                  mode={textInputMode.OUTLINE}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  value={values[slot.role] ?? ""}
-                  onChangeText={(code) =>
-                    setValues((current) => ({ ...current, [slot.role]: code.replace(/\D/g, "") }))
-                  }
-                />
-              </View>
-              <Button
-                title={translateKey(en.equb.payouts.sign, "equb.payouts.sign")}
-                onPress={() => {
-                  void onSign(slot.role, values[slot.role] ?? "")
-                    .then((signed) => {
-                      if (signed) {
-                        setValues((current) => ({
-                          ...current,
-                          [slot.role]: "",
-                        }));
-                      }
-                    });
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <IconTile
+              icon={slot.signed ? CheckCircle2 : slot.assigned ? Clock : UserX}
+              tone={
+                slot.signed ? "success" : slot.assigned ? "warning" : "neutral"
+              }
+              size={32}
+            />
+            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <Text
+                disableTranslation
+                style={{
+                  color: colors.onSurface,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                  fontSize: scale(12),
                 }}
-                mode={buttonMode.OUTLINE}
-                tranparent
-                textColor={colors.primary}
-                disabled={busy || (values[slot.role] ?? "").length !== 6}
-                style={{ width: 96, marginBottom: 0 }}
-                contentStyle={{ height: 44 }}
-              />
+              >
+                {roleLabels[slot.role] ?? payoutStatusLabel(slot.role)}
+              </Text>
+              <Text
+                disableTranslation
+                numberOfLines={2}
+                style={{
+                  color: colors.onSurfaceVariant,
+                  fontSize: scale(10.5),
+                }}
+              >
+                {slot.label ??
+                  (slot.codeIssued
+                    ? translateKey(en.equb.payouts.noOneHoldsThisRole)
+                    : translateKey(en.equb.payouts.noSignatoryAssigned))}
+              </Text>
             </View>
+            <Pill
+              tone={
+                slot.signed ? "success" : slot.assigned ? "warning" : "neutral"
+              }
+              label={
+                slot.signed
+                  ? "Signed"
+                  : slot.assigned
+                    ? translateKey(en.equb.payouts.notSigned)
+                    : "Unassigned"
+              }
+            />
+          </View>
+          {!slot.signed && slot.assigned && slot.codeIssued && !finished ? (
+            <SignatureCodeInput
+              value={values[slot.role] ?? ""}
+              disabled={busy}
+              onChange={(code) =>
+                setValues((current) => ({ ...current, [slot.role]: code }))
+              }
+              onComplete={(code) => {
+                // Signs as soon as the sixth digit is typed; a wrong code is
+                // cleared so it can be entered again.
+                void onSign(slot.role, code).then(() =>
+                  setValues((current) => ({ ...current, [slot.role]: "" })),
+                );
+              }}
+            />
           ) : null}
         </View>
       ))}
-      {!finished && !fullySigned ? (
-        <Button
-          title={codes ? "Reissue codes" : "Request codes"}
-          onPress={onRequestCodes}
-          mode={buttonMode.OUTLINE}
-          tranparent
-          textColor={colors.primary}
-          disabled={busy}
-          style={{ marginBottom: 0 }}
-        />
-      ) : null}
       {codes?.length ? (
-        <View style={{ gap: 4, padding: 10, borderRadius: 8, backgroundColor: colors.surfaceVariant }}>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-            {translateKey(en.equb.payouts.codesAreShownHereUntilMessagingIsConfigured)}
+        <View
+          style={{
+            gap: 2,
+            padding: 10,
+            borderRadius: 12,
+            backgroundColor: colors.surfaceVariant,
+          }}
+        >
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
+          >
+            {translateKey(
+              en.equb.payouts.codesAreShownHereUntilMessagingIsConfigured,
+            )}
           </Text>
           {codes.map((entry) => (
-            <Text key={entry.role} disableTranslation style={{ color: colors.onSurface, fontSize: scale(11) }}>
+            <Text
+              key={entry.role}
+              disableTranslation
+              style={{ color: colors.onSurface, fontSize: scale(11) }}
+            >
               {roleLabels[entry.role] ?? entry.role}: {entry.code}
             </Text>
           ))}
         </View>
       ) : null}
     </View>
+  );
+}
+
+// Six boxed digits; follows `value` when it changes from outside
+// (cleared after each signing attempt).
+function SignatureCodeInput({
+  value,
+  disabled,
+  onChange,
+  onComplete,
+}: {
+  value: string;
+  disabled?: boolean;
+  onChange: (code: string) => void;
+  onComplete: (code: string) => void;
+}) {
+  const { colors } = useTheme();
+  const ref = useRef<OtpInputRef>(null);
+  const typed = useRef(value);
+  useEffect(() => {
+    if (value === typed.current) return;
+    typed.current = value;
+    if (value) ref.current?.setValue(value);
+    else ref.current?.clear();
+  }, [value]);
+  return (
+    <OtpInput
+      ref={ref}
+      numberOfDigits={6}
+      type="numeric"
+      blurOnFilled
+      disabled={disabled}
+      onTextChange={(text) => {
+        const code = text.replace(/\D/g, "").slice(0, 6);
+        // Ignore the echo of a value set from outside.
+        if (code === typed.current) return;
+        typed.current = code;
+        onChange(code);
+        if (code.length === 6) onComplete(code);
+      }}
+      theme={{
+        containerStyle: { gap: 6 },
+        pinCodeContainerStyle: {
+          flex: 1,
+          width: undefined,
+          height: 38,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: colors.outline,
+          backgroundColor: colors.surface,
+        },
+        focusedPinCodeContainerStyle: { borderColor: colors.primary },
+        pinCodeTextStyle: {
+          color: colors.onSurface,
+          fontSize: scale(14),
+          fontFamily: "PlusJakartaSansBold",
+        },
+        focusStickStyle: { backgroundColor: colors.primary, height: 18 },
+      }}
+    />
   );
 }

@@ -1,22 +1,24 @@
-import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { useQuery } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Check, SlidersHorizontal } from "lucide-react-native";
+import { ActivityIndicator, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type {
   EqubCycle,
   EqubParticipationExitSettlement,
   PayoutRow,
 } from "../../../../../../packages/contracts/src/equb";
-import {
-  formatMoney,
-  SectionTitle,
-  WorkspaceMessage,
-} from "../workspace-shared";
+import { formatMoney, WorkspaceMessage } from "../workspace-shared";
 import { PayoutCard, payoutRowStatus } from "./payout-card";
 import {
   fetchPayoutTable,
@@ -28,6 +30,7 @@ import { useState } from "react";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
+import { Chips, Pill, SearchField } from "@/src/components/ui/design-kit";
 
 type PayoutListItem = {
   id: string;
@@ -88,13 +91,15 @@ export function PayoutsScreen({
   canRead: boolean;
   canManage: boolean;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
   );
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [methodFilter, setMethodFilter] = useState("ALL");
 
   const scope: PayoutScope | undefined =
     cycle && tenantId && workspaceId
@@ -178,167 +183,420 @@ export function PayoutsScreen({
     });
   }
 
-  return (
-    <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 10 }}>
-        <SectionTitle eyebrow={i18n.t(translateKey(en.equb.equbPAYOUTS))} />
-        {settlements.length ? (
-          <View style={{ gap: 8 }}>
-            <Text
-              disableTranslation
-              style={{
-                color: colors.onSurface,
-                fontFamily: "PlusJakartaSansSemiBold",
-                fontSize: scale(13),
-              }}
-            >
-              {i18n.t(translateKey(en.equb.payouts.savingsToReturn))}
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {settlements.map((settlement) => (
-                <View
-                  key={settlement.exitSettlementId}
+  const q = search.trim().toLowerCase();
+  const visible = items.filter(
+    (item) =>
+      (statusFilter === "ALL" || item.status === statusFilter) &&
+      (methodFilter === "ALL" || item.row.decision === methodFilter) &&
+      (!q || item.searchText.toLowerCase().includes(q)),
+  );
+  const dueCount = settlements.filter((s) => s.status === "DUE").length;
+  const statusOptions = [
+    { value: "ALL", label: i18n.t(translateKey(en.common.all)) },
+    ...singleSelectFilterGroups[0]!.options,
+  ];
+  const methodOptions = [
+    { value: "ALL", label: i18n.t(translateKey(en.common.all)) },
+    ...singleSelectFilterGroups[1]!.options,
+  ];
+
+  function openMethodFilter() {
+    openBottomSheet({
+      title: i18n.t(
+        translateKey(en.equb.payouts.method, "equb.payouts.method"),
+      ),
+      snapPoints: "auto",
+      showCloseIcon: true,
+      containerStyle: {
+        header: { paddingHorizontal: 0 },
+        body: { paddingHorizontal: 20, paddingBottom: 24 },
+      },
+      content: (
+        <View>
+          {methodOptions.map((option) => {
+            const selected = option.value === methodFilter;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => {
+                  setMethodFilter(option.value);
+                  closeBottomSheet();
+                }}
+                style={[
+                  styles.option,
+                  {
+                    backgroundColor: selected
+                      ? colors.primaryContainer
+                      : "transparent",
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
                   style={[
-                    styles.settlement,
+                    styles.optionText,
                     {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.outline,
+                      color: selected ? colors.primary : colors.onSurface,
+                      fontFamily: selected
+                        ? "PlusJakartaSansBold"
+                        : "PlusJakartaSansMedium",
                     },
                   ]}
                 >
-                  <Text
-                    disableTranslation
-                    numberOfLines={1}
-                    style={{
-                      color: colors.onSurface,
-                      fontFamily: "PlusJakartaSansSemiBold",
-                      fontSize: scale(11),
-                    }}
-                  >
-                    {settlement.memberName}
-                  </Text>
-                  <Text
-                    disableTranslation
-                    style={{
-                      color: colors.onSurfaceVariant,
-                      fontSize: scale(10),
-                    }}
-                  >
-                    {i18n.t(
-                      translateKey(en.equb.payouts.position),
-                      "equb.payouts.position",
-                    )}
-                    {settlement.positions.length === 1 ? "" : "s"}{" "}
-                    {settlement.positions.join(", ")} ·{" "}
-                    {formatMoney(settlement.amount, settlement.currency)}
-                  </Text>
-                  {settlement.status === "DUE" && canManage ? (
-                    <Button
-                      title={i18n.t(translateKey(en.equb.payouts.recordReturn))}
-                      onPress={() => openReturnForm(settlement)}
-                      mode={buttonMode.OUTLINE}
-                      tranparent
-                      textColor={colors.primary}
-                      style={{ marginBottom: 0 }}
-                      contentStyle={{ height: 40 }}
-                    />
-                  ) : (
-                    <Text
-                      disableTranslation
-                      style={{
-                        color: colors.onSurfaceVariant,
-                        fontSize: scale(10),
-                      }}
-                    >
-                      {settlement.status === "PAID"
-                        ? i18n.t(translateKey(en.edir.contributions.paid3))
-                        : i18n.t(translateKey(en.equb.payouts.toReturn))}
-                    </Text>
-                  )}
-                </View>
-              ))}
-            </ScrollView>
+                  {option.label}
+                </Text>
+                {selected ? (
+                  <Check size={16} color={colors.primary} strokeWidth={2.5} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ),
+    });
+  }
+
+  const savingsCard = settlements.length ? (
+    <View
+      style={[
+        styles.savings,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <View style={styles.savingsHead}>
+        <Text
+          disableTranslation
+          style={[styles.savingsTitle, { color: colors.onSurface }]}
+        >
+          {i18n.t(translateKey(en.equb.payouts.savingsToReturn))}
+        </Text>
+        {dueCount ? (
+          <View
+            style={[
+              styles.countBadge,
+              { backgroundColor: colors.errorContainer },
+            ]}
+          >
+            <Text
+              disableTranslation
+              style={[styles.countText, { color: colors.error }]}
+            >
+              {dueCount}
+            </Text>
           </View>
         ) : null}
       </View>
-      <SearchableFilterListScreen<PayoutListItem>
-        items={items}
-        totalCount={items.length}
-        page={page}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={(nextPageSize) => {
-          setPageSize(nextPageSize);
-          setPage(1);
-        }}
-        loading={query.isLoading}
-        error={
-          query.error
-            ? i18n.t(translateKey(en.equb.payouts.failedToLoadPayouts))
-            : undefined
-        }
-        onRetry={() => void query.refetch()}
-        onSearch={() => setPage(1)}
-        clientSidePagination
-        title={i18n.t(
-          translateKey(en.equb.payouts.payouts, "equb.payouts.payouts"),
-        )}
-        itemLabel={i18n.t(translateKey(en.equb.payouts.payouts))}
-        searchPlaceholder={i18n.t(
-          translateKey(en.equb.payouts.searchWinnerRoundOrPosition),
-        )}
-        searchAccessibilityLabel={i18n.t(
-          translateKey(en.equb.payouts.searchPayoutRecords),
-        )}
-        clearSearchAccessibilityLabel={i18n.t(
-          translateKey(en.equb.payouts.clearPayoutSearch),
-        )}
-        filterLabel={i18n.t(translateKey(en.equb.payouts.payoutFilters))}
-        filterSheetTitle={i18n.t(
-          translateKey(en.equb.payouts.chooseStatusAndMethodFilters),
-        )}
-        singleSelectFilterGroups={singleSelectFilterGroups}
-        searchTextForItem={(item) => item.searchText}
-        matchesSingleSelectFilterGroups={(item, selected) => {
-          const status = selected.status ?? "ALL";
-          const method = selected.method ?? "ALL";
-          return (
-            (status === "ALL" || status === item.status) &&
-            (method === "ALL" || method === item.row.decision)
-          );
-        }}
-        renderItem={(item) => (
-          <PayoutCard
-            row={item.row}
-            onPress={() =>
-              router.push(
-                `/equb/payout/${encodeURIComponent(item.row.payoutId)}` as Href,
-              )
-            }
+      {settlements.map((settlement) => {
+        const amount = formatMoney(settlement.amount, settlement.currency);
+        return (
+          <View key={settlement.exitSettlementId} style={styles.savingsRow}>
+            <View
+              style={[
+                styles.avatar,
+                { backgroundColor: colors.primaryContainer },
+              ]}
+            >
+              <Text
+                disableTranslation
+                style={[styles.avatarText, { color: colors.primary }]}
+              >
+                {initials(settlement.memberName)}
+              </Text>
+            </View>
+            <View style={styles.savingsText}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.savingsName, { color: colors.onSurface }]}
+              >
+                {`${settlement.memberName} · ${settlement.positions
+                  .map((position) => `#${position}`)
+                  .join(", ")}`}
+              </Text>
+              <Text
+                disableTranslation
+                numberOfLines={2}
+                style={[styles.savingsMeta, { color: colors.onSurfaceVariant }]}
+              >
+                {settlement.status === "DUE"
+                  ? `${i18n.t(translateKey(en.equb.payouts.leftTheCycle))} · ${i18n.t(
+                      translateKey(en.equb.payouts.toReturnAmount),
+                      { amount, currency: settlement.currency },
+                    )}`
+                  : i18n.t(translateKey(en.equb.payouts.returnedAmount), {
+                      amount,
+                      currency: settlement.currency,
+                    })}
+              </Text>
+            </View>
+            {settlement.status === "DUE" && canManage ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => openReturnForm(settlement)}
+                android_ripple={{ color: "rgba(8, 126, 164, 0.12)" }}
+                style={[styles.returnButton, { borderColor: colors.outline }]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.returnText, { color: colors.onSurface }]}
+                >
+                  {i18n.t(translateKey(en.equb.payouts.recordReturn))}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pill
+                tone={settlement.status === "PAID" ? "success" : "warning"}
+                label={
+                  settlement.status === "PAID"
+                    ? i18n.t(translateKey(en.edir.contributions.paid3))
+                    : i18n.t(translateKey(en.equb.payouts.toReturn))
+                }
+              />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  ) : null;
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.toolbar}>
+        <View style={styles.searchRow}>
+          <SearchField
+            value={search}
+            onChangeText={setSearch}
+            placeholder={i18n.t(
+              translateKey(en.equb.payouts.searchWinnerRoundOrPosition),
+            )}
           />
-        )}
-        emptyTitle={i18n.t(translateKey(en.equb.payouts.noWinnerPayoutsYet))}
-        emptyMessage={i18n.t(
-          translateKey(en.equb.payouts.drawAWinnerToOpenAPayout),
-        )}
-        noResultsMessage={i18n.t(
-          translateKey(en.equb.payouts.noPayoutsMatchTheCurrentSearchOrFilter),
-        )}
-      />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t(
+              translateKey(en.equb.payouts.payoutFilters),
+            )}
+            onPress={openMethodFilter}
+            android_ripple={{ color: "rgba(8, 126, 164, 0.12)" }}
+            style={[
+              styles.filterButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor:
+                  methodFilter === "ALL" ? colors.outline : colors.primary,
+              },
+            ]}
+          >
+            <SlidersHorizontal size={18} color={colors.onSurface} />
+            {methodFilter !== "ALL" ? (
+              <View
+                style={[styles.filterDot, { backgroundColor: colors.primary }]}
+              />
+            ) : null}
+          </Pressable>
+        </View>
+        <Chips
+          options={statusOptions}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
+      </View>
+
+      {query.isLoading ? (
+        <ActivityIndicator style={styles.loading} color={colors.primary} />
+      ) : query.error ? (
+        <View style={styles.message}>
+          <Text
+            disableTranslation
+            style={[styles.messageText, { color: colors.onSurfaceVariant }]}
+          >
+            {i18n.t(translateKey(en.equb.payouts.failedToLoadPayouts))}
+          </Text>
+          <Button
+            title={i18n.t(translateKey(en.common.tryAgain, "common.tryAgain"))}
+            onPress={() => void query.refetch()}
+            mode={buttonMode.OUTLINE}
+            tranparent
+            textColor={colors.primary}
+            style={{ marginBottom: 0 }}
+          />
+        </View>
+      ) : (
+        <FlatList
+          data={visible}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <PayoutCard
+              row={item.row}
+              onPress={() =>
+                router.push(
+                  `/equb/payout/${encodeURIComponent(item.row.payoutId)}` as Href,
+                )
+              }
+            />
+          )}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={query.isRefetching}
+              onRefresh={() => void query.refetch()}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.message}>
+              <Text
+                disableTranslation
+                style={[styles.messageTitle, { color: colors.onSurface }]}
+              >
+                {items.length
+                  ? i18n.t(
+                      translateKey(
+                        en.equb.payouts.noPayoutsMatchTheCurrentSearchOrFilter,
+                      ),
+                    )
+                  : i18n.t(translateKey(en.equb.payouts.noWinnerPayoutsYet))}
+              </Text>
+              {items.length ? null : (
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.messageText,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {i18n.t(
+                    translateKey(en.equb.payouts.drawAWinnerToOpenAPayout),
+                  )}
+                </Text>
+              )}
+            </View>
+          }
+          ListFooterComponent={savingsCard ?? undefined}
+        />
+      )}
     </View>
   );
 }
 
+const initials = (name: string) =>
+  name
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "?";
+
 const styles = StyleSheet.create({
-  settlement: {
-    width: 260,
+  screen: { flex: 1 },
+  toolbar: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  filterButton: {
+    width: 46,
+    height: 46,
     borderWidth: 1,
     borderRadius: 12,
-    padding: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  filterDot: {
+    position: "absolute",
+    top: 9,
+    right: 9,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  list: {
+    paddingHorizontal: 12,
+    paddingBottom: 20,
     gap: 6,
   },
+  loading: { marginTop: 32 },
+  message: {
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+  },
+  messageTitle: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+    textAlign: "center",
+  },
+  messageText: { fontSize: scale(11.5), textAlign: "center" },
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  optionText: { fontSize: scale(13) },
+  savings: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 12,
+  },
+  savingsHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  savingsTitle: {
+    fontSize: scale(13.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  countBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  savingsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  savingsText: { flex: 1, minWidth: 0, gap: 1 },
+  savingsName: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  savingsMeta: { fontSize: scale(10.5) },
+  returnButton: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
+  },
+  returnText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansSemiBold" },
 });

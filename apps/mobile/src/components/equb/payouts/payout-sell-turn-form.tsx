@@ -1,5 +1,8 @@
 import i18n from "@/i18n";
-import { StaticSelect } from "@/src/components/common/static-select";
+import { ArrowLeft, Repeat } from "lucide-react-native";
+import { PenaltyMemberSelectionScreen } from "@/src/components/edir/contributions/penalty-member-selection-screen";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import { FormSummaryCard } from "@/src/components/ui/design-kit";
 import {
   FormWrapper,
   type FieldConfig,
@@ -12,11 +15,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import type { PayoutDetail } from "../../../../../../packages/contracts/src/equb";
-import { useState } from "react";
-import { View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { useRef, useState } from "react";
+import { Dimensions, StyleSheet, View } from "react-native";
+import { IconButton, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
+import { BuyerSheetSelect } from "./buyer-sheet-select";
 import {
   payoutBasePath,
   payoutRecordsQueryKey,
@@ -35,7 +39,7 @@ type AvailablePositions = {
   }>;
 };
 
-type SellTurnValues = {
+export type SellTurnValues = {
   targetPosition: string;
   buyAmount: string;
 };
@@ -59,15 +63,24 @@ const schema = z.object({
 export function PayoutSellTurnForm({
   scope,
   detail,
+  initialValues,
+  onReopen,
   onCancel,
   onSaved,
 }: {
   scope: PayoutScope;
   detail: PayoutDetail;
+  /** Values to restore when the form comes back from the buyer sheet. */
+  initialValues?: SellTurnValues;
+  /** Reopens this form in the app sheet with the given values. */
+  onReopen: (values: SellTurnValues) => void;
   onCancel: () => void;
   onSaved: () => void;
 }) {
   const { colors } = useTheme();
+  const valuesRef = useRef<SellTurnValues>(
+    initialValues ?? { targetPosition: "", buyAmount: "" },
+  );
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const base = payoutBasePath(scope);
@@ -164,25 +177,76 @@ export function PayoutSellTurnForm({
     );
   }
 
+  const buyerOptions = available.positions.map((position) => ({
+    value: String(position.positionNumber),
+    positionNumber: position.positionNumber,
+    name: [position.personName, ...(position.coMemberNames ?? [])].join(", "),
+  }));
+
+  // Swap the app sheet to the buyer list; Back or a pick swaps it back to
+  // this form with what was entered.
+  function openBuyerSheet() {
+    const back = (targetPosition?: string) =>
+      onReopen({
+        ...valuesRef.current,
+        ...(targetPosition ? { targetPosition } : {}),
+      });
+    useBottomSheetStore.getState().openBottomSheet({
+      title: (
+        <View style={sheetStyles.titleRow}>
+          <IconButton
+            accessibilityLabel={i18n.t(translateKey(en.equb.payout.back))}
+            icon={({ size, color }) => <ArrowLeft size={size} color={color} />}
+            size={18}
+            onPress={() => back()}
+            style={sheetStyles.back}
+          />
+          <Text
+            disableTranslation
+            style={[sheetStyles.title, { color: colors.onSurface }]}
+          >
+            {translateKey(en.equb.payouts.selectBuyer)}
+          </Text>
+        </View>
+      ),
+      snapPoints: "auto",
+      scrollableContent: false,
+      showCloseIcon: true,
+      containerStyle: {
+        header: { paddingHorizontal: 10 },
+        body: { paddingHorizontal: 10 },
+      },
+      children: (
+        <PenaltyMemberSelectionScreen
+          embedded
+          singleSelect
+          listMaxHeight={Dimensions.get("window").height * 0.5}
+          members={buyerOptions.map((option) => ({
+            membershipId: option.value,
+            memberNumber: String(option.positionNumber),
+            memberName: option.name,
+          }))}
+          selectedMembershipIds={
+            valuesRef.current.targetPosition
+              ? [valuesRef.current.targetPosition]
+              : []
+          }
+          confirmButtonLabel={translateKey(en.common.select)}
+          onConfirm={(ids) => back(ids[0])}
+        />
+      ),
+    });
+  }
+
   const fields: FieldConfig<SellTurnValues>[] = [
     {
       name: "targetPosition",
-      element: StaticSelect,
+      element: BuyerSheetSelect,
       props: {
         label: translateKey(en.equb.payouts.toBuyer),
         placeholder: translateKey(en.equb.payouts.selectBuyer),
-        menuSearch: {
-          placeholder: translateKey(en.equb.payouts.searchEligibleBuyers),
-          filterKey: "title",
-          emptyText: translateKey(en.equb.payouts.noEligiblePositionsMatch),
-        },
-        options: available.positions.map((position) => ({
-          value: String(position.positionNumber),
-          label: `#${position.positionNumber} · ${[
-            position.personName,
-            ...(position.coMemberNames ?? []),
-          ].join(", ")}`,
-        })),
+        options: buyerOptions,
+        onOpen: openBuyerSheet,
       },
     },
     {
@@ -204,27 +268,21 @@ export function PayoutSellTurnForm({
         value0: detail.period,
       })}
       headerShown={false}
-      defaultValues={{ targetPosition: "", buyAmount: "" }}
+      defaultValues={valuesRef.current}
+      onValuesChange={(values) => {
+        valuesRef.current = {
+          targetPosition: values.targetPosition ?? "",
+          buyAmount: values.buyAmount ?? "",
+        };
+      }}
       schema={schema}
       fields={fields}
       topElement={
-        <View style={{ gap: 5 }}>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-          >
-            {translateKey(en.equb.payouts.fromWinner)}
-          </Text>
-          <Text
-            disableTranslation
-            style={{
-              fontSize: scale(13),
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
-          >
-            #{available.seller.positionNumber} · {available.seller.personName}
-          </Text>
-        </View>
+        <FormSummaryCard
+          icon={Repeat}
+          label={translateKey(en.equb.payouts.fromWinner)}
+          title={`#${available.seller.positionNumber} · ${available.seller.personName}`}
+        />
       }
       buttonTitle={translateKey(en.equb.draw.confirmSale)}
       cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
@@ -238,3 +296,9 @@ export function PayoutSellTurnForm({
     />
   );
 }
+
+const sheetStyles = StyleSheet.create({
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  back: { margin: 0, marginLeft: -6 },
+  title: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+});

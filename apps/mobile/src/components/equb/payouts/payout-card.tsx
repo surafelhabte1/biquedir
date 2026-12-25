@@ -1,18 +1,35 @@
 import i18n from "@/i18n";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import type { PayoutRow } from "../../../../../../packages/contracts/src/equb";
 import { formatMoney } from "../workspace-shared";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  Tag,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react-native";
+import {
+  IconTile,
+  Pill,
+  ProgressBar,
+  type Tone,
+} from "@/src/components/ui/design-kit";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
 export function payoutRowStatus(row: PayoutRow) {
   if (row.finished) return "FINISHED";
   if (Number(row.paidAmount) > 0) return "PART_PAID";
-  if (row.signedCount >= 4) return "READY_TO_PAY";
+  // Every required signer has signed, nothing handed over yet.
+  if (
+    row.requiredSignatureCount > 0 &&
+    row.signedCount >= row.requiredSignatureCount
+  )
+    return "READY_TO_PAY";
   return "AWAITING_SIGNATURES";
 }
 
@@ -37,6 +54,19 @@ export function payoutMethodLabel(value: string) {
   return payoutStatusLabel(value);
 }
 
+const statusTones: Record<string, Tone> = {
+  FINISHED: "success",
+  PART_PAID: "primary",
+  READY_TO_PAY: "primary",
+  AWAITING_SIGNATURES: "warning",
+};
+
+const decisionIcons: Record<string, LucideIcon> = {
+  DRAWN: Trophy,
+  SOLD: Tag,
+  TRANSFERRED: ArrowLeftRight,
+};
+
 export function PayoutCard({
   row,
   onPress,
@@ -44,100 +74,105 @@ export function PayoutCard({
   row: PayoutRow;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const winner = row.winnerName
     ? [row.winnerName, ...row.winnerCoNames].join(", ")
-    : "No winner";
+    : i18n.t(translateKey(en.equb.payouts.noWinner));
+  const status = payoutRowStatus(row);
+  const tone = statusTones[status] ?? "neutral";
+  const pot = Number(row.potAmount);
+  const paidPercent = pot > 0 ? (Number(row.paidAmount) / pot) * 100 : 0;
+  const Icon = row.finished
+    ? CheckCircle2
+    : (decisionIcons[row.decision] ?? Trophy);
+  const iconTone: Tone = row.finished
+    ? "success"
+    : row.decision === "DRAWN"
+      ? "warning"
+      : "primary";
+  const position = row.winnerPosition
+    ? `${i18n.t(translateKey(en.equb.payouts.position))} #${row.winnerPosition}`
+    : null;
+  const how = row.finished
+    ? i18n.t(translateKey(en.equb.payouts.amountPaid), {
+        amount: formatMoney(row.paidAmount, row.currency),
+        currency: row.currency,
+      })
+    : row.decision === "SOLD" && row.transferredToName
+      ? i18n.t(translateKey(en.equb.payouts.soldTo), {
+          name: row.transferredToName,
+        })
+      : payoutStatusLabel(row.decision);
+  const paid = row.finished
+    ? null
+    : `${i18n.t(translateKey(en.edir.contributions.paid3))} ${formatMoney(row.paidAmount, row.currency)}`;
+  const subtitle = [position, how, paid].filter(Boolean).join(" · ");
+
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={i18n.t(translateKey(en.equb.openRoundValuePayout), {
         value0: row.period,
       })}
       onPress={onPress}
+      android_ripple={{ color: "rgba(8, 126, 164, 0.08)" }}
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
       ]}
     >
       <View style={styles.top}>
-        <Text
-          disableTranslation
-          style={[styles.round, { color: colors.onSurface }]}
-        >
-          {translateKey(en.equb.payouts.round, "equb.payouts.round")}{" "}
-          {row.period}
-        </Text>
-        <Text
-          disableTranslation
-          style={[
-            styles.status,
-            {
-              color: colors.primary,
-              backgroundColor: colors.primaryContainer,
-            },
-          ]}
-        >
-          {payoutStatusLabel(payoutRowStatus(row))}
-        </Text>
+        <IconTile icon={Icon} tone={iconTone} size={scale(32)} />
+        <View style={styles.heading}>
+          <Text
+            disableTranslation
+            numberOfLines={2}
+            style={[styles.winner, { color: colors.onSurface }]}
+          >
+            {`${i18n.t(translateKey(en.equb.payouts.round))} ${row.period} · ${winner}`}
+          </Text>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.details, { color: colors.onSurfaceVariant }]}
+          >
+            {subtitle}
+          </Text>
+        </View>
+        <Pill label={payoutStatusLabel(status)} tone={tone} />
       </View>
-      <Text
-        disableTranslation
-        numberOfLines={1}
-        style={[styles.winner, { color: colors.onSurface }]}
-      >
-        {winner}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.details, { color: colors.onSurfaceVariant }]}
-      >
-        {payoutStatusLabel(row.decision)} {translateKey(en.equb.payouts.pot)}{" "}
-        {formatMoney(row.potAmount, row.currency)}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.details, { color: colors.onSurfaceVariant }]}
-      >
-        {translateKey(en.edir.contributions.paid3)}{" "}
-        {formatMoney(row.paidAmount, row.currency)}{" "}
-        {translateKey(en.equb.payouts.collected)}{" "}
-        {formatMoney(row.collectedAmount, row.currency)}
-      </Text>
-    </TouchableOpacity>
+      {row.finished || status === "AWAITING_SIGNATURES" ? null : (
+        <ProgressBar percent={paidPercent} tone="primary" />
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 5,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+    overflow: "hidden",
   },
   top: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
+    gap: 10,
   },
-  round: {
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  status: {
-    overflow: "hidden",
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    fontSize: scale(9),
-    fontFamily: "PlusJakartaSansMedium",
+  heading: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   winner: {
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
   },
   details: {
-    fontSize: scale(10),
+    fontSize: scale(10.5),
   },
 });

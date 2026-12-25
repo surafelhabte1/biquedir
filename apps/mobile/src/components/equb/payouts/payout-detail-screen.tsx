@@ -1,4 +1,22 @@
 import i18n from "@/i18n";
+import {
+  formatDate,
+  toIsoTimestamp,
+} from "@/src/components/edir/contributions/types";
+
+// "Dec 24, 2026 / Tahsas 15, 2019": Gregorian first, then Ethiopian.
+function formatPaidDate(value?: string | null) {
+  if (!value) return "-";
+  const date = new Date(toIsoTimestamp(value));
+  if (Number.isNaN(date.getTime())) return formatDate(value);
+  const gregorian = new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeZone: "Africa/Addis_Ababa",
+  }).format(date);
+  return `${gregorian} / ${formatDate(value)}`;
+}
+import { Repeat } from "lucide-react-native";
+import { Banner, IconTile, Pill } from "@/src/components/ui/design-kit";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import { Index as Header } from "@/src/components/common/header";
 import Button, { buttonMode } from "@/src/components/ui/button";
@@ -24,7 +42,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scale } from "react-native-size-matters";
 import {
   formatMoney,
-  InfoRow,
   LoadingWorkspace,
   WorkspaceMessage,
 } from "../workspace-shared";
@@ -38,11 +55,14 @@ import {
 import { PayoutSignatures } from "./payout-signatures";
 import { PayoutSummary } from "./payout-summary";
 import { PayoutDisbursementForm } from "./payout-disbursement-form";
-import { PayoutSellTurnForm } from "./payout-sell-turn-form";
+import {
+  PayoutSellTurnForm,
+  type SellTurnValues,
+} from "./payout-sell-turn-form";
 import { EvidencePreview } from "@/src/components/edir/contributions/evidence-preview";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { payoutMethodLabel } from "./payout-card";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Copy } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
 import en from "@/i18n/locales/en.json";
@@ -55,13 +75,6 @@ const roleLabels: Record<string, string> = {
   COLLECTOR: "Collector",
 };
 
-function formatDate(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
-}
-
 async function copyPaymentReference(reference: string) {
   try {
     await Clipboard.setStringAsync(reference);
@@ -73,10 +86,7 @@ async function copyPaymentReference(reference: string) {
     Toast.show({
       type: "error",
       text1: translateKey(en.common.couldNotCopyToClipboard),
-      text2: getErrorMessage(
-        error,
-        translateKey(en.common.somethingWentWrong),
-      ),
+      text2: getErrorMessage(error, translateKey(en.common.somethingWentWrong)),
     });
   }
 }
@@ -192,11 +202,30 @@ export function PayoutDetailScreen({
 
   function openDisbursementForm() {
     if (!detail || !canManage) return;
+    const unpaid = Math.max(
+      0,
+      Number(detail.collectedAmount) - Number(detail.paidAmount),
+    );
     openBottomSheet({
       title: (
-        <Text disableTranslation>
-          {translateKey(en.equb.payouts.recordPaymentToWinner)}
-        </Text>
+        <View style={styles.sheetTitle}>
+          <Text
+            disableTranslation
+            style={[styles.sheetTitleText, { color: colors.onSurface }]}
+          >
+            {i18n.t(
+              translateKey(en.equb.reconciliationandclosetsx.recordPayout),
+            )}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.sheetSubtitle, { color: colors.onSurfaceVariant }]}
+          >
+            {i18n.t(translateKey(en.equb.payouts.amountCollectedNotPaidOut), {
+              amount: formatMoney(String(unpaid), detail.currency),
+            })}
+          </Text>
+        </View>
       ),
       snapPoints: "auto",
       children: (
@@ -211,13 +240,13 @@ export function PayoutDetailScreen({
         />
       ),
       containerStyle: {
-        header: { paddingHorizontal: 10 },
-        body: { paddingHorizontal: 10 },
+        header: { paddingHorizontal: 0 },
+        body: { paddingHorizontal: 20, paddingBottom: 24 },
       },
     });
   }
 
-  function openSellForm() {
+  function openSellForm(initialValues?: SellTurnValues) {
     if (!detail || !canManage) return;
     openBottomSheet({
       title: (
@@ -231,6 +260,8 @@ export function PayoutDetailScreen({
         <PayoutSellTurnForm
           scope={scope}
           detail={detail}
+          initialValues={initialValues}
+          onReopen={openSellForm}
           onCancel={closeBottomSheet}
           onSaved={() => {
             closeBottomSheet();
@@ -342,6 +373,9 @@ export function PayoutDetailScreen({
     hasSigned ||
     paid > 0 ||
     detail.finished;
+  const showRequestCodes =
+    showSignatureSection && !detail.finished && !fullySigned;
+  const showPayActions = showSignatureSection && !detail.finished && canManage;
   const allowKeepOrSell =
     detail.decision === "DRAWN" &&
     !detail.finished &&
@@ -352,7 +386,7 @@ export function PayoutDetailScreen({
     <View
       style={[
         styles.section,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
       ]}
     >
       <Text
@@ -366,20 +400,22 @@ export function PayoutDetailScreen({
           key={disbursement.fulfillmentId}
           style={[styles.payment, { borderBottomColor: colors.outlineVariant }]}
         >
-          <InfoRow
+          <PaymentRow
             label={i18n.t(translateKey(en.common.amount))}
             value={formatMoney(disbursement.amount, detail.currency)}
           />
-          <InfoRow
+          <PaymentRow
             label={i18n.t(translateKey(en.edir.contributions.datePaid))}
-            value={formatDate(disbursement.paidAt)}
+            value={formatPaidDate(disbursement.paidAt)}
           />
-          <InfoRow
+          <PaymentRow
             label={i18n.t(translateKey(en.edir.contributions.paymentMethod))}
-            value={i18n.t(translateKey(payoutMethodLabel(disbursement.paymentMethod)))}
+            value={i18n.t(
+              translateKey(payoutMethodLabel(disbursement.paymentMethod)),
+            )}
           />
           {disbursement.reference ? (
-            <InfoRow
+            <PaymentRow
               label={i18n.t(translateKey(en.common.reference))}
               value={disbursement.reference}
               rightAccessory={
@@ -399,7 +435,7 @@ export function PayoutDetailScreen({
             />
           ) : null}
           {disbursement.recordedBy ? (
-            <InfoRow
+            <PaymentRow
               label={i18n.t(translateKey(en.equb.collection.recordedBy))}
               value={disbursement.recordedBy}
             />
@@ -424,14 +460,12 @@ export function PayoutDetailScreen({
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       <Header
-        title={i18n.t(translateKey(en.equb.roundValuePayout), {
-          value0: detail.period,
-        })}
+        title={`${i18n.t(translateKey(en.equb.payout.payout, "equb.payout.payout"))} - ${i18n.t(translateKey(en.equb.payouts.round))} ${detail.period}`}
         onBackPress={onBack}
         showBackIcon
       />
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 14 }}
+        contentContainerStyle={{ padding: 12, paddingBottom: 20, gap: 8 }}
         showsVerticalScrollIndicator={false}
       >
         <PayoutSummary detail={detail} />
@@ -440,23 +474,30 @@ export function PayoutDetailScreen({
           <View
             style={[
               styles.callout,
-              { backgroundColor: colors.surface, borderColor: colors.outline },
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
             ]}
           >
-            <Text
-              disableTranslation
-              style={{
-                color: colors.onSurface,
-                fontFamily: "PlusJakartaSansSemiBold",
-                fontSize: scale(12),
-              }}
-            >
-              {translateKey(en.equb.payouts.doYouWantToSellThisTurn)}
-            </Text>
+            <View style={styles.calloutHeading}>
+              <IconTile icon={Repeat} tone="primary" size={38} />
+              <Text
+                disableTranslation
+                style={{
+                  flex: 1,
+                  color: colors.onSurface,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                  fontSize: scale(12),
+                }}
+              >
+                {translateKey(en.equb.payouts.doYouWantToSellThisTurn)}
+              </Text>
+            </View>
             <View style={styles.buttonRow}>
               <Button
                 title={translateKey(en.equb.payouts.sellTurn)}
-                onPress={openSellForm}
+                onPress={() => openSellForm()}
                 disabled={!canManage}
                 mode={buttonMode.OUTLINE}
                 tranparent
@@ -481,24 +522,32 @@ export function PayoutDetailScreen({
           <View
             style={[
               styles.section,
-              { backgroundColor: colors.surface, borderColor: colors.outline },
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
             ]}
           >
-            <Text
-              disableTranslation
-              style={[styles.sectionTitle, { color: colors.onSurface }]}
-            >
-              {translateKey(
-                en.equb.payouts.signatures,
-                "equb.payouts.signatures",
-              )}
-            </Text>
+            <View style={styles.sectionHeading}>
+              <Text
+                disableTranslation
+                style={[styles.sectionTitle, { color: colors.onSurface }]}
+              >
+                {translateKey(
+                  en.equb.payouts.signatures,
+                  "equb.payouts.signatures",
+                )}
+              </Text>
+              <Pill
+                tone={fullySigned ? "success" : "warning"}
+                label={`${detail.signatures.filter((slot) => slot.signed).length}/${detail.signatures.filter((slot) => slot.assigned).length}`}
+              />
+            </View>
             <PayoutSignatures
               signatures={detail.signatures}
               finished={detail.finished}
               busy={busy}
               codes={codes}
-              onRequestCodes={() => void requestCodes()}
               onSign={sign}
             />
           </View>
@@ -506,81 +555,152 @@ export function PayoutDetailScreen({
 
         {!detail.finished ? paymentDetails : null}
 
-        {showSignatureSection && !detail.finished && canManage ? (
-          <View style={styles.buttonRow}>
+        {showSignatureSection &&
+        fullySigned &&
+        available <= 0 &&
+        !detail.finished ? (
+          <Banner
+            message={translateKey(
+              en.equb.payouts
+                .everythingCollectedHasBeenPaidOutMoreCanBeHandedOverAsLateSavingsArrive,
+            )}
+          />
+        ) : null}
+
+        {detail.finished ? (
+          <Banner
+            tone="success"
+            message={translateKey(en.equb.payouts.payoutFinished)}
+          />
+        ) : null}
+        {detail.finished ? paymentDetails : null}
+      </ScrollView>
+      {showRequestCodes || showPayActions ? (
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+              paddingBottom: Math.max(insets.bottom, 12),
+            },
+          ]}
+        >
+          {showRequestCodes ? (
+            <Button
+              title={codes ? "Reissue codes" : "Request codes"}
+              onPress={() => void requestCodes()}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+              disabled={busy}
+              style={styles.actionButton}
+            />
+          ) : null}
+          {showPayActions ? (
             <Button
               title={paid > 0 ? "Add payment" : "Pay the winner"}
               onPress={openDisbursementForm}
               disabled={busy || !fullySigned || available <= 0}
               style={styles.actionButton}
             />
-            {paid > 0 ? (
-              <Button
-                title={translateKey(
-                  en.equb.payouts.finish,
-                  "equb.payouts.finish",
-                )}
-                onPress={confirmFinishPayout}
-                disabled={busy}
-                mode={buttonMode.OUTLINE}
-                tranparent
-                textColor={colors.primary}
-                style={styles.actionButton}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {showSignatureSection &&
-        fullySigned &&
-        available <= 0 &&
-        !detail.finished ? (
-          <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            {translateKey(
-              en.equb.payouts
-                .everythingCollectedHasBeenPaidOutMoreCanBeHandedOverAsLateSavingsArrive,
-            )}
-          </Text>
-        ) : null}
-
-        {detail.finished ? (
-          <Text
-            disableTranslation
-            style={{
-              color: colors.primary,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(11),
-            }}
-          >
-            {translateKey(en.equb.payouts.payoutFinished)}
-          </Text>
-        ) : null}
-        {detail.finished ? paymentDetails : null}
-      </ScrollView>
+          ) : null}
+          {showPayActions && paid > 0 ? (
+            <Button
+              title={translateKey(
+                en.equb.payouts.finish,
+                "equb.payouts.finish",
+              )}
+              onPress={confirmFinishPayout}
+              disabled={busy}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+              style={styles.actionButton}
+            />
+          ) : null}
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
+// Label on the left, value on the right.
+function PaymentRow({
+  label,
+  value,
+  rightAccessory,
+}: {
+  label: string;
+  value: string;
+  rightAccessory?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.paymentRow}>
+      <Text
+        disableTranslation
+        style={[styles.paymentLabel, { color: colors.onSurfaceVariant }]}
+      >
+        {label}
+      </Text>
+      <View style={styles.paymentValueWrap}>
+        <Text
+          disableTranslation
+          style={[styles.paymentValue, { color: colors.onSurface }]}
+        >
+          {value}
+        </Text>
+        {rightAccessory}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  sheetTitle: { gap: 4 },
+  sheetTitleText: {
+    fontSize: scale(14),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  sheetSubtitle: { fontSize: scale(11.5) },
   section: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 12,
+    borderRadius: 14,
+    padding: 12,
+    gap: 4,
   },
   sectionTitle: {
     fontSize: scale(13),
     fontFamily: "PlusJakartaSansSemiBold",
   },
+  sectionHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  calloutHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   callout: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 12,
+    borderRadius: 16,
+    padding: 12,
+    gap: 10,
   },
   buttonRow: {
     flexDirection: "row",
     gap: 8,
+  },
+  footer: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   actionButton: {
     flex: 1,
@@ -588,10 +708,31 @@ const styles = StyleSheet.create({
   },
   payment: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: 10,
-    gap: 2,
+    paddingBottom: 6,
+    gap: 0,
   },
   paymentEvidence: { paddingTop: 6 },
+  paymentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  paymentLabel: { fontSize: scale(11) },
+  paymentValueWrap: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 2,
+  },
+  paymentValue: {
+    flexShrink: 1,
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+    textAlign: "right",
+  },
   copyReferenceButton: {
     padding: 6,
   },
