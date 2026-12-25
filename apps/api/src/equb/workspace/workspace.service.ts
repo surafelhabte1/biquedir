@@ -2152,7 +2152,8 @@ export class EqubWorkspaceService {
         cp.continue_next_cycle AS "continueNextCycle",
         cp.carried_over AS "carriedOver",
         cp.joined_at::text AS "joinedAt",
-        CASE WHEN ${canReadPerson}::boolean THEN NULLIF(TRIM(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)), '') END AS "personName",
+        -- Every member of the Equb may see names and photos; contact and ID need PERSON_READ.
+        NULLIF(TRIM(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)), '') AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
         CASE WHEN ${canReadPerson}::boolean THEN p.alternate_phone END AS "alternatePhone",
         CASE WHEN ${canReadPerson}::boolean THEN p.identity_type END AS "identityType",
@@ -2164,7 +2165,7 @@ export class EqubWorkspaceService {
         COALESCE(contributions.expected, 0)::text AS "expectedContributions",
         COALESCE(contributions.recorded, 0)::text AS "recordedContributions",
         COALESCE(contributions.outstanding, 0)::text AS "outstandingAmount",
-        COALESCE(payout.status, 'NOT_SCHEDULED') AS "payoutStatus",
+        COALESCE(cycle_payout.status, payout.status, 'NOT_SCHEDULED') AS "payoutStatus",
         ${currency}::text AS currency,
         cops.co_participants::text AS "shareHoldersJson"
       FROM equb.cycle_participation cp
@@ -2189,10 +2190,10 @@ export class EqubWorkspaceService {
           'userId', ccp.user_id,
           'contributionFraction', ccp.contribution_fraction,
           'currentStatus', ccp.current_status,
-          'personName', CASE WHEN ${canReadPerson}::boolean THEN COALESCE(
+          'personName', COALESCE(
             NULLIF(ccp.person_name, ''),
             NULLIF(concat_ws(' ', cp2.given_name, cp2.father_name, cp2.grandfather_name), '')
-          ) END,
+          ),
           'phone', CASE WHEN ${canReadPerson}::boolean THEN cp2.phone END
         ) ORDER BY ccp.joined_at) AS co_participants
         FROM equb.position_share_holder ccp
@@ -2259,6 +2260,25 @@ export class EqubWorkspaceService {
           AND ta.cycle_participation_id = cp.cycle_participation_id
           AND ta.status = 'ACTIVE'
       ) payout ON true
+      -- Draw and payout screens record winners in equb.payout; prefer that over the
+      -- older turn-assignment records so the members list shows real payout progress.
+      LEFT JOIN LATERAL (
+        SELECT CASE
+          WHEN bool_or(pay.status = 'FULFILLED') THEN 'PAID'
+          WHEN COALESCE(sum(disbursed.amount), 0) > 0 THEN 'PARTIALLY_PAID'
+          ELSE 'AUTHORIZED'
+        END AS status
+        FROM equb.payout pay
+        LEFT JOIN LATERAL (
+          SELECT COALESCE(sum(pd.amount), 0) AS amount
+          FROM equb.payout_disbursement pd
+          WHERE pd.tenant_id = pay.tenant_id AND pd.payout_id = pay.payout_id AND pd.fulfilled
+        ) disbursed ON true
+        WHERE pay.tenant_id = cp.tenant_id AND pay.equb_cycle_id = cp.equb_cycle_id
+          AND pay.winner_position = cp.participation_no
+          AND pay.status NOT IN ('REVERSED','CANCELLED','VOID')
+        HAVING count(pay.payout_id) > 0
+      ) cycle_payout ON true
       WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
         AND (${participationId ?? null}::uuid IS NULL OR cp.cycle_participation_id = ${participationId ?? null}::uuid)
       ),
@@ -2284,6 +2304,36 @@ export class EqubWorkspaceService {
             AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
           WHERE cp2.tenant_id = ${tenant}::uuid AND cp2.equb_cycle_id = ${cycleId}::uuid
             AND cp2.user_id = member."userId" AND cp2.current_status = 'ACTIVE'
+        ) AND NOT EXISTS (
+          -- ...and nothing has been paid out to them for any of those positions.
+          SELECT 1
+          FROM equb.cycle_participation cp3
+          JOIN equb.payout pay
+            ON pay.tenant_id = cp3.tenant_id AND pay.equb_cycle_id = cp3.equb_cycle_id
+            AND pay.winner_position = cp3.participation_no
+            AND pay.status NOT IN ('REVERSED','CANCELLED','VOID')
+          JOIN equb.payout_disbursement pd
+            ON pd.tenant_id = pay.tenant_id AND pd.payout_id = pay.payout_id AND pd.fulfilled
+          WHERE cp3.tenant_id = ${tenant}::uuid AND cp3.equb_cycle_id = ${cycleId}::uuid
+            AND cp3.user_id = member."userId" AND cp3.current_status = 'ACTIVE'
+        ) AND NOT EXISTS (
+          -- ...and no draw, turn, penalty or transfer points at those positions,
+          -- since removing deletes them (mirrors removeParticipant).
+          SELECT 1
+          FROM equb.cycle_participation cp4
+          WHERE cp4.tenant_id = ${tenant}::uuid AND cp4.equb_cycle_id = ${cycleId}::uuid
+            AND cp4.user_id = member."userId" AND cp4.current_status = 'ACTIVE'
+            AND (
+              EXISTS (SELECT 1 FROM equb.selection_result x WHERE x.tenant_id = cp4.tenant_id AND x.selected_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.turn_assignment x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.payout_authorization x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.draw_participant x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.saving_payment_request x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.saving_penalty x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.turn_transfer x WHERE x.tenant_id = cp4.tenant_id AND (x.seller_participation_id = cp4.cycle_participation_id OR x.buyer_participation_id = cp4.cycle_participation_id))
+              OR EXISTS (SELECT 1 FROM equb.additional_contribution x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+              OR EXISTS (SELECT 1 FROM equb.advance_round_payment x WHERE x.tenant_id = cp4.tenant_id AND x.cycle_participation_id = cp4.cycle_participation_id)
+            )
         ))::boolean AS "removable",
         count(*) OVER()::int AS "totalCount" FROM member
       WHERE (${onlyContinuing}::boolean = false OR (member."currentStatus" = 'ACTIVE' AND member."continueNextCycle" = true))
@@ -2293,8 +2343,8 @@ export class EqubWorkspaceService {
           OR member."participationNo"::text ILIKE '%' || ${search} || '%'
           OR COALESCE(member.positions, '') ILIKE '%' || ${search} || '%'
           OR COALESCE(member.role, '') ILIKE '%' || ${search} || '%'
-          OR (${canReadPerson}::boolean AND (COALESCE(member."personName", '') ILIKE '%' || ${search} || '%'
-            OR COALESCE(member.phone, '') ILIKE '%' || ${search} || '%'
+          OR COALESCE(member."personName", '') ILIKE '%' || ${search} || '%'
+          OR (${canReadPerson}::boolean AND (COALESCE(member.phone, '') ILIKE '%' || ${search} || '%'
             OR COALESCE(member."alternatePhone", '') ILIKE '%' || ${search} || '%'
             OR COALESCE(member.email, '') ILIKE '%' || ${search} || '%')))
       ORDER BY member."participationNo" ASC LIMIT ${limit} OFFSET ${offset}`;
@@ -2637,13 +2687,48 @@ export class EqubWorkspaceService {
           AND si.cycle_participation_id IN (${Prisma.join(held.map((row) => Prisma.sql`${row.cycleParticipationId}::uuid`))})`;
       if (new Prisma.Decimal(paid?.total ?? 0).greaterThan(0))
         throw new ConflictException("This member has recorded a payment and can no longer be removed. Use the exit/settlement flow instead.");
-      for (const row of held) {
-        await tx.equbCycleParticipation.update({ where: { cycleParticipationId: row.cycleParticipationId }, data: { currentStatus: "INACTIVE" } });
-        await tx.equbParticipationHistory.create({
-          data: { tenantId: tenant, cycleParticipationId: row.cycleParticipationId, status: "INACTIVE", positionNo: row.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: "Removed before first payment" },
-        });
-      }
-      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_REMOVED", { cycleId, userId: participant.userId, positions: held.map((row) => row.participationNo) });
+      const [received] = await tx.$queryRaw<Array<{ total: string }>>`
+        SELECT COALESCE(sum(pd.amount), 0)::text AS total
+        FROM equb.payout pay
+        JOIN equb.payout_disbursement pd ON pd.payout_id = pay.payout_id AND pd.tenant_id = pay.tenant_id AND pd.fulfilled
+        WHERE pay.tenant_id = ${tenant}::uuid AND pay.equb_cycle_id = ${cycleId}::uuid
+          AND pay.status NOT IN ('REVERSED','CANCELLED','VOID')
+          AND pay.winner_position IN (${Prisma.join(held.map((row) => row.participationNo))})`;
+      if (new Prisma.Decimal(received?.total ?? 0).greaterThan(0))
+        throw new ConflictException("This member has been paid out and can no longer be removed. Use the exit/settlement flow instead.");
+      // Removing detaches the member from this cycle entirely: their positions are
+      // deleted, not marked INACTIVE, so the numbers are free for someone else. That
+      // is only safe while nothing else in the cycle points at those positions.
+      const ids = Prisma.join(held.map((row) => Prisma.sql`${row.cycleParticipationId}::uuid`));
+      const [activity] = await tx.$queryRaw<Array<{ used: boolean }>>`
+        SELECT (
+          EXISTS (SELECT 1 FROM equb.selection_result WHERE tenant_id = ${tenant}::uuid AND selected_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.turn_assignment WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.payout_authorization WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.draw_participant WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.saving_payment_request WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.saving_penalty WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.turn_transfer WHERE tenant_id = ${tenant}::uuid AND (seller_participation_id IN (${ids}) OR buyer_participation_id IN (${ids})))
+          OR EXISTS (SELECT 1 FROM equb.additional_contribution WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+          OR EXISTS (SELECT 1 FROM equb.advance_round_payment WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids}))
+        ) AS used`;
+      if (activity?.used)
+        throw new ConflictException("This member already takes part in draws, turns or penalties in this cycle and can no longer be removed. Use the exit/settlement flow instead.");
+      const obligations = await tx.$queryRaw<Array<{ id: string }>>`
+        DELETE FROM equb.contribution_schedule_item
+        WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids})
+        RETURNING obligation_identity_id::text AS id`;
+      if (obligations.length)
+        await tx.$executeRaw`
+          DELETE FROM finance.obligation_identity oi
+          WHERE oi.tenant_id = ${tenant}::uuid
+            AND oi.obligation_identity_id IN (${Prisma.join(obligations.map((row) => Prisma.sql`${row.id}::uuid`))})
+            AND NOT EXISTS (SELECT 1 FROM finance.payment_allocation a WHERE a.obligation_identity_id = oi.obligation_identity_id)
+            AND NOT EXISTS (SELECT 1 FROM equb.contribution_schedule_item si WHERE si.obligation_identity_id = oi.obligation_identity_id)`;
+      await tx.$executeRaw`DELETE FROM equb.position_share_holder WHERE tenant_id = ${tenant}::uuid AND primary_participation_id IN (${ids})`;
+      await tx.$executeRaw`DELETE FROM equb.participation_history WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id IN (${ids})`;
+      await tx.$executeRaw`DELETE FROM equb.cycle_participation WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND cycle_participation_id IN (${ids})`;
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_REMOVED", { cycleId, userId: participant.userId, positions: held.map((row) => row.participationNo), deleted: true });
       return { cycleParticipationId: participationId, removed: true, positions: held.map((row) => row.participationNo) };
     });
   }

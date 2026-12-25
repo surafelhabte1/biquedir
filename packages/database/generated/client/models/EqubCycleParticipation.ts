@@ -316,7 +316,6 @@ export type EqubCycleParticipationOrderByWithRelationInput = {
 
 export type EqubCycleParticipationWhereUniqueInput = Prisma.AtLeast<{
   cycleParticipationId?: string
-  equbCycleId_participationNo?: Prisma.EqubCycleParticipationEqubCycleIdParticipationNoCompoundUniqueInput
   AND?: Prisma.EqubCycleParticipationWhereInput | Prisma.EqubCycleParticipationWhereInput[]
   OR?: Prisma.EqubCycleParticipationWhereInput[]
   NOT?: Prisma.EqubCycleParticipationWhereInput | Prisma.EqubCycleParticipationWhereInput[]
@@ -345,7 +344,7 @@ export type EqubCycleParticipationWhereUniqueInput = Prisma.AtLeast<{
   equbsavingpenaltyByCycleParticipationId?: Prisma.EqubSavingPenaltyListRelationFilter
   equbadditionalcontributionByCycleParticipationId?: Prisma.EqubAdditionalContributionListRelationFilter
   equbdrawparticipantByCycleParticipationId?: Prisma.EqubDrawParticipantListRelationFilter
-}, "cycleParticipationId" | "equbCycleId_participationNo">
+}, "cycleParticipationId">
 
 export type EqubCycleParticipationOrderByWithAggregationInput = {
   cycleParticipationId?: Prisma.SortOrder
@@ -534,11 +533,6 @@ export type EqubCycleParticipationListRelationFilter = {
 
 export type EqubCycleParticipationOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
-}
-
-export type EqubCycleParticipationEqubCycleIdParticipationNoCompoundUniqueInput = {
-  equbCycleId: string
-  participationNo: number
 }
 
 export type EqubCycleParticipationCountOrderByAggregateInput = {

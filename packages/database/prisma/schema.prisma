@@ -1586,7 +1586,7 @@ model EqubCycleParticipation {
   equbadditionalcontributionByCycleParticipationId   EqubAdditionalContribution[]   @relation("EqubAdditionalContribution_cycleParticipationId")
   equbdrawparticipantByCycleParticipationId          EqubDrawParticipant[]          @relation("EqubDrawParticipant_cycleParticipationId")
 
-  @@unique([equbCycleId, participationNo])
+  // Unique per position only while ACTIVE: partial index uq_equb_active_participation_position (raw SQL migration).
   @@index([equbCycleId, userId], map: "ix_equb_participation_person")
   @@map("cycle_participation")
   @@schema("equb")
