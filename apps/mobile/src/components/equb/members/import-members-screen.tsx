@@ -1,5 +1,4 @@
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
-import { WorkspaceMemberCard } from "@/src/components/common/workspace-components";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import {
@@ -29,10 +28,17 @@ import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import i18n from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
-import { Pressable, View } from "react-native";
-import { ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react-native";
-import { Checkbox, useTheme } from "react-native-paper";
+import { useState } from "react";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Building2, Check, ChevronRight, History } from "lucide-react-native";
+import {
+  Banner,
+  Chips,
+  IconTile,
+  Pill,
+  SearchField,
+} from "@/src/components/ui/design-kit";
+import { ActivityIndicator, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 
 type SourceListItem = {
@@ -54,193 +60,6 @@ type MemberListItem = {
 };
 
 type SourceFilter = "ALL" | "CYCLE" | "ORGANIZATION";
-
-function ImportSourceAccordion({
-  source,
-  sourceCycle,
-  sourceFilter,
-  expanded,
-  onToggle,
-  onSourceFilterChange,
-  onChangeSource,
-  children,
-}: {
-  source?: MemberImportSource;
-  sourceCycle?: EqubCycle;
-  sourceFilter: SourceFilter;
-  expanded: boolean;
-  onToggle: () => void;
-  onSourceFilterChange: (filter: SourceFilter) => void;
-  onChangeSource?: () => void;
-  children?: ReactNode;
-}) {
-  const { colors } = useTheme();
-  const sourceTypeLabel = source
-    ? i18n.t(
-        translateKey(
-          source.kind === "CYCLE"
-            ? en.equb.members.previousClosedCycle
-            : en.equb.members.otherOrganization,
-        ),
-      )
-    : i18n.t(translateKey(en.equb.members.importSourceType));
-  const sourceDescription = source
-    ? source.kind === "CYCLE"
-      ? `${source.name} · ${source.details}`
-      : `${source.name}${sourceCycle ? ` · ${sourceCycle.name}` : ""}`
-    : i18n.t(
-        translateKey(
-          sourceFilter === "ALL"
-            ? en.equb.members.allImportSources
-            : sourceFilter === "CYCLE"
-              ? en.equb.members.previousClosedCycle
-              : en.equb.members.otherOrganization,
-        ),
-      );
-  const filters: { value: SourceFilter; label: string }[] = [
-    {
-      value: "ALL",
-      label: i18n.t(translateKey(en.equb.members.allImportSources)),
-    },
-    {
-      value: "CYCLE",
-      label: i18n.t(translateKey(en.equb.members.previousClosedCycle)),
-    },
-    {
-      value: "ORGANIZATION",
-      label: i18n.t(translateKey(en.equb.members.otherOrganization)),
-    },
-  ];
-
-  return (
-    <View
-      style={{
-        flex: expanded && !source ? 1 : undefined,
-        marginHorizontal: 16,
-        marginTop: 8,
-        marginBottom: 8,
-        borderWidth: 1,
-        borderColor: colors.outlineVariant,
-        borderRadius: 12,
-        backgroundColor: colors.surface,
-        overflow: "hidden",
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={onToggle}
-        style={{
-          minHeight: 54,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-        }}
-      >
-        <SlidersHorizontal size={18} color={colors.primary} />
-        <View style={{ flex: 1 }}>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurface, fontSize: 13 }}
-            numberOfLines={1}
-          >
-            {sourceTypeLabel}
-          </Text>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: 11 }}
-            numberOfLines={1}
-          >
-            {sourceDescription}
-          </Text>
-        </View>
-        {expanded ? (
-          <ChevronUp size={18} color={colors.onSurfaceVariant} />
-        ) : (
-          <ChevronDown size={18} color={colors.onSurfaceVariant} />
-        )}
-      </Pressable>
-      {expanded ? (
-        <View
-          style={{
-            flex: source ? undefined : 1,
-            borderTopWidth: 1,
-            borderTopColor: colors.outlineVariant,
-          }}
-        >
-          {source ? (
-            <View style={{ padding: 10, gap: 8 }}>
-              <Button
-                title={translateKey(en.equb.members.changeImportSource)}
-                mode={buttonMode.OUTLINE}
-                textColor={colors.primary}
-                onPress={() => onChangeSource?.()}
-                style={{ marginBottom: 0 }}
-              />
-              <Text
-                style={{
-                  color: colors.onSurfaceVariant,
-                  fontSize: scale(12),
-                  textAlign: "center",
-                }}
-              >
-                {translateKey(en.equb.members.importMemberDefaults)}
-              </Text>
-            </View>
-          ) : (
-            <>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: 8,
-                  padding: 10,
-                }}
-              >
-                {filters.map((filter) => {
-                  const selected = sourceFilter === filter.value;
-                  return (
-                    <Pressable
-                      key={filter.value}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => onSourceFilterChange(filter.value)}
-                      style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 7,
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: selected ? colors.primary : colors.outline,
-                        backgroundColor: selected
-                          ? colors.secondaryContainer
-                          : colors.surface,
-                      }}
-                    >
-                      <Text
-                        disableTranslation
-                        style={{
-                          color: selected
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                          fontSize: scale(12),
-                        }}
-                      >
-                        {filter.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
-            </>
-          )}
-        </View>
-      ) : null}
-    </View>
-  );
-}
 
 function availableCapacity(
   readiness: {
@@ -304,13 +123,12 @@ export function ImportMembersScreen({
   const { colors } = useTheme();
   const [source, setSource] = useState<MemberImportSource>();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("ALL");
-  const [sourceAccordionExpanded, setSourceAccordionExpanded] = useState(true);
+  const [sourceSearch, setSourceSearch] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [isImporting, setIsImporting] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
   const targetRoster = useAllParticipants(scope, true, "ALL");
   const readiness = useReadiness(scope);
   const invalidate = useInvalidateMembers(scope);
@@ -405,9 +223,7 @@ export function ImportMembersScreen({
 
   function chooseSource(nextSource: MemberImportSource) {
     setSource(nextSource);
-    setSourceAccordionExpanded(false);
     setSelectedUserIds(new Set());
-    setPage(1);
   }
 
   function toggleMember(member: EqubParticipation) {
@@ -625,197 +441,628 @@ export function ImportMembersScreen({
   }
 
   if (!source) {
+    const sourceQuery = sourceSearch.trim().toLowerCase();
+    const pickerItems = sourceQuery
+      ? visibleSourceItems.filter((item) =>
+          `${item.name} ${item.searchText}`.toLowerCase().includes(sourceQuery),
+        )
+      : visibleSourceItems;
+    const sourceFilters: { value: SourceFilter; label: string }[] = [
+      { value: "ALL", label: tr(en.equb.members.allImportSources) },
+      { value: "CYCLE", label: tr(en.equb.members.previousClosedCycle) },
+      { value: "ORGANIZATION", label: tr(en.equb.members.otherOrganization) },
+    ];
     return (
-      <View style={{ flex: 1 }}>
-        <ImportSourceAccordion
-          sourceFilter={sourceFilter}
-          expanded={sourceAccordionExpanded}
-          onToggle={() => setSourceAccordionExpanded((expanded) => !expanded)}
-          onSourceFilterChange={(filter) => {
-            setSourceFilter(filter);
-            setPage(1);
-          }}
-        >
-          <SearchableFilterListScreen
-            items={visibleSourceItems}
-            totalCount={visibleSourceItems.length}
-            page={page}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={(next) => {
-              setPageSize(next);
-              setPage(1);
-            }}
-            clientSidePagination
-            loading={sourcesQuery.isLoading}
-            error={
-              sourcesQuery.error
-                ? getErrorMessage(
-                    sourcesQuery.error,
-                    translateKey(en.equb.members.couldNotLoadImportSources),
-                  )
-                : undefined
-            }
-            onRetry={() => void sourcesQuery.refetch()}
-            defaultPageSize={10}
-            title={translateKey(en.equb.members.selectImportSource)}
-            itemLabel={translateKey(en.equb.members.importSources)}
-            pageSizeLabel={translateKey(en.members.membersPerPage)}
-            searchPlaceholder={translateKey(
-              en.equb.members.searchImportSources,
-            )}
-            searchAccessibilityLabel={translateKey(
-              en.equb.members.searchImportSources,
-            )}
-            filterOptions={[]}
-            showFilterButton={false}
-            emptyTitle={translateKey(en.equb.members.noImportSources)}
-            emptyMessage={translateKey(
-              sourceItems.length > 0 && sourceFilter !== "ALL"
-                ? en.equb.members.noSourcesMatchFilter
-                : en.equb.members.noImportSourcesDescription,
-            )}
-            noResultsMessage={translateKey(
-              en.members.noMembersMatchTheseFilters,
-            )}
-            renderItem={(item) => (
-              <WorkspaceMemberCard
-                name={item.name}
-                details={item.details}
-                onPress={() => chooseSource(item.source)}
+      <View
+        style={[importStyles.screen, { backgroundColor: colors.background }]}
+      >
+        <FlatList
+          data={pickerItems}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={importStyles.content}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <View style={importStyles.header}>
+              <View style={importStyles.pickerIntro}>
+                <Text
+                  disableTranslation
+                  style={[
+                    importStyles.pickerTitle,
+                    { color: colors.onSurface },
+                  ]}
+                >
+                  {tr(en.equb.members.selectImportSource)}
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[
+                    importStyles.sourceSub,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {tr(en.equb.members.importMemberDefaults)}
+                </Text>
+              </View>
+              <SearchField
+                value={sourceSearch}
+                onChangeText={setSourceSearch}
+                placeholder={tr(en.equb.members.searchImportSources)}
               />
-            )}
-          />
-        </ImportSourceAccordion>
+              <Chips
+                options={sourceFilters}
+                value={sourceFilter}
+                onChange={setSourceFilter}
+              />
+            </View>
+          }
+          ListEmptyComponent={
+            sourcesQuery.isLoading ? (
+              <ActivityIndicator style={importStyles.loading} />
+            ) : (
+              <View style={importStyles.empty}>
+                <Text
+                  disableTranslation
+                  style={[importStyles.emptyTitle, { color: colors.onSurface }]}
+                >
+                  {sourcesQuery.error
+                    ? getErrorMessage(
+                        sourcesQuery.error,
+                        translateKey(en.equb.members.couldNotLoadImportSources),
+                      )
+                    : sourceQuery
+                      ? tr(en.members.noMembersMatchTheseFilters)
+                      : sourceItems.length > 0 && sourceFilter !== "ALL"
+                        ? tr(en.equb.members.noSourcesMatchFilter)
+                        : tr(en.equb.members.noImportSourcesDescription)}
+                </Text>
+                {sourcesQuery.error ? (
+                  <Button
+                    title={translateKey(en.common.tryAgain)}
+                    onPress={() => void sourcesQuery.refetch()}
+                    mode={buttonMode.OUTLINE}
+                    tranparent
+                    textColor={colors.primary}
+                    style={{ marginBottom: 0 }}
+                  />
+                ) : null}
+              </View>
+            )
+          }
+          renderItem={({ item, index }) => {
+            const first = index === 0;
+            const last = index === pickerItems.length - 1;
+            const isCycle = item.source.kind === "CYCLE";
+            return (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => chooseSource(item.source)}
+                android_ripple={{ color: "rgba(0,0,0,0.06)" }}
+                style={[
+                  importStyles.row,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.outlineVariant,
+                    borderTopWidth: first ? 1 : 0,
+                    borderTopLeftRadius: first ? 16 : 0,
+                    borderTopRightRadius: first ? 16 : 0,
+                    borderBottomLeftRadius: last ? 16 : 0,
+                    borderBottomRightRadius: last ? 16 : 0,
+                    borderBottomWidth: last ? 1 : 0,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    importStyles.rowInner,
+                    !last && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.outlineVariant,
+                    },
+                  ]}
+                >
+                  <IconTile
+                    icon={isCycle ? History : Building2}
+                    tone="neutral"
+                    size={scale(36)}
+                  />
+                  <View style={importStyles.rowText}>
+                    <Text
+                      disableTranslation
+                      style={[
+                        importStyles.eyebrow,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {tr(
+                        isCycle
+                          ? en.equb.members.previousClosedCycle
+                          : en.equb.members.otherOrganization,
+                      ).toUpperCase()}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      numberOfLines={1}
+                      style={[importStyles.name, { color: colors.onSurface }]}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      numberOfLines={1}
+                      style={[
+                        importStyles.sub,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {item.source.details}
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={colors.onSurfaceVariant} />
+                </View>
+              </Pressable>
+            );
+          }}
+        />
       </View>
     );
   }
 
+  const query = memberSearch.trim().toLowerCase();
+  const visibleMembers = query
+    ? memberItems.filter((item) =>
+        `${item.searchText} ${item.member.positions ?? item.member.participationNo}`
+          .toLowerCase()
+          .includes(query),
+      )
+    : memberItems;
+  const importable = memberItems.filter(
+    (item) => !existingUserIds.has(item.member.userId),
+  );
+  const allSelected =
+    importable.length > 0 &&
+    importable
+      .slice(0, Number.isFinite(capacity) ? capacity : importable.length)
+      .every((item) => selectedUserIds.has(item.member.userId));
+
+  function toggleAll() {
+    if (isImporting || !readyForImport) return;
+    if (allSelected) {
+      setSelectedUserIds(new Set());
+      return;
+    }
+    const limit = Number.isFinite(capacity) ? capacity : importable.length;
+    if (importable.length > limit) {
+      Toast.show({
+        type: "error",
+        text1: translateKey(en.equb.members.noImportCapacity),
+      });
+    }
+    setSelectedUserIds(
+      new Set(importable.slice(0, limit).map((item) => item.member.userId)),
+    );
+  }
+
+  const sourceEyebrow = i18n.t(
+    translateKey(
+      source.kind === "CYCLE"
+        ? en.equb.members.previousClosedCycle
+        : en.equb.members.otherOrganization,
+    ),
+  );
+  const sourceCycleName = sourceMembersQuery.data?.cycle?.name;
+  const availableLabel = Number.isFinite(capacity)
+    ? String(capacity)
+    : i18n.t(translateKey(en.equb.members.unlimited));
+
   return (
-    <View style={{ flex: 1 }}>
-      <ImportSourceAccordion
-        source={source}
-        sourceCycle={sourceMembersQuery.data?.cycle}
-        sourceFilter={sourceFilter}
-        expanded={sourceAccordionExpanded}
-        onToggle={() => setSourceAccordionExpanded((expanded) => !expanded)}
-        onSourceFilterChange={setSourceFilter}
-        onChangeSource={() => {
-          setSource(undefined);
-          setSelectedUserIds(new Set());
-          setPage(1);
-          setSourceAccordionExpanded(true);
-        }}
-      />
-      <SearchableFilterListScreen
-        collapsible
-        key={source.id}
-        items={memberItems}
-        totalCount={memberItems.length}
-        page={page}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={(next) => {
-          setPageSize(next);
-          setPage(1);
-        }}
-        clientSidePagination
-        loading={sourceMembersQuery.isLoading}
-        error={
-          sourceMembersQuery.error
-            ? getErrorMessage(
-                sourceMembersQuery.error,
-                translateKey(en.equb.members.couldNotLoadSourceMembers),
-              )
-            : undefined
+    <View style={[importStyles.screen, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={visibleMembers}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={importStyles.content}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View style={importStyles.header}>
+            <View
+              style={[
+                importStyles.sourceCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.outlineVariant,
+                },
+              ]}
+            >
+              <IconTile
+                icon={source.kind === "CYCLE" ? History : Building2}
+                tone="neutral"
+                size={scale(32)}
+              />
+              <View style={importStyles.sourceText}>
+                <Text
+                  disableTranslation
+                  style={[
+                    importStyles.eyebrow,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {sourceEyebrow.toUpperCase()}
+                </Text>
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[importStyles.sourceName, { color: colors.onSurface }]}
+                >
+                  {source.kind === "CYCLE" || !sourceCycleName
+                    ? source.name
+                    : `${source.name} · ${sourceCycleName}`}
+                </Text>
+                <Text
+                  disableTranslation
+                  numberOfLines={2}
+                  style={[
+                    importStyles.sourceSub,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {source.details}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={8}
+                disabled={isImporting}
+                onPress={() => {
+                  setSource(undefined);
+                  setSelectedUserIds(new Set());
+                  setMemberSearch("");
+                }}
+                style={[
+                  importStyles.changeSource,
+                  { borderColor: colors.primary },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[
+                    importStyles.changeSourceText,
+                    { color: colors.primary },
+                  ]}
+                >
+                  {i18n.t(translateKey(en.equb.members.changeSource))}
+                </Text>
+              </Pressable>
+            </View>
+
+            <Banner
+              compact
+              message={i18n.t(
+                translateKey(en.equb.members.importMemberDefaults),
+              )}
+            />
+
+            <SearchField
+              value={memberSearch}
+              onChangeText={setMemberSearch}
+              placeholder={i18n.t(
+                translateKey(en.equb.members.searchNamePhoneOrPosition),
+              )}
+            />
+
+            <View style={importStyles.toolbar}>
+              <Text
+                disableTranslation
+                style={[
+                  importStyles.toolbarText,
+                  { color: colors.onSurfaceVariant },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[
+                    importStyles.toolbarStrong,
+                    { color: colors.onSurface },
+                  ]}
+                >
+                  {i18n.t(translateKey(en.equb.members.selectedCount), {
+                    count: selectedMembers.length,
+                  })}
+                </Text>
+                {` · ${i18n.t(translateKey(en.equb.members.availableCount), {
+                  count: availableLabel,
+                })}`}
+              </Text>
+              {importable.length ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={toggleAll}
+                  disabled={isImporting || !readyForImport}
+                >
+                  <Text
+                    disableTranslation
+                    style={[importStyles.link, { color: colors.primary }]}
+                  >
+                    {i18n.t(
+                      translateKey(
+                        allSelected
+                          ? en.edir.contributions.clearAll
+                          : en.edir.contributions.selectAll,
+                      ),
+                    )}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
         }
-        onRetry={() => void sourceMembersQuery.refetch()}
-        defaultPageSize={10}
-        title={translateKey(en.equb.members.selectMembersToImport)}
-        itemLabel={translateKey(en.edir.members)}
-        pageSizeLabel={translateKey(en.members.membersPerPage)}
-        searchPlaceholder={translateKey(
-          en.equb.members.searchNamePhoneOrPosition,
-        )}
-        searchAccessibilityLabel={translateKey(
-          en.equb.members.searchNamePhoneOrPosition,
-        )}
-        emptyTitle={translateKey(en.equb.members.noSourceMembers)}
-        emptyMessage={
-          sourceMembersQuery.data?.cycle
-            ? translateKey(en.equb.members.noSourceMembersDescription)
-            : translateKey(en.equb.members.noCycleInOrganization)
+        ListEmptyComponent={
+          sourceMembersQuery.isLoading ? (
+            <ActivityIndicator style={importStyles.loading} />
+          ) : (
+            <View style={importStyles.empty}>
+              <Text
+                disableTranslation
+                style={[importStyles.emptyTitle, { color: colors.onSurface }]}
+              >
+                {sourceMembersQuery.error
+                  ? getErrorMessage(
+                      sourceMembersQuery.error,
+                      translateKey(en.equb.members.couldNotLoadSourceMembers),
+                    )
+                  : query
+                    ? i18n.t(
+                        translateKey(en.members.noMembersMatchTheseFilters),
+                      )
+                    : i18n.t(translateKey(en.equb.members.noSourceMembers))}
+              </Text>
+              {sourceMembersQuery.error ? (
+                <Button
+                  title={translateKey(en.common.tryAgain)}
+                  onPress={() => void sourceMembersQuery.refetch()}
+                  mode={buttonMode.OUTLINE}
+                  tranparent
+                  textColor={colors.primary}
+                  style={{ marginBottom: 0 }}
+                />
+              ) : null}
+            </View>
+          )
         }
-        noResultsMessage={translateKey(en.members.noMembersMatchTheseFilters)}
-        renderItem={(item) => {
+        renderItem={({ item, index }) => {
           const alreadyImported = existingUserIds.has(item.member.userId);
           const selected = selectedUserIds.has(item.member.userId);
+          const first = index === 0;
+          const last = index === visibleMembers.length - 1;
           return (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                paddingHorizontal: 16,
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{
+                checked: selected || alreadyImported,
+                disabled: alreadyImported,
               }}
+              disabled={alreadyImported || !readyForImport || isImporting}
+              onPress={() => toggleMember(item.member)}
+              android_ripple={{ color: "rgba(0,0,0,0.06)" }}
+              style={[
+                importStyles.row,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.outlineVariant,
+                  borderTopWidth: first ? 1 : 0,
+                  borderTopLeftRadius: first ? 16 : 0,
+                  borderTopRightRadius: first ? 16 : 0,
+                  borderBottomLeftRadius: last ? 16 : 0,
+                  borderBottomRightRadius: last ? 16 : 0,
+                  borderBottomWidth: last ? 1 : 0,
+                },
+              ]}
             >
-              <Checkbox
-                status={selected || alreadyImported ? "checked" : "unchecked"}
-                disabled={alreadyImported || !readyForImport || isImporting}
-                onPress={() => toggleMember(item.member)}
-              />
-              <View style={{ flex: 1 }}>
-                <WorkspaceMemberCard
-                  name={item.name}
-                  details={item.details}
-                  status={item.status}
-                  onPress={
-                    alreadyImported
-                      ? undefined
-                      : () => toggleMember(item.member)
-                  }
-                  containerStyle={{
-                    borderWidth: 1.5,
-                    borderColor:
-                      selected || alreadyImported
-                        ? colors.primary
-                        : colors.outline,
-                  }}
-                />
+              <View
+                style={[
+                  importStyles.rowInner,
+                  !last && {
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: colors.outlineVariant,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    importStyles.checkbox,
+                    { opacity: alreadyImported ? 0.45 : 1 },
+                    {
+                      borderColor:
+                        selected && !alreadyImported
+                          ? colors.primary
+                          : colors.outline,
+                      backgroundColor:
+                        selected && !alreadyImported
+                          ? colors.primary
+                          : colors.surface,
+                    },
+                  ]}
+                >
+                  {selected && !alreadyImported ? (
+                    <Check size={14} color={colors.onPrimary} strokeWidth={3} />
+                  ) : null}
+                </View>
+                <View
+                  style={[
+                    importStyles.avatar,
+                    { opacity: alreadyImported ? 0.45 : 1 },
+                    { backgroundColor: colors.primaryContainer },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[importStyles.initials, { color: colors.primary }]}
+                  >
+                    {initialsOf(item.name)}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    importStyles.rowText,
+                    { opacity: alreadyImported ? 0.45 : 1 },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    numberOfLines={2}
+                    style={[importStyles.name, { color: colors.onSurface }]}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[
+                      importStyles.sub,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {item.member.phone?.trim() ||
+                      i18n.t(translateKey(en.equb.members.phoneNotSet))}
+                  </Text>
+                </View>
+                {alreadyImported ? (
+                  <Pill
+                    label={i18n.t(
+                      translateKey(en.equb.members.alreadyInThisCycle),
+                    )}
+                    tone="neutral"
+                  />
+                ) : null}
               </View>
-            </View>
+            </Pressable>
           );
         }}
       />
       <View
-        style={{
-          paddingHorizontal: 16,
-          paddingTop: 10,
-          paddingBottom: 12,
-          borderTopWidth: 1,
-          borderTopColor: colors.outlineVariant,
-          gap: 8,
-        }}
+        style={[
+          importStyles.footer,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.outlineVariant,
+          },
+        ]}
       >
-        <Text
-          disableTranslation
-          style={{ color: colors.onSurfaceVariant, textAlign: "center" }}
-        >
-          {i18n.t(translateKey(en.equb.members.importSelectionSummary), {
-            selected: selectedMembers.length,
-            available: Number.isFinite(capacity)
-              ? capacity
-              : i18n.t(translateKey(en.equb.members.unlimited)),
-          })}
-        </Text>
         <Button
-          title={translateKey(en.equb.members.importSelectedMembers)}
+          title={
+            selectedMembers.length
+              ? i18n.t(translateKey(en.equb.members.importNSelectedMembers), {
+                  count: selectedMembers.length,
+                })
+              : translateKey(en.equb.members.importSelectedMembers)
+          }
           onPress={() => void importSelectedMembers()}
           loading={isImporting}
           disabled={!selectedMembers.length || !readyForImport || isImporting}
           style={{ marginBottom: 0 }}
+          contentStyle={{ height: 44 }}
+          labelStyle={{ fontSize: scale(12.5) }}
         />
       </View>
     </View>
   );
 }
+
+function initialsOf(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "?"
+  );
+}
+
+const tr = (key: string) => i18n.t(translateKey(key));
+
+const importStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 16, paddingBottom: 24 },
+  header: { gap: 12, marginBottom: 12 },
+  sourceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+  },
+  sourceText: { flex: 1, minWidth: 0, gap: 1 },
+  eyebrow: {
+    fontSize: scale(8.5),
+    letterSpacing: 0.8,
+    fontFamily: "PlusJakartaSansBold",
+  },
+  sourceName: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  sourceSub: { fontSize: scale(9.5) },
+  changeSource: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  changeSourceText: {
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  pickerIntro: { gap: 2 },
+  pickerTitle: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+  link: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  toolbarText: { flex: 1, fontSize: scale(11) },
+  toolbarStrong: { fontFamily: "PlusJakartaSansBold" },
+  row: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 14,
+    overflow: "hidden",
+  },
+  rowInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 11,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatar: {
+    width: scale(36),
+    height: scale(36),
+    borderRadius: scale(18),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  initials: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  name: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansSemiBold" },
+  sub: { fontSize: scale(10.5) },
+  loading: { marginTop: 24 },
+  empty: { alignItems: "center", gap: 10, paddingTop: 24 },
+  emptyTitle: {
+    fontSize: scale(12.5),
+    textAlign: "center",
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+});

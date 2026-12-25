@@ -1,11 +1,20 @@
 import { Index as Header } from "@/src/components/common/header";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { LoadingWorkspace, WorkspaceMessage } from "../../workspace-shared";
-import { useAllParticipants, useInvalidateMembers, useParticipant } from "../members-data";
-import { ownPositions, positionHolders, type EqubCycle, type MembersScope } from "../types";
+import {
+  useAllParticipants,
+  useInvalidateMembers,
+  useParticipant,
+} from "../members-data";
+import {
+  ownPositions,
+  positionHolders,
+  type EqubCycle,
+  type MembersScope,
+} from "../types";
 import { EditMemberForm } from "./edit-member-form";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
@@ -40,7 +49,10 @@ export function EditMemberScreen({
       <Shell>
         <WorkspaceMessage
           title={translateKey(en.common.notAllowed)}
-          description={translateKey(en.equb.members.youDoNotHavePermissionToEditMembersOrThisCycleIsFinished)}
+          description={translateKey(
+            en.equb.members
+              .youDoNotHavePermissionToEditMembersOrThisCycleIsFinished,
+          )}
         />
       </Shell>
     );
@@ -55,7 +67,12 @@ export function EditMemberScreen({
   if (member.error || !member.data) {
     return (
       <Shell>
-        <WorkspaceMessage title={translateKey(en.equb.members.memberUnavailable)} description={translateKey(en.equb.members.weCouldNotLoadThisMemberGoBackAndTryAgain)} />
+        <WorkspaceMessage
+          title={translateKey(en.equb.members.memberUnavailable)}
+          description={translateKey(
+            en.equb.members.weCouldNotLoadThisMemberGoBackAndTryAgain,
+          )}
+        />
       </Shell>
     );
   }
@@ -63,7 +80,9 @@ export function EditMemberScreen({
   const holders = positionHolders(roster.data ?? []);
   const mine = ownPositions(member.data);
   // Same position set as the add form: up to the cycle's max positions.
-  const capacity = cycle.snapshot.rules.memberCapacity ?? Math.max(...holders.keys(), ...mine, 0);
+  const capacity =
+    cycle.snapshot.rules.memberCapacity ??
+    Math.max(...holders.keys(), ...mine, 0);
 
   return (
     <EditMemberForm
@@ -79,6 +98,11 @@ export function EditMemberScreen({
       onDone={async () => {
         await invalidate();
         router.back();
+      }}
+      // A removed member has no detail screen to return to.
+      onRemoved={async () => {
+        await invalidate();
+        router.dismissTo("/equb/members" as Href);
       }}
     />
   );

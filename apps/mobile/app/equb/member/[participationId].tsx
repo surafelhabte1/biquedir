@@ -10,7 +10,9 @@ import en from "@/i18n/locales/en.json";
 
 export default function EqubMemberDetailsRoute() {
   const { colors } = useTheme();
-  const { participationId = "" } = useLocalSearchParams<{ participationId?: string }>();
+  const { participationId = "" } = useLocalSearchParams<{
+    participationId?: string;
+  }>();
   return (
     <EqubWorkspaceGate
       title={translateKey(en.equb.member.member)}
@@ -20,7 +22,8 @@ export default function EqubMemberDetailsRoute() {
           ? [
               {
                 icon: <Pencil size={22} color={colors.onPrimary} />,
-                onPress: () => router.push(`/equb/member/${participationId}/edit` as Href),
+                onPress: () =>
+                  router.push(`/equb/member/${participationId}/edit` as Href),
                 animated: false,
                 accessibilityLabel: translateKey(en.equb.members.editMember),
               },
@@ -28,7 +31,7 @@ export default function EqubMemberDetailsRoute() {
           : []
       }
     >
-      {({ tenantId, workspaceId, actions, cycle }) =>
+      {({ tenantId, workspaceId, actions, cycle, isMemberView }) =>
         cycle && actions.readParticipants ? (
           <MemberDetailsScreen
             scope={{ tenantId, workspaceId, cycleId: cycle.equbCycleId }}
@@ -36,11 +39,14 @@ export default function EqubMemberDetailsRoute() {
             participationId={participationId}
             canReadPersons={actions.readPersons}
             canEditAvatar={canManageMembers(actions, cycle)}
+            isMemberView={isMemberView}
           />
         ) : (
           <WorkspaceMessage
             title={translateKey(en.equb.members.memberUnavailable)}
-            description={translateKey(en.equb.youDoNotHavePermissionToViewThisMember)}
+            description={translateKey(
+              en.equb.youDoNotHavePermissionToViewThisMember,
+            )}
           />
         )
       }

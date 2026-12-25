@@ -1,15 +1,28 @@
-import { FormWrapper, type FieldConfig } from "@/src/components/forms/form-wrapper";
+import {
+  FormWrapper,
+  type FieldConfig,
+} from "@/src/components/forms/form-wrapper";
 import Toast from "@/src/utils/toast";
 import {
   MemberRegistrationComplete,
-  MemberRegistrationStepHeader,
   memberFullName,
 } from "@/src/components/common/member-registration";
+import { Banner } from "@/src/components/ui/design-kit";
+import { Text } from "@/src/components/ui/text";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
+import i18n from "@/i18n";
 import type { PersonIdentity } from "../../../../../../../packages/contracts/src/platform/person";
 import { useState } from "react";
 import { z } from "zod";
 import { SavingPlanField } from "../fields/saving-plan-field";
-import { emailField, profileShape, roleField, savingPlanSchema } from "../member-form-schema";
+import {
+  emailField,
+  profileShape,
+  roleField,
+  savingPlanSchema,
+} from "../member-form-schema";
 import { enrollParticipant, updateProfile } from "../members-data";
 import {
   emptySavingPlan,
@@ -66,6 +79,7 @@ export function RegisterMemberForm({
   officerRoles?: string[];
   onDone: () => Promise<void>;
 }) {
+  const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
   const [registeredMember, setRegisteredMember] = useState<{
     id: string;
@@ -77,8 +91,14 @@ export function RegisterMemberForm({
     : resolvedName(resolution);
   const phone =
     createdPerson?.phone ?? resolution.user?.phone ?? resolution.phone;
-  const savedEmail =
-    createdPerson?.email ?? resolution.user?.email ?? "";
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "?";
+  const savedEmail = createdPerson?.email ?? resolution.user?.email ?? "";
 
   const fields: FieldConfig<RegisterValues>[] = [
     ...(!createdPerson ? [emailField<RegisterValues>()] : []),
@@ -117,10 +137,15 @@ export function RegisterMemberForm({
           name,
           phone,
           ...(emailChanged ? { email: values.email.trim() } : {}),
-          ...(values.role && values.role !== "Member" ? { role: values.role } : {}),
+          ...(values.role && values.role !== "Member"
+            ? { role: values.role }
+            : {}),
         });
       }
-      Toast.show({ type: "success", text1: translateKey(en.equb.members.memberAddedToThisCycle) });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.members.memberAddedToThisCycle),
+      });
       setRegisteredMember({
         id: enrolled.cycleParticipationId,
         name,
@@ -150,7 +175,11 @@ export function RegisterMemberForm({
   }
 
   const notice = createdPerson
-    ? translateKey(en.equb.members.personDetailsSavedChooseRoleAndSavingsPlan)
+    ? i18n.t(
+        translateKey(
+          en.equb.members.personDetailsSavedChooseRoleAndSavingsPlan,
+        ),
+      )
     : resolution.status === "IN_TENANT"
       ? `${name} is already in this organization — their details stay as they are.`
       : resolution.status === "ACCOUNT_ELSEWHERE"
@@ -172,22 +201,128 @@ export function RegisterMemberForm({
       }}
       schema={registerSchema}
       fields={fields}
-      buttonTitle={translateKey(en.equb.members.addToThisCycle)}
+      buttonTitle={i18n.t(translateKey(en.members.addToThisProduct), {
+        product: "Equb",
+      })}
       loading={saving}
       disabled={saving}
       onGoBack={onChangePerson}
       onSubmit={(values) => void register(values)}
       onSuccess={() => {}}
       onError={() => {}}
+      backInHeader
+      submitButtonPosition="footer"
       topElement={
-        <MemberRegistrationStepHeader
-          eyebrow={translateKey(en.edir.selectedPERSON)}
-          title={name}
-          description={notice}
-          actionLabel={translateKey(en.edir.changePerson)}
-          onAction={onChangePerson}
-        />
+        <View style={styles.top}>
+          <Banner
+            tone={createdPerson ? "success" : "primary"}
+            message={notice}
+          />
+          <View
+            style={[
+              styles.personCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.avatar,
+                { backgroundColor: colors.primaryContainer },
+              ]}
+            >
+              <Text
+                disableTranslation
+                style={[styles.initials, { color: colors.primary }]}
+              >
+                {initials}
+              </Text>
+            </View>
+            <View style={styles.personText}>
+              <Text
+                disableTranslation
+                style={[styles.eyebrow, { color: colors.onSurfaceVariant }]}
+              >
+                {i18n.t(translateKey(en.edir.selectedPERSON))}
+              </Text>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.personName, { color: colors.onSurface }]}
+              >
+                {name}
+              </Text>
+              {phone ? (
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[
+                    styles.personPhone,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {localPhone(phone)}
+                </Text>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onChangePerson}
+              hitSlop={8}
+            >
+              <Text
+                disableTranslation
+                style={[styles.changeText, { color: colors.primary }]}
+              >
+                {i18n.t(translateKey(en.edir.changePerson))}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       }
     />
   );
 }
+
+function localPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const local = digits.startsWith("251") ? digits.slice(3) : digits;
+  return local ? `0${local.replace(/^0/, "")}` : phone;
+}
+
+const styles = StyleSheet.create({
+  top: { gap: 12, marginBottom: 4 },
+  personCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+  },
+  avatar: {
+    width: scale(38),
+    height: scale(38),
+    borderRadius: scale(19),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  initials: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  personText: { flex: 1, minWidth: 0, gap: 1 },
+  eyebrow: {
+    fontSize: scale(9.5),
+    letterSpacing: 1,
+    fontFamily: "PlusJakartaSansBold",
+  },
+  personName: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  personPhone: { fontSize: scale(11) },
+  changeText: {
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+});

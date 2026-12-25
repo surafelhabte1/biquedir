@@ -2,10 +2,8 @@ import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
-import { Text } from "@/src/components/ui/text";
 import Toast from "@/src/utils/toast";
 import { useMemo, useState } from "react";
-import { useTheme } from "react-native-paper";
 import { z } from "zod";
 import { SavingPlanField } from "../fields/saving-plan-field";
 import {
@@ -59,7 +57,9 @@ type EditValues = {
 const schema = z
   .object({
     ...personProfileShape,
-    roles: z.array(z.enum(officerRoleCodes)).max(officerRoleCodes.length)
+    roles: z
+      .array(z.enum(officerRoleCodes))
+      .max(officerRoleCodes.length)
       .refine(
         (roles) => new Set(roles).size === roles.length,
         translateKey(en.equb.setup.officerRolesMustBeUnique),
@@ -90,6 +90,7 @@ export function EditMemberForm({
   canEditSaving,
   canReactivate,
   onDone,
+  onRemoved,
 }: {
   scope: MembersScope;
   member: EqubParticipation;
@@ -100,26 +101,23 @@ export function EditMemberForm({
   canEditSaving: boolean;
   canReactivate: boolean;
   onDone: () => Promise<void>;
+  onRemoved?: () => Promise<void>;
 }) {
-  const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
   const [identityUploading, setIdentityUploading] = useState(false);
   const [phoneDigits, setPhoneDigits] = useState(() =>
     localDigits(member.phone),
   );
-  const phoneChanged =
-    localDigits(member.phone) !== localDigits(phoneDigits);
-  const phoneVerification = usePhoneOtpVerification(
-    phoneDigits,
-    () =>
-      checkMemberPhoneAvailable({
-        tenantId: scope.tenantId,
-        product: "EQUB",
-        workspaceId: scope.workspaceId,
-        scopeId: scope.cycleId,
-        memberId: member.cycleParticipationId,
-        phone: toE164(phoneDigits),
-      }),
+  const phoneChanged = localDigits(member.phone) !== localDigits(phoneDigits);
+  const phoneVerification = usePhoneOtpVerification(phoneDigits, () =>
+    checkMemberPhoneAvailable({
+      tenantId: scope.tenantId,
+      product: "EQUB",
+      workspaceId: scope.workspaceId,
+      scopeId: scope.cycleId,
+      memberId: member.cycleParticipationId,
+      phone: toE164(phoneDigits),
+    }),
   );
   const mine = useMemo(() => ownPositions(member), [member]);
   const participationId = member.cycleParticipationId;
@@ -166,6 +164,9 @@ export function EditMemberForm({
         holders,
         ownPositions: mine,
         disabled: !canEditSaving,
+        hint: member.carriedOver
+          ? translateKey(en.equb.members.carriedOverFromPreviousCycle)
+          : undefined,
       },
     },
   ];
@@ -188,7 +189,8 @@ export function EditMemberForm({
       }
       const currentRoles = memberOfficerRoles(member);
       const rolesChanged =
-        [...values.roles].sort().join(",") !== [...currentRoles].sort().join(",");
+        [...values.roles].sort().join(",") !==
+        [...currentRoles].sort().join(",");
       const profile = {
         name: values.name.trim(),
         phone: toE164(values.phone),
@@ -262,7 +264,7 @@ export function EditMemberForm({
   return (
     <>
       <FormWrapper<EditValues>
-        headerTitle={member.personName ?? "Edit member"}
+        headerTitle={translateKey(en.equb.members.editMember)}
         defaultValues={{
           name: member.personName ?? "",
           phone: localDigits(member.phone),
@@ -286,28 +288,18 @@ export function EditMemberForm({
         onValuesChange={(values) => setPhoneDigits(localDigits(values.phone))}
         onSuccess={() => {}}
         onError={() => {}}
-        topElement={
-          member.carriedOver ? (
-            <Text
-              style={{
-                backgroundColor: colors.secondaryContainer,
-                color: colors.onSecondaryContainer,
-                borderRadius: 12,
-                padding: 12,
-              }}
-            >
-              {translateKey(en.equb.members.carriedOverFromPreviousCycle)}
-            </Text>
-          ) : undefined
-        }
-        headerRight={
+        backInHeader
+        submitButtonPosition="footer"
+        bottomElement={
           <MemberStatusAction
+            variant="card"
             scope={scope}
             member={member}
             canDeactivate={canEditSaving}
             canReactivate={canReactivate}
             disabled={saving || identityUploading}
             onDone={onDone}
+            onRemoved={onRemoved}
           />
         }
       />

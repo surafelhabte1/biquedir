@@ -7,7 +7,8 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
 // Free position numbers to choose from; ones another member holds are shown
-// but closed, and once enough are chosen the rest close until one is given back.
+// but closed. Once enough are chosen, tapping another free one swaps it in for
+// the earliest choice, so a position can be reselected without clearing first.
 export function PositionPicker({
   capacity,
   holders,
@@ -34,39 +35,60 @@ export function PositionPicker({
 
   return (
     <View style={styles.field}>
-      <Text disableTranslation style={[styles.label, { color: colors.onSurfaceVariant }]}>
-        {needed === 1 ? translateKey(en.common.position, "common.position") : `Positions (choose ${needed})`}
+      <Text
+        disableTranslation
+        style={[styles.label, { color: colors.onSurface }]}
+      >
+        {needed === 1
+          ? translateKey(en.common.position, "common.position")
+          : `Positions (choose ${needed})`}
       </Text>
       {slots.length === 0 ? (
         <Text disableTranslation style={[styles.hint, { color: colors.error }]}>
-          {translateKey(en.equb.members.setMaxPositionsInSetupToChoosePositions)}
+          {translateKey(
+            en.equb.members.setMaxPositionsInSetupToChoosePositions,
+          )}
         </Text>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slots}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.slots}
+        >
           {slots.map((no) => {
             const holder = holders.get(no);
             const isChosen = chosen.includes(no);
-            const closed = disabled || Boolean(holder) || (!isChosen && full);
+            const closed = disabled || Boolean(holder);
             return (
               <TouchableOpacity
                 key={no}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: isChosen, disabled: closed }}
-                accessibilityLabel={holder ? `Position ${no}, held by ${holder.name}` : `Position ${no}`}
-                disabled={closed}
-                onPress={() =>
-                  onChange(isChosen ? chosen.filter((n) => n !== no) : [...chosen, no])
+                accessibilityLabel={
+                  holder
+                    ? `Position ${no}, held by ${holder.name}`
+                    : `Position ${no}`
                 }
+                disabled={closed}
+                onPress={() => {
+                  if (isChosen) {
+                    onChange(chosen.filter((n) => n !== no));
+                  } else if (needed > 0 && chosen.length >= needed) {
+                    onChange([...chosen.slice(chosen.length - needed + 1), no]);
+                  } else {
+                    onChange([...chosen, no]);
+                  }
+                }}
                 style={[
                   styles.slot,
                   {
-                    borderColor: isChosen ? colors.primary : colors.outlineVariant,
-                    backgroundColor: isChosen
+                    borderColor: isChosen
                       ? colors.primary
                       : holder
-                        ? colors.surfaceVariant
-                        : colors.surface,
-                    opacity: holder ? 0.55 : 1,
+                        ? colors.outlineVariant
+                        : colors.outline,
+                    backgroundColor: isChosen ? colors.primary : colors.surface,
+                    opacity: holder ? 0.45 : 1,
                   },
                 ]}
               >
@@ -84,7 +106,10 @@ export function PositionPicker({
           })}
         </ScrollView>
       )}
-      <Text disableTranslation style={[styles.hint, { color: colors.onSurfaceVariant }]}>
+      <Text
+        disableTranslation
+        style={[styles.hint, { color: colors.onSurfaceVariant }]}
+      >
         {hint}
       </Text>
     </View>
@@ -92,18 +117,18 @@ export function PositionPicker({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 6, marginTop: 12 },
-  label: { fontSize: scale(12), fontFamily: "PlusJakartaSansMedium" },
-  slots: { gap: 6, paddingVertical: 2 },
+  field: { gap: 8, marginTop: 14 },
+  label: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  slots: { gap: 8, paddingVertical: 2 },
   slot: {
-    minWidth: 42,
-    height: 42,
+    minWidth: 52,
+    height: 38,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 99,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 6,
+    paddingHorizontal: 12,
   },
   slotText: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  hint: { fontSize: scale(11) },
+  hint: { fontSize: scale(10.5) },
 });

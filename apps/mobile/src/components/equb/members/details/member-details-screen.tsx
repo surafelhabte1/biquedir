@@ -1,7 +1,3 @@
-import {
-  SettingsCard,
-  SettingsRow,
-} from "@/src/components/edir/amount-settings/settings-card";
 import i18n from "@/i18n";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Select } from "@/src/components/ui/select";
@@ -10,7 +6,7 @@ import { PasswordInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { useSignOut } from "@/src/hooks/use-sign-out";
 import Toast from "@/src/utils/toast";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -39,22 +35,27 @@ import { MemberAvatar } from "@/src/components/common/member-avatar";
 import { EvidencePreview } from "@/src/components/edir/contributions/evidence-preview";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import {
+  Pill,
+  statusTone,
+  toneColors,
+  type Tone,
+} from "@/src/components/ui/design-kit";
+import { memberStatus } from "../member-status";
+import { scale } from "react-native-size-matters";
 
 const formatDate = (value: string) => {
   const normalized = value
     .trim()
-    .replace(
-    /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/,
-    "$1T$2",
-    )
+    .replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/, "$1T$2")
     .replace(/([+-]\d{2})$/, "$1:00");
   const date = new Date(normalized);
   return Number.isFinite(date.getTime())
     ? date.toLocaleDateString("en-ET", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
     : "Unavailable";
 };
 
@@ -64,14 +65,18 @@ export function MemberDetailsScreen({
   participationId,
   canReadPersons,
   canEditAvatar,
+  isMemberView = false,
 }: {
   scope: MembersScope;
   cycle: EqubCycle;
   participationId: string;
   canReadPersons: boolean;
   canEditAvatar: boolean;
+  /** Members see names and photos only, not contact or ID details. */
+  isMemberView?: boolean;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const queryClient = useQueryClient();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
@@ -80,8 +85,7 @@ export function MemberDetailsScreen({
   const { handleSignOut } = useSignOut();
   const member = useParticipant(scope, participationId);
   const history = useContributionHistory(scope, participationId);
-  const isCurrentChairperson =
-    member.data?.isCurrentUserChairperson === true;
+  const isCurrentChairperson = member.data?.isCurrentUserChairperson === true;
   const transferMembers = useAllParticipants(
     scope,
     isCurrentChairperson,
@@ -198,57 +202,50 @@ export function MemberDetailsScreen({
 
   const row = member.data;
   const currency = row.currency ?? cycle.snapshot.rules.currency;
+  const t = (key: string) => i18n.t(translateKey(key));
   const restricted = (missing: string) =>
     canReadPersons ? missing : "Restricted";
-  const profile: { label: string; value: string; muted?: boolean }[] = [
+  const name = row.personName ?? restricted("Name unavailable");
+  const payout = memberStatus(row);
+  const positions = positionsLabel(row);
+
+  const contact: DetailItem[] = isMemberView
+    ? []
+    : [
+        {
+          label: t(en.common.phone),
+          value: row.phone ?? restricted("Not provided"),
+          muted: !row.phone,
+        },
+        {
+          label: t(en.equb.members.additionalPhone),
+          value: row.alternatePhone || "—",
+          muted: !row.alternatePhone,
+        },
+        ...(row.identityType
+          ? [{ label: t(en.edir.identityType), value: row.identityType }]
+          : []),
+      ];
+  const profile: DetailItem[] = [
+    ...contact,
+    { label: t(en.common.role), value: row.role ?? "Member" },
     {
-      label: translateKey(en.equb.members.fullName),
-      value: row.personName ?? restricted("Name unavailable"),
-      muted: !row.personName,
-    },
-    {
-      label: translateKey(en.common.phone),
-      value: row.phone ?? restricted("Not provided"),
-      muted: !row.phone,
-    },
-    ...(row.alternatePhone
-      ? [
-          {
-            label: translateKey(en.equb.members.additionalPhone),
-            value: row.alternatePhone,
-          },
-        ]
-      : []),
-    ...(row.identityType
-      ? [
-          {
-            label: translateKey(en.edir.identityType),
-            value: row.identityType,
-          },
-        ]
-      : []),
-    { label: translateKey(en.common.role), value: row.role ?? "Member" },
-    {
-      label: translateKey(en.edir.member.status, "edir.member.status"),
-      value: formatStatus(row.currentStatus),
-    },
-    {
-      label: translateKey(en.equb.members.enrolled),
+      label: t(en.equb.members.enrolled),
       value: row.joinedAt ? formatDate(row.joinedAt) : "Unavailable",
       muted: !row.joinedAt,
     },
   ];
-  const saving: { label: string; value: string; muted?: boolean }[] = [
+  const saving: DetailItem[] = [
     {
-      label: translateKey(en.equb.members.positions, "equb.members.positions"),
-      value: positionsLabel(row),
+      label: t(en.equb.members.positions),
+      value: `#${positions}`,
     },
     {
-      label: translateKey(en.equb.historyscreentsx.savingPerRound),
+      label: t(en.equb.historyscreentsx.savingPerRound),
       value: savingLabel(row, cycle),
     },
     {
-      label: translateKey(en.equb.members.shareOfPosition),
+      label: t(en.equb.members.shareOfPosition),
       value: formatShare(row.contributionFraction ?? 1),
     },
     ...(row.shareHolders ?? []).map((holder) => ({
@@ -256,35 +253,38 @@ export function MemberDetailsScreen({
       value: formatShare(Number(holder.contributionFraction)),
     })),
     {
-      label: translateKey(en.equb.members.winningRound),
+      label: t(en.equb.members.winningRound),
       value: row.turnNo ? `Round ${row.turnNo}` : "Not assigned",
       muted: !row.turnNo,
     },
     {
-      label: translateKey(en.equb.members.payoutStatus),
-      value: formatStatus(row.payoutStatus ?? "NOT_SCHEDULED"),
+      label: t(en.equb.members.payoutStatus),
+      value: "",
+      pill: payout,
     },
   ];
+  const outstanding = Number(row.outstandingAmount ?? 0);
   const money = [
     {
-      label: translateKey(en.equb.members.expectedContributions),
+      label: t(en.equb.members.statExpected),
       value: formatAmount(row.expectedContributions, currency),
+      color: colors.onSurface,
     },
     {
-      label: translateKey(en.equb.members.recordedContributions),
+      label: t(en.equb.members.statRecorded),
       value: formatAmount(row.recordedContributions, currency),
+      color: toneColors(theme, "success").fg,
     },
     {
-      label: translateKey(
-        en.equb.collection.outstanding,
-        "equb.collection.outstanding",
-      ),
+      label: t(en.equb.collection.outstanding),
       value: formatAmount(row.outstandingAmount, currency),
+      color: outstanding > 0 ? colors.error : colors.onSurface,
     },
   ];
 
   return (
     <ScrollView
+      style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       refreshControl={
@@ -297,27 +297,13 @@ export function MemberDetailsScreen({
         />
       }
     >
-      {isCurrentChairperson ? (
-        <SettingsCard title={translateKey(en.equb.members.transferOwnership)}>
-          <Button
-            title={translateKey(en.equb.members.transferOwnership)}
-            onPress={openTransferOwnership}
-            mode={buttonMode.OUTLINE}
-            tranparent
-            textColor={colors.primary}
-          />
-        </SettingsCard>
-      ) : null}
-      <SettingsCard
-        title={row.personName ?? "Member"}
-        description={translateKey(en.equb.members.profileInThisOrganization)}
-      >
-        <View style={styles.avatar}>
+      <View style={[styles.hero, { backgroundColor: colors.primary }]}>
+        <View style={[styles.avatarRing, { backgroundColor: colors.surface }]}>
           <MemberAvatar
             name={row.personName ?? "Member"}
             tenantId={scope.tenantId}
             avatarUri={row.avatarUri}
-            size={68}
+            size={72}
             editable={canEditAvatar}
             uploadUrl={`/api/equb/tenants/${encodeURIComponent(scope.tenantId)}/workspaces/${encodeURIComponent(scope.workspaceId)}/cycles/${encodeURIComponent(scope.cycleId)}/participants/${encodeURIComponent(participationId)}/avatar`}
             onAvatarUpdated={async () => {
@@ -339,46 +325,184 @@ export function MemberDetailsScreen({
             }}
           />
         </View>
-        {profile.map((item) => (
-          <SettingsRow
-            key={item.label}
-            label={item.label}
-            value={item.value}
-            muted={item.muted}
+        <Text
+          disableTranslation
+          numberOfLines={2}
+          style={[styles.heroName, { color: colors.onPrimary }]}
+        >
+          {name}
+        </Text>
+        <View style={styles.heroPills}>
+          <View style={[styles.heroPill, { backgroundColor: colors.surface }]}>
+            <Text
+              disableTranslation
+              style={[styles.heroPillText, { color: colors.primary }]}
+            >
+              {`${t(en.common.position)} #${positions}`}
+            </Text>
+          </View>
+          <Pill
+            label={formatStatus(row.currentStatus)}
+            tone={statusTone(row.currentStatus)}
           />
-        ))}
-        {row.identityValue ? (
-          <EvidencePreview
-            tenantId={scope.tenantId}
-            fileId={row.identityValue}
-            label={
-              row.identityType
-                ? i18n.t(
-                    translateKey(en.evidence.viewIdentityDocument),
-                    { value0: row.identityType },
-                  )
-                : undefined
-            }
-          />
-        ) : null}
-      </SettingsCard>
-      <SettingsCard title={translateKey(en.equb.members.savingAndPositions)}>
-        {saving.map((item) => (
-          <SettingsRow
-            key={item.label}
-            label={item.label}
-            value={item.value}
-            muted={item.muted}
-          />
-        ))}
-      </SettingsCard>
-      <SettingsCard title={translateKey(en.edir.contributions.contributions)}>
+        </View>
+      </View>
+
+      <View style={styles.stats}>
         {money.map((item) => (
-          <SettingsRow key={item.label} label={item.label} value={item.value} />
+          <View
+            key={item.label}
+            style={[
+              styles.stat,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.statLabel, { color: colors.onSurfaceVariant }]}
+            >
+              {item.label}
+            </Text>
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.statValue, { color: item.color }]}
+            >
+              {item.value}
+            </Text>
+          </View>
         ))}
-      </SettingsCard>
-      <ContributionHistory items={history.data} loading={history.isLoading} />
+      </View>
+
+      <View style={styles.cards}>
+        <DetailCard
+          title={t(en.equb.members.profile)}
+          description={t(en.equb.members.profileInThisOrganization)}
+          items={profile}
+        >
+          {row.identityValue ? (
+            <EvidencePreview
+              tenantId={scope.tenantId}
+              fileId={row.identityValue}
+              label={
+                row.identityType
+                  ? i18n.t(translateKey(en.evidence.viewIdentityDocument), {
+                      value0: row.identityType,
+                    })
+                  : undefined
+              }
+            />
+          ) : null}
+        </DetailCard>
+        <DetailCard
+          title={t(en.equb.members.savingAndPositions)}
+          items={saving}
+        />
+        <ContributionHistory items={history.data} loading={history.isLoading} />
+        {isCurrentChairperson ? (
+          <DetailCard title={t(en.equb.members.transferOwnership)} items={[]}>
+            <Button
+              title={translateKey(en.equb.members.transferOwnership)}
+              onPress={openTransferOwnership}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+              style={{ marginBottom: 0 }}
+            />
+          </DetailCard>
+        ) : null}
+      </View>
     </ScrollView>
+  );
+}
+
+type DetailItem = {
+  label: string;
+  value: string;
+  muted?: boolean;
+  pill?: { label: string; tone: Tone };
+};
+
+// White card with a title and label / value rows split by dashed lines.
+export function DetailCard({
+  title,
+  description,
+  items,
+  children,
+}: {
+  title: string;
+  description?: string;
+  items: DetailItem[];
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <View style={styles.cardHead}>
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+        {description ? (
+          <Text
+            disableTranslation
+            style={[styles.cardDescription, { color: colors.onSurfaceVariant }]}
+          >
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      {items.map((item, index) => (
+        <View
+          key={`${item.label}-${index}`}
+          style={[
+            styles.detailRow,
+            index < items.length - 1 && {
+              borderBottomWidth: 1,
+              borderStyle: "dashed",
+              borderBottomColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          <Text
+            disableTranslation
+            style={[styles.detailLabel, { color: colors.onSurfaceVariant }]}
+          >
+            {item.label}
+          </Text>
+          {item.pill ? (
+            <Pill label={item.pill.label} tone={item.pill.tone} />
+          ) : (
+            <Text
+              disableTranslation
+              numberOfLines={2}
+              style={[
+                styles.detailValue,
+                {
+                  color: item.muted
+                    ? colors.onSurfaceVariant
+                    : colors.onSurface,
+                },
+              ]}
+            >
+              {item.value}
+            </Text>
+          )}
+        </View>
+      ))}
+      {children}
+    </View>
   );
 }
 
@@ -472,6 +596,79 @@ function TransferOwnershipContent({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 },
-  avatar: { alignItems: "center", paddingVertical: 8 },
+  content: { paddingBottom: 32 },
+  hero: {
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 52,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  avatarRing: {
+    padding: 3,
+    borderRadius: 999,
+  },
+  heroName: {
+    fontSize: scale(17),
+    fontFamily: "PlusJakartaSansBold",
+    textAlign: "center",
+  },
+  heroPills: { flexDirection: "row", gap: 6 },
+  heroPill: {
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  heroPillText: {
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  stats: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: -36,
+    paddingHorizontal: 16,
+  },
+  stat: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  statLabel: { fontSize: scale(10.5) },
+  statValue: {
+    fontSize: scale(14),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  cards: { padding: 16, paddingTop: 12, gap: 12 },
+  card: {
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 4,
+  },
+  cardHead: { gap: 2, marginBottom: 4 },
+  cardTitle: {
+    fontSize: scale(14),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  cardDescription: { fontSize: scale(11) },
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 10,
+  },
+  detailLabel: { fontSize: scale(11.5) },
+  detailValue: {
+    flexShrink: 1,
+    textAlign: "right",
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansBold",
+  },
 });

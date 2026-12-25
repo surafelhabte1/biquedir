@@ -8,6 +8,8 @@ import type { MenuItemtype } from "@/src/components/common/menu";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Search,
   SlidersHorizontal,
@@ -21,6 +23,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   View,
 } from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
@@ -90,18 +93,27 @@ function SectionHeader({
   onReset,
 }: {
   title: string;
-  onReset: () => void;
+  onReset?: () => void;
 }) {
   const { colors } = useTheme();
   return (
-    <View className="flex-row items-center justify-between mb-3.5">
+    <View style={sheetStyles.sectionHead}>
       <Text
         disableTranslation
-        className="text-base"
-        style={[font.medium, { color: colors.onSurface }]}
+        style={[sheetStyles.sectionTitle, { color: colors.onSurfaceVariant }]}
       >
-        {title}
+        {title.toLocaleUpperCase()}
       </Text>
+      {onReset ? (
+        <Pressable accessibilityRole="button" onPress={onReset} hitSlop={8}>
+          <Text
+            disableTranslation
+            style={[sheetStyles.resetLink, { color: colors.primary }]}
+          >
+            {i18n.t(translateKey(en.common.reset, "common.reset"))}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -111,13 +123,147 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <Text
       disableTranslation
-      className="text-[13px] mb-2"
-      style={{ color: colors.onSurfaceVariant }}
+      style={[sheetStyles.fieldLabel, { color: colors.onSurface }]}
     >
       {children}
     </Text>
   );
 }
+
+/** Chips are used while the options fit comfortably; longer lists keep a searchable select. */
+const MAX_CHIP_OPTIONS = 12;
+
+function OptionChips({
+  options,
+  value,
+  onChange,
+}: {
+  options: WorkspaceMemberFilterOption[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={sheetStyles.chips}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option.value)}
+            style={[
+              sheetStyles.chip,
+              selected
+                ? {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  }
+                : {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.outline,
+                  },
+            ]}
+          >
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[
+                sheetStyles.chipText,
+                { color: selected ? colors.onPrimary : colors.onSurface },
+              ]}
+            >
+              {translateText(option.label, i18n.t)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function StepButton({
+  icon: Icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: typeof ChevronLeft;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={[sheetStyles.stepButton, { opacity: disabled ? 0.35 : 1 }]}
+    >
+      <Icon size={18} color={colors.onSurface} />
+    </Pressable>
+  );
+}
+
+const sheetStyles = StyleSheet.create({
+  sheet: { paddingHorizontal: 6, paddingBottom: 12, gap: 14 },
+  section: { gap: 10 },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sectionTitle: {
+    fontSize: scale(10.5),
+    letterSpacing: 0.6,
+    fontFamily: "PlusJakartaSansBold",
+  },
+  resetLink: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansSemiBold" },
+  fieldLabel: {
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+    marginBottom: 6,
+  },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 99,
+    height: 32,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+  },
+  chipText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansSemiBold" },
+  divider: { borderTopWidth: 1, borderStyle: "dashed" },
+  paginationRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  stepper: {
+    flex: 1,
+    height: 40,
+    borderWidth: 1,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 4,
+  },
+  stepButton: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepLabel: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  perPage: { flexDirection: "row", alignItems: "center", gap: 6 },
+  perPageLabel: { fontSize: scale(11) },
+  actions: { flexDirection: "row", gap: 10, paddingTop: 2 },
+  action: { flex: 1 },
+  actionContent: { height: 44 },
+  actionLabel: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansSemiBold" },
+});
 
 function ListOptionsSheet({
   initialFilterValue,
@@ -191,19 +337,6 @@ function ListOptionsSheet({
     (pageSize !== defaultPageSize ? 1 : 0) +
     (page > 1 ? 1 : 0);
 
-  const pageOptions: MenuItemtype[] = Array.from(
-    { length: pageCount },
-    (_, index) => {
-      const optionPage = index + 1;
-      return {
-        title: `${i18n.t(
-          translateKey(en.common.page, "common.page"),
-        )} ${optionPage}`,
-        value: optionPage,
-        onPress: () => setPage(optionPage),
-      };
-    },
-  );
   const filterOptionItems: MenuItemtype[] = filterOptions.map(
     ({ value, label }) => ({
       title: label,
@@ -211,22 +344,26 @@ function ListOptionsSheet({
       onPress: () => setFilterValue(value),
     }),
   );
-  const pageSizeOptions: MenuItemtype[] = pageSizes.map((size) => ({
-    title: `${size} ${i18n.t(
-      translateKey(en.common.perPage, "common.perPage"),
-    )}`,
-    value: size,
-    onPress: () => {
-      setPageSize(size);
-      setPage(1);
-    },
-  }));
+
+  const resetAll = () => {
+    setFilterValues({});
+    setSingleSelectFilters(
+      Object.fromEntries(
+        (singleSelectFilterGroups ?? []).map((group) => [
+          group.id,
+          allFilterValue,
+        ]),
+      ),
+    );
+    onReset();
+    closeBottomSheet();
+  };
 
   return (
-    <View className="px-4 pb-4">
+    <View style={sheetStyles.sheet}>
       {filterGroups?.length ? (
         <ScrollView
-          style={{ maxHeight: 300, marginBottom: 20 }}
+          style={{ maxHeight: 300 }}
           showsVerticalScrollIndicator={false}
         >
           <Text
@@ -295,51 +432,73 @@ function ListOptionsSheet({
           ))}
         </ScrollView>
       ) : singleSelectFilterGroups?.length ? (
-        <View style={{ gap: 12, marginBottom: 20 }}>
-          <Text
-            disableTranslation
-            style={[font.medium, { color: colors.onSurface, marginBottom: 2 }]}
-          >
-            {translatedFilterLabel}
-          </Text>
+        <View style={sheetStyles.section}>
+          <SectionHeader
+            title={translatedFilterLabel}
+            onReset={() =>
+              setSingleSelectFilters(
+                Object.fromEntries(
+                  singleSelectFilterGroups.map((group) => [
+                    group.id,
+                    allFilterValue,
+                  ]),
+                ),
+              )
+            }
+          />
           {singleSelectFilterGroups.map((group) => {
             const options = [
               { value: allFilterValue, label: allFilterLabel },
               ...group.options,
             ];
             const value = singleSelectFilters[group.id] ?? allFilterValue;
+            const choose = (next: string) =>
+              setSingleSelectFilters((current) => ({
+                ...current,
+                [group.id]: next,
+              }));
             return (
               <View key={group.id}>
                 <FieldLabel>{group.label}</FieldLabel>
-                <Select
-                  value={
-                    options.find((option) => option.value === value)?.label ??
-                    allFilterLabel
-                  }
-                  headerTitle={group.label}
-                  data={options.map((option) => ({
-                    title: option.label,
-                    value: option.value,
-                    onPress: () =>
-                      setSingleSelectFilters((current) => ({
-                        ...current,
-                        [group.id]: option.value,
-                      })),
-                  }))}
-                  containerStyle={{ marginBottom: 0 }}
-                  style={{ width: "100%" }}
-                />
+                {options.length <= MAX_CHIP_OPTIONS ? (
+                  <OptionChips
+                    options={options}
+                    value={value}
+                    onChange={choose}
+                  />
+                ) : (
+                  <Select
+                    value={
+                      options.find((option) => option.value === value)?.label ??
+                      allFilterLabel
+                    }
+                    headerTitle={group.label}
+                    data={options.map((option) => ({
+                      title: option.label,
+                      value: option.value,
+                      onPress: () => choose(option.value),
+                    }))}
+                    containerStyle={{ marginBottom: 0 }}
+                    style={{ width: "100%" }}
+                  />
+                )}
               </View>
             );
           })}
         </View>
       ) : (
-        <>
+        <View style={sheetStyles.section}>
           <SectionHeader
             title={translatedFilterLabel}
             onReset={() => setFilterValue(allFilterValue)}
           />
-          <View className="mb-6">
+          {filterOptions.length <= MAX_CHIP_OPTIONS ? (
+            <OptionChips
+              options={filterOptions}
+              value={filterValue}
+              onChange={setFilterValue}
+            />
+          ) : (
             <Select
               value={
                 filterOptions.find((option) => option.value === filterValue)
@@ -362,100 +521,121 @@ function ListOptionsSheet({
               containerStyle={{ marginBottom: 0 }}
               style={{ width: "100%" }}
             />
-          </View>
-        </>
+          )}
+        </View>
       )}
 
-      {/* Pagination */}
-      <SectionHeader
-        title={i18n.t(translateKey(en.common.pagination, "common.pagination"))}
-        onReset={() => {
-          setPageSize(defaultPageSize);
-          setPage(1);
-        }}
+      <View
+        style={[sheetStyles.divider, { borderTopColor: colors.outlineVariant }]}
       />
-      <View className="flex-row gap-3 mb-5">
-        <View className="flex-1">
-          <FieldLabel>
-            {i18n.t(translateKey(en.common.page, "common.page"))}
-          </FieldLabel>
-          <Select
-            value={i18n.t(translateKey(en.common.pageOf, "common.pageOf"), {
-              page,
-              total: pageCount,
-            })}
-            headerTitle={i18n.t(
-              translateKey(en.common.selectPage, "common.selectPage"),
-            )}
-            data={pageOptions}
-            disabled={!canPaginate}
-            containerStyle={{ flex: 1, marginBottom: 0 }}
-            style={{ width: "100%" }}
-          />
-        </View>
-        <View className="flex-1">
-          <FieldLabel>{pageSizeLabel}</FieldLabel>
-          <Select
-            value={`${pageSize} ${i18n.t(
-              translateKey(en.common.perPage, "common.perPage"),
-            )}`}
-            headerTitle={pageSizeLabel}
-            data={pageSizeOptions}
-            containerStyle={{ flex: 1, marginBottom: 0 }}
-            style={{ width: "100%" }}
-          />
+
+      <View style={sheetStyles.section}>
+        <SectionHeader
+          title={i18n.t(
+            translateKey(en.common.pagination, "common.pagination"),
+          )}
+          onReset={() => {
+            setPageSize(defaultPageSize);
+            setPage(1);
+          }}
+        />
+        <View style={sheetStyles.paginationRow}>
+          <View
+            style={[
+              sheetStyles.stepper,
+              {
+                borderColor: colors.outline,
+                backgroundColor: colors.surface,
+                opacity: canPaginate ? 1 : 0.6,
+              },
+            ]}
+          >
+            <StepButton
+              icon={ChevronLeft}
+              label={i18n.t(
+                translateKey(en.common.previousPage, "common.previousPage"),
+              )}
+              disabled={!canPaginate || page <= 1}
+              onPress={() => setPage((current) => Math.max(1, current - 1))}
+            />
+            <Text
+              disableTranslation
+              style={[sheetStyles.stepLabel, { color: colors.onSurface }]}
+            >
+              {i18n.t(translateKey(en.common.pageOf, "common.pageOf"), {
+                page: Math.min(page, pageCount),
+                total: pageCount,
+              })}
+            </Text>
+            <StepButton
+              icon={ChevronRight}
+              label={i18n.t(
+                translateKey(en.common.nextPage, "common.nextPage"),
+              )}
+              disabled={!canPaginate || page >= pageCount}
+              onPress={() =>
+                setPage((current) => Math.min(pageCount, current + 1))
+              }
+            />
+          </View>
+          <View style={sheetStyles.perPage}>
+            <OptionChips
+              options={pageSizes.map((size) => ({
+                value: String(size),
+                label: String(size),
+              }))}
+              value={String(pageSize)}
+              onChange={(size) => {
+                setPageSize(Number(size));
+                setPage(1);
+              }}
+            />
+            <Text
+              disableTranslation
+              style={[
+                sheetStyles.perPageLabel,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {i18n.t(translateKey(en.common.perPage, "common.perPage"))}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* Actions */}
-      <View
-        className="flex-row gap-3 border-t pt-5 mt-1"
-        style={{ borderTopColor: colors.outlineVariant }}
-      >
-        <Button
-          title={i18n.t(translateKey(en.common.resetAll, "common.resetAll"))}
-          textColor={colors.primary}
-          mode={buttonMode.OUTLINE}
-          className="flex-1 h-[52px] mb-0 rounded-xl"
-          style={{ backgroundColor: colors.secondaryContainer }}
-          onPress={() => {
-            setFilterValues({});
-            setSingleSelectFilters(
-              Object.fromEntries(
-                (singleSelectFilterGroups ?? []).map((group) => [
-                  group.id,
-                  allFilterValue,
-                ]),
-              ),
-            );
-            onReset();
-            closeBottomSheet();
-          }}
-          labelStyle={{
-            fontFamily: "PlusJakartaSansMedium",
-            fontSize: scale(12),
-          }}
-        />
-        <Button
-          title={`${i18n.t(
-            translateKey(en.common.applyFilters, "common.applyFilters"),
-          )}${activeCount ? `(${activeCount})` : ""}`}
-          className="flex-1 h-[52px] mb-0 rounded-xl"
-          onPress={() => {
-            onApply(
-              filterValue,
-              page,
-              pageSize,
-              filterValues,
-              singleSelectFilters,
-            );
-            closeBottomSheet();
-          }}
-          labelStyle={{
-            fontFamily: "PlusJakartaSansMedium",
-            fontSize: scale(12),
-          }}
-        />
+      <View style={sheetStyles.actions}>
+        <View style={sheetStyles.action}>
+          <Button
+            title={i18n.t(translateKey(en.common.resetAll, "common.resetAll"))}
+            mode={buttonMode.OUTLINE}
+            textColor={colors.primary}
+            onPress={resetAll}
+            style={{ marginBottom: 0, borderColor: colors.outlineVariant }}
+            contentStyle={sheetStyles.actionContent}
+            labelStyle={sheetStyles.actionLabel}
+          />
+        </View>
+        <View style={sheetStyles.action}>
+          <Button
+            title={`${i18n.t(
+              translateKey(en.common.applyFilters, "common.applyFilters"),
+            )}${activeCount ? ` (${activeCount})` : ""}`}
+            mode={buttonMode.CONTAINED}
+            onPress={() => {
+              onApply(
+                filterValue,
+                page,
+                pageSize,
+                filterValues,
+                singleSelectFilters,
+              );
+              closeBottomSheet();
+            }}
+            style={{ marginBottom: 0 }}
+            contentStyle={sheetStyles.actionContent}
+            labelStyle={sheetStyles.actionLabel}
+          />
+        </View>
       </View>
     </View>
   );
@@ -547,6 +727,14 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     singleSelectFilterGroups?: WorkspaceMemberFilterGroup[];
     showFilterButton?: boolean;
     collapsible?: boolean;
+    /** Non-collapsible only: search and filter button on one row, with a small count line. */
+    compactToolbar?: boolean;
+    /** Space between list rows (default 8). */
+    itemGap?: number;
+    /** Show only the search field: no title, summary, filters or collapse. */
+    searchOnly?: boolean;
+    /** Embedded only: cap the list at this height and scroll it, keeping search pinned. */
+    listMaxHeight?: number;
     initialFilterValues?: Record<string, string[]>;
     initialSingleSelectFilters?: Record<string, string>;
     allFilterValue?: string;
@@ -612,6 +800,10 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   singleSelectFilterGroups,
   showFilterButton = true,
   collapsible = true,
+  compactToolbar = false,
+  itemGap = 8,
+  searchOnly = false,
+  listMaxHeight,
   initialFilterValues = {},
   initialSingleSelectFilters = {},
   allFilterValue = "ALL",
@@ -804,17 +996,16 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
       title: (
         <Text
           disableTranslation
-          className="text-[13px] mt-1 mb-5"
-          style={{ color: colors.onSurfaceVariant }}
+          style={{
+            color: colors.onSurface,
+            fontSize: scale(15),
+            fontFamily: "PlusJakartaSansBold",
+          }}
         >
           {filterSheetTitle}
         </Text>
       ),
-      snapPoints: [
-        filterGroups?.length || singleSelectFilterGroups?.length
-          ? "85%"
-          : "50%",
-      ],
+      snapPoints: filterGroups?.length ? ["85%"] : "auto",
       children: (
         <ListOptionsSheet
           initialFilterValue={filterValue}
@@ -956,7 +1147,11 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
       ) : null}
     </TouchableOpacity>
   ) : null;
-  const searchOptions = collapsible ? (
+  const searchOptions = searchOnly ? (
+    <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+      {searchField}
+    </View>
+  ) : collapsible ? (
     <View
       style={{
         marginHorizontal: 16,
@@ -1014,6 +1209,24 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
         </View>
       ) : null}
     </View>
+  ) : compactToolbar ? (
+    <View
+      style={{
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 8,
+        gap: 6,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }}>{searchField}</View>
+        {headerActions}
+        {filterButton}
+      </View>
+      {countSummary ? (
+        <View style={{ paddingHorizontal: 2 }}>{countSummary}</View>
+      ) : null}
+    </View>
   ) : (
     <View className="px-4 pt-4 pb-3 gap-3.5">
       {searchField}
@@ -1028,7 +1241,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   return (
     <View className={embedded ? undefined : "flex-1"}>
       {searchOptions}
-      {!collapsible && toolbarActions ? (
+      {!searchOnly && !collapsible && toolbarActions ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           {toolbarActions}
         </View>
@@ -1074,7 +1287,22 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             ) : null}
           </View>
         ) : embedded ? (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 24, gap: 8 }}>
+          <ScrollView
+            scrollEnabled={listMaxHeight !== undefined}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            style={
+              listMaxHeight !== undefined
+                ? { maxHeight: listMaxHeight }
+                : undefined
+            }
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingBottom: listMaxHeight !== undefined ? 8 : 24,
+              gap: 8,
+            }}
+          >
             {visibleItems.length ? (
               visibleItems.map((item) => (
                 <View key={item.id}>
@@ -1097,7 +1325,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 title={hasActiveFilters ? noResultsMessage : emptyTitle}
               />
             )}
-          </View>
+          </ScrollView>
         ) : (
           <FlatList
             data={visibleItems}
@@ -1133,7 +1361,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             contentContainerStyle={{
               paddingHorizontal: 16,
               paddingBottom: 24,
-              gap: 8,
+              gap: itemGap,
             }}
           />
         )}

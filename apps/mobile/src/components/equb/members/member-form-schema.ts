@@ -11,6 +11,7 @@ import {
   roleOptions,
   type SavingPlan,
 } from "./types";
+import { RoleChipsField } from "./fields/role-chips-field";
 import { OfficerRolesField } from "./fields/officer-roles-field";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
@@ -168,10 +169,9 @@ export function roleField<T extends ProfileFieldValues>({
 
   return {
     name: "role" as FieldConfig<T>["name"],
-    element: StaticSelect,
+    element: RoleChipsField,
     props: {
-      label: translateKey(en.equb.members.roleTenantRoleForThisMember),
-      placeholder: translateKey(en.edir.eventsupport.selectARole),
+      label: translateKey(en.equb.setup.officerRoles),
       options,
       disabled,
       hint: disabled

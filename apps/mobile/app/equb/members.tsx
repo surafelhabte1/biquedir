@@ -2,91 +2,42 @@ import { EqubWorkspaceGate } from "@/src/components/equb/equb-workspace-gate";
 import { MembersListScreen } from "@/src/components/equb/members/members-list-screen";
 import { canManageMembers } from "@/src/components/equb/members/types";
 import { WorkspaceMessage } from "@/src/components/equb/workspace-shared";
-import Button, { buttonMode } from "@/src/components/ui/button";
-import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { router, type Href } from "expo-router";
-import { UserRoundPlus } from "lucide-react-native";
-import { View } from "react-native";
+import { FileUp } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
-import { Text } from "@/src/components/ui/text";
+import { useState } from "react";
+import i18n from "@/i18n";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
-import { scale } from "react-native-size-matters";
 
 export default function EqubMembersRoute() {
   const { colors } = useTheme();
-  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const closeBottomSheet = useBottomSheetStore(
-    (state) => state.closeBottomSheet,
+  const [memberCount, setMemberCount] = useState<number>();
+  const membersTitle = i18n.t(
+    translateKey(en.more.members.title, "more.members.title"),
   );
-
-  const showAddOptions = (canImport: boolean) => {
-    openBottomSheet({
-      title: translateKey(en.equb.members.addMembers),
-      fitToContents: true,
-      children: (
-        <View style={{ gap: 8, paddingBottom: 8 }}>
-          <Button
-            title={translateKey(en.equb.members.addSingleMember)}
-            onPress={() => {
-              closeBottomSheet();
-              router.push("/equb/add-member" as Href);
-            }}
-            style={{ marginBottom: 0 }}
-          />
-          <Button
-            title={translateKey(en.equb.members.importMembers)}
-            mode={buttonMode.OUTLINE}
-            textColor={colors.primary}
-            disabled={!canImport}
-            onPress={() => {
-              closeBottomSheet();
-              router.push("/equb/import-members" as Href);
-            }}
-            style={{ marginBottom: 0 }}
-          />
-          {!canImport ? (
-            <Text
-              style={{
-                color: colors.onSurfaceVariant,
-                fontSize: scale(12),
-                textAlign: "center",
-              }}
-            >
-              {translateKey(en.equb.youDoNotHavePermissionToViewEqubMembers)}
-            </Text>
-          ) : null}
-        </View>
-      ),
-      containerStyle: {
-        header: {
-          paddingHorizontal: 20,
-        },
-        body: {
-          paddingHorizontal: 20,
-        },
-      },
-    });
-  };
-
   return (
     <EqubWorkspaceGate
-      title={translateKey(en.more.members.title, "more.members.title")}
+      title={
+        memberCount !== undefined
+          ? `${membersTitle} (${memberCount})`
+          : membersTitle
+      }
       subject="members"
       headerActions={({ actions, cycle }) =>
-        cycle && canManageMembers(actions, cycle)
+        cycle && canManageMembers(actions, cycle) && actions.readParticipants
           ? [
               {
-                icon: <UserRoundPlus size={24} color={colors.onPrimary} />,
-                onPress: () => showAddOptions(actions.readParticipants),
+                icon: <FileUp size={22} color={colors.onPrimary} />,
+                onPress: () => router.push("/equb/import-members" as Href),
                 animated: false,
-                accessibilityLabel: translateKey(en.equb.members.addMembers),
+                accessibilityLabel: translateKey(en.equb.members.importMembers),
               },
             ]
           : []
       }
     >
-      {({ tenantId, workspaceId, actions, cycle }) =>
+      {({ tenantId, workspaceId, actions, cycle, isMemberView }) =>
         cycle ? (
           <MembersListScreen
             key={cycle.equbCycleId}
@@ -94,6 +45,13 @@ export default function EqubMembersRoute() {
             cycle={cycle}
             canRead={actions.readParticipants}
             canReadPersons={actions.readPersons}
+            isMemberView={isMemberView}
+            onCountChange={setMemberCount}
+            onAdd={
+              canManageMembers(actions, cycle)
+                ? () => router.push("/equb/add-member" as Href)
+                : undefined
+            }
           />
         ) : (
           <WorkspaceMessage

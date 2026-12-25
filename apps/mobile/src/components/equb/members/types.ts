@@ -8,6 +8,7 @@ import type {
   EqubParticipation,
 } from "../../../../../../packages/contracts/src/equb";
 import { translateKey } from "@/i18n/translationUtil";
+import { useTenantStore } from "@/src/store/tenant.store";
 import en from "@/i18n/locales/en.json";
 
 export type {
@@ -89,11 +90,22 @@ export const isCycleFinished = (cycle: EqubCycle) =>
   finishedStatuses.includes(cycle.lifecycleStatus);
 
 /** Adding and editing members needs enroll access plus a way to see or create people. */
+/** True when the signed-in user is this organization's chairperson. */
+export function isChairperson() {
+  return useTenantStore.getState().tenant?.role?.toUpperCase() === "CHAIRPERSON";
+}
+
+/** Adding, importing and editing members is for the chairperson only. */
 export function canManageMembers(
   actions: { createParticipants: boolean; readPersons: boolean; createPersons: boolean },
   cycle: EqubCycle,
 ) {
-  return actions.createParticipants && (actions.readPersons || actions.createPersons) && !isCycleFinished(cycle);
+  return (
+    isChairperson() &&
+    actions.createParticipants &&
+    (actions.readPersons || actions.createPersons) &&
+    !isCycleFinished(cycle)
+  );
 }
 
 /* ── Saving plan ─────────────────────────────────────────────── */

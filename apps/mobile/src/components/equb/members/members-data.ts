@@ -12,7 +12,11 @@ import type {
   MembersScope,
 } from "./types";
 
-export const membersQueryKey = ({ tenantId, workspaceId, cycleId }: MembersScope) =>
+export const membersQueryKey = ({
+  tenantId,
+  workspaceId,
+  cycleId,
+}: MembersScope) =>
   ["equb-participants", tenantId, workspaceId, cycleId] as const;
 
 const cyclePath = ({ tenantId, workspaceId, cycleId }: MembersScope) =>
@@ -29,7 +33,11 @@ export type ParticipantQuery = {
   payoutStatus?: string;
 };
 
-export function useParticipants(scope: MembersScope, query: ParticipantQuery, enabled = true) {
+export function useParticipants(
+  scope: MembersScope,
+  query: ParticipantQuery,
+  enabled = true,
+) {
   return useQuery({
     queryKey: [...membersQueryKey(scope), "page", query],
     queryFn: () => {
@@ -40,7 +48,9 @@ export function useParticipants(scope: MembersScope, query: ParticipantQuery, en
         status: query.status ?? "ALL",
         payoutStatus: query.payoutStatus ?? "ALL",
       });
-      return apiRequest<EqubParticipantPage>(`${cyclePath(scope)}/participants?${params}`);
+      return apiRequest<EqubParticipantPage>(
+        `${cyclePath(scope)}/participants?${params}`,
+      );
     },
     enabled,
     retry: false,
@@ -69,7 +79,8 @@ export function useAllParticipants(
           `${cyclePath(scope)}/participants?${params}`,
         );
         items.push(...result.items);
-        if (items.length >= result.totalItems || result.items.length === 0) break;
+        if (items.length >= result.totalItems || result.items.length === 0)
+          break;
       }
       return items;
     },
@@ -81,7 +92,10 @@ export function useAllParticipants(
 export function useReadiness(scope: MembersScope, enabled = true) {
   return useQuery({
     queryKey: [...membersQueryKey(scope), "readiness"],
-    queryFn: () => apiRequest<EqubActivationReadiness>(`${cyclePath(scope)}/activation-readiness`),
+    queryFn: () =>
+      apiRequest<EqubActivationReadiness>(
+        `${cyclePath(scope)}/activation-readiness`,
+      ),
     enabled,
     retry: false,
   });
@@ -90,17 +104,25 @@ export function useReadiness(scope: MembersScope, enabled = true) {
 export function useParticipant(scope: MembersScope, participationId: string) {
   return useQuery({
     queryKey: [...membersQueryKey(scope), "detail", participationId],
-    queryFn: () => apiRequest<EqubParticipantDetail>(participantPath(scope, participationId)),
+    queryFn: () =>
+      apiRequest<EqubParticipantDetail>(
+        participantPath(scope, participationId),
+      ),
     enabled: Boolean(participationId),
     retry: false,
   });
 }
 
-export function useContributionHistory(scope: MembersScope, participationId: string) {
+export function useContributionHistory(
+  scope: MembersScope,
+  participationId: string,
+) {
   return useQuery({
     queryKey: [...membersQueryKey(scope), "contributions", participationId],
     queryFn: () =>
-      apiRequest<EqubContributionHistoryItem[]>(`${participantPath(scope, participationId)}/contributions`),
+      apiRequest<EqubContributionHistoryItem[]>(
+        `${participantPath(scope, participationId)}/contributions`,
+      ),
     enabled: Boolean(participationId),
     retry: false,
   });
@@ -112,8 +134,12 @@ export function useInvalidateMembers(scope: MembersScope) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: membersQueryKey(scope) }),
       // The workspace overview and draw count members too.
-      queryClient.invalidateQueries({ queryKey: ["equb-workspace", scope.tenantId] }),
-      queryClient.invalidateQueries({ queryKey: ["equb-draw", scope.tenantId] }),
+      queryClient.invalidateQueries({
+        queryKey: ["equb-workspace", scope.tenantId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["equb-draw", scope.tenantId],
+      }),
     ]);
 }
 
@@ -123,14 +149,26 @@ export const resolveMember = (scope: MembersScope, phone: string) =>
     { method: "POST", data: { phone, scopeId: scope.cycleId } },
   );
 
-export const createPerson = (scope: MembersScope, body: Record<string, unknown>) =>
-  apiRequest<PersonIdentity>(`/api/platform/tenants/${encodeURIComponent(scope.tenantId)}/persons`, {
+export const createPerson = (
+  scope: MembersScope,
+  body: Record<string, unknown>,
+) =>
+  apiRequest<PersonIdentity>(
+    `/api/platform/tenants/${encodeURIComponent(scope.tenantId)}/persons`,
+    {
+      method: "POST",
+      data: body,
+    },
+  );
+
+export const enrollParticipant = (
+  scope: MembersScope,
+  body: Record<string, unknown>,
+) =>
+  apiRequest<EqubParticipation>(`${cyclePath(scope)}/participants`, {
     method: "POST",
     data: body,
   });
-
-export const enrollParticipant = (scope: MembersScope, body: Record<string, unknown>) =>
-  apiRequest<EqubParticipation>(`${cyclePath(scope)}/participants`, { method: "POST", data: body });
 
 export const enrollImportedParticipant = (
   scope: MembersScope,
@@ -141,11 +179,22 @@ export const enrollImportedParticipant = (
     data: body,
   });
 
-const put = (scope: MembersScope, participationId: string, suffix: string, data: unknown) =>
-  apiRequest(`${participantPath(scope, participationId)}/${suffix}`, { method: "PUT", data });
+const put = (
+  scope: MembersScope,
+  participationId: string,
+  suffix: string,
+  data: unknown,
+) =>
+  apiRequest(`${participantPath(scope, participationId)}/${suffix}`, {
+    method: "PUT",
+    data,
+  });
 
-export const updateProfile = (scope: MembersScope, participationId: string, body: Record<string, unknown>) =>
-  put(scope, participationId, "profile", body);
+export const updateProfile = (
+  scope: MembersScope,
+  participationId: string,
+  body: Record<string, unknown>,
+) => put(scope, participationId, "profile", body);
 
 export const transferOwnership = (
   scope: MembersScope,
@@ -158,27 +207,49 @@ export const transferOwnership = (
   });
 
 /** Choosing a position another member holds swaps the two. */
-export const updatePosition = (scope: MembersScope, participationId: string, participationNo: number) =>
-  put(scope, participationId, "position", { participationNo });
+export const updatePosition = (
+  scope: MembersScope,
+  participationId: string,
+  participationNo: number,
+) => put(scope, participationId, "position", { participationNo });
 
 export const updateShares = (
   scope: MembersScope,
   participationId: string,
-  body: { contributionFraction: number; shareHolders: { name: string; contributionFraction: number }[] },
+  body: {
+    contributionFraction: number;
+    shareHolders: { name: string; contributionFraction: number }[];
+  },
 ) => put(scope, participationId, "shares", body);
 
-export const updatePositionCount = (scope: MembersScope, participationId: string, positionCount: number) =>
-  put(scope, participationId, "positions", { positionCount });
+export const updatePositionCount = (
+  scope: MembersScope,
+  participationId: string,
+  positionCount: number,
+) => put(scope, participationId, "positions", { positionCount });
 
-export const reactivateParticipant = (scope: MembersScope, participationId: string) =>
-  put(scope, participationId, "reactivate", {});
+export const reactivateParticipant = (
+  scope: MembersScope,
+  participationId: string,
+) => put(scope, participationId, "reactivate", {});
 
-export const deactivateParticipant = (scope: MembersScope, participationId: string) =>
-  apiRequest<{ returnAmount: string; currency: string }>(participantPath(scope, participationId), {
-    method: "DELETE",
-  });
+export const deactivateParticipant = (
+  scope: MembersScope,
+  participationId: string,
+) =>
+  apiRequest<{ returnAmount: string; currency: string }>(
+    participantPath(scope, participationId),
+    {
+      method: "DELETE",
+    },
+  );
 
-export const removeParticipant = (scope: MembersScope, participationId: string) =>
+export const removeParticipant = (
+  scope: MembersScope,
+  participationId: string,
+) =>
   apiRequest(`${participantPath(scope, participationId)}/remove`, {
     method: "POST",
+    // The API rejects a POST with no JSON body (400), so always send one.
+    data: {},
   });

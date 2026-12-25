@@ -5,7 +5,6 @@ import {
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { StaticSelect } from "@/src/components/common/static-select";
 import { Text } from "@/src/components/ui/text";
 import {
   PhoneNumberInput,
@@ -21,19 +20,29 @@ import {
   IdentifierTypeSchema,
   PersonNameSchema,
 } from "../../../../../packages/validation/src/platform/person";
-import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { useCallback, useState, type ReactNode } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput as RNTextInput,
+  View,
+} from "react-native";
+import { ActivityIndicator, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { z } from "zod";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import {
   BadgeCheck,
+  ChevronRight,
   RefreshCcw,
   Search,
   UserRoundPlus,
 } from "lucide-react-native";
+import { Banner, Card, IconTile, Pill } from "@/src/components/ui/design-kit";
+import { ChipSelectField } from "@/src/components/ui/chip-select-field";
+import i18n from "@/i18n";
 import {
   PhoneOtpDialog,
   usePhoneOtpVerification,
@@ -143,46 +152,36 @@ export function MemberRegistrationProgress({
         const isComplete = step < activeStep;
         return (
           <View key={label} style={styles.stepItem}>
+            {index > 0 ? (
+              <ChevronRight size={14} color={colors.onSurfaceVariant} />
+            ) : null}
             <View
               style={[
-                styles.stepNumber,
+                styles.stepChip,
                 {
-                  backgroundColor:
-                    isActive || isComplete
-                      ? colors.primary
-                      : colors.surfaceVariant,
+                  backgroundColor: isActive
+                    ? colors.primaryContainer
+                    : colors.surfaceVariant,
                 },
               ]}
             >
               <Text
                 disableTranslation
+                numberOfLines={1}
                 style={[
-                  styles.stepNumberText,
+                  styles.stepLabel,
                   {
-                    color:
-                      isActive || isComplete
-                        ? colors.onPrimary
+                    color: isActive
+                      ? colors.primary
+                      : isComplete
+                        ? colors.onSurface
                         : colors.onSurfaceVariant,
                   },
                 ]}
               >
-                {isComplete ? "✓" : String(step)}
+                {`${isComplete ? "✓" : step} ${i18n.t(label)}`}
               </Text>
             </View>
-            <Text
-              disableTranslation
-              style={[
-                styles.stepLabel,
-                {
-                  color: isActive ? colors.primary : colors.onSurfaceVariant,
-                  fontFamily: isActive
-                    ? "PlusJakartaSansSemiBold"
-                    : "PlusJakartaSans",
-                },
-              ]}
-            >
-              {label}
-            </Text>
           </View>
         );
       })}
@@ -197,6 +196,8 @@ export function MemberPhoneLookupScreen({
   initialPhone,
   onSearch,
   onCreate,
+  onPhoneChange,
+  results,
 }: {
   canSearch: boolean;
   canCreate: boolean;
@@ -204,9 +205,14 @@ export function MemberPhoneLookupScreen({
   initialPhone?: string;
   onSearch: (phoneDigits: string) => void;
   onCreate: (phoneDigits: string) => void;
+  /** Called as the number is edited, so stale results can be cleared. */
+  onPhoneChange?: (phoneDigits: string) => void;
+  /** Search results shown under the phone field. */
+  results?: ReactNode;
 }) {
   const { colors } = useTheme();
   const [phone, setPhone] = useState(() => localDigits(initialPhone ?? ""));
+  const [focused, setFocused] = useState(false);
 
   function search() {
     const phoneDigits = phone.replace(/\D/g, "");
@@ -230,23 +236,12 @@ export function MemberPhoneLookupScreen({
         showsVerticalScrollIndicator={false}
       >
         <MemberRegistrationProgress activeStep={1} />
-        <View
-          style={[
-            styles.searchIntroCard,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
-          ]}
-        >
-          <Text
-            disableTranslation
-            style={[styles.searchEyebrow, { color: colors.primary }]}
-          >
-            {translateKey(en.edir.addAMEMBER)}
-          </Text>
+        <View style={styles.searchIntro}>
           <Text
             disableTranslation
             style={[styles.searchTitle, { color: colors.onSurface }]}
           >
-            {translateKey(en.edir.findAPerson)}
+            {i18n.t(translateKey(en.edir.findAPerson))}
           </Text>
           <Text
             disableTranslation
@@ -255,66 +250,124 @@ export function MemberPhoneLookupScreen({
               { color: colors.onSurfaceVariant },
             ]}
           >
-            {canSearch
-              ? translateKey(
-                  en.edir
-                    .searchByPhoneNumberToFindPeopleAlreadyRecordedForYourOrganization,
-                )
-              : translateKey(
-                  en.edir.youCanCreateANewPersonAndThenRegisterTheirMembership,
-                )}
+            {i18n.t(
+              canSearch
+                ? translateKey(
+                    en.edir
+                      .searchByPhoneNumberToFindPeopleAlreadyRecordedForYourOrganization,
+                  )
+                : translateKey(
+                    en.edir
+                      .youCanCreateANewPersonAndThenRegisterTheirMembership,
+                  ),
+            )}
           </Text>
         </View>
+
         {canSearch && (
-          <View
+          <View style={styles.phoneField}>
+            <Text
+              disableTranslation
+              style={[styles.phoneLabel, { color: colors.onSurface }]}
+            >
+              {i18n.t(translateKey(en.equb.members.phoneNumber))}
+            </Text>
+            <View
+              style={[
+                styles.phoneBox,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: focused ? colors.primary : colors.outline,
+                  borderWidth: focused ? 1.5 : 1,
+                },
+              ]}
+            >
+              <Text
+                disableTranslation
+                style={[styles.phonePrefix, { color: colors.onSurfaceVariant }]}
+              >
+                +251
+              </Text>
+              <View
+                style={[
+                  styles.phoneDivider,
+                  { backgroundColor: colors.outlineVariant },
+                ]}
+              />
+              <RNTextInput
+                value={phone}
+                onChangeText={(value) => {
+                  const digits = value.replace(/\D/g, "").slice(0, 9);
+                  setPhone(digits);
+                  onPhoneChange?.(digits);
+                }}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onSubmitEditing={search}
+                returnKeyType="search"
+                keyboardType="phone-pad"
+                maxLength={9}
+                autoFocus
+                placeholder="9XX XXX XXX"
+                placeholderTextColor={colors.onSurfaceVariant}
+                style={[styles.phoneInput, { color: colors.onSurface }]}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t(translateKey(en.edir.searchPeople))}
+                onPress={search}
+                disabled={loading}
+                hitSlop={8}
+                style={styles.phoneSearch}
+              >
+                {loading ? (
+                  <ActivityIndicator size={18} color={colors.primary} />
+                ) : (
+                  <Search size={20} color={colors.primary} />
+                )}
+              </Pressable>
+            </View>
+            <Text
+              disableTranslation
+              style={[styles.phoneHint, { color: colors.onSurfaceVariant }]}
+            >
+              {i18n.t(
+                translateKey(en.edir.enterAllNineLocalDigitsToSearchByPhone),
+              )}
+            </Text>
+          </View>
+        )}
+
+        {results}
+
+        {canCreate && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onCreate(phone.replace(/\D/g, ""))}
+            android_ripple={{ color: "rgba(0,0,0,0.06)" }}
             style={[
-              styles.searchCard,
+              styles.createCard,
               { backgroundColor: colors.surface, borderColor: colors.outline },
             ]}
           >
-            <Text
-              disableTranslation
-              style={[styles.searchSectionTitle, { color: colors.onSurface }]}
-            >
-              {translateKey(en.edir.searchExistingPeople)}
-            </Text>
-            <PhoneNumberInput
-              label={translateKey(en.equb.members.phoneNumber)}
-              value={phone}
-              onChangeText={setPhone}
-              mode={textInputMode.OUTLINE}
-              maxLength={9}
-              keyboardType="phone-pad"
-              autoFocus
-              style={{ marginTop: 0, marginBottom: 0 }}
-            />
-            <Button
-              title={translateKey(en.edir.searchPeople)}
-              onPress={search}
-              loading={loading}
-              disabled={loading}
-              icon={() => <Search size={15} color={colors.onPrimary} />}
-              iconPosition="leading"
-              style={styles.searchAction}
-              contentStyle={{ height: 48 }}
-              textColor={colors.onPrimary}
-              labelStyle={{ fontSize: scale(13) }}
-            />
-          </View>
-        )}
-        {canCreate && (
-          <Button
-            title={translateKey(en.edir.createNewPerson)}
-            onPress={() => onCreate(phone.replace(/\D/g, ""))}
-            mode={buttonMode.OUTLINE}
-            tranparent
-            icon={() => <UserRoundPlus size={15} color={colors.primary} />}
-            iconPosition="leading"
-            style={[styles.searchAction, { borderColor: colors.outline }]}
-            textColor={colors.primary}
-            contentStyle={{ height: 48 }}
-            labelStyle={{ fontSize: scale(13) }}
-          />
+            <IconTile icon={UserRoundPlus} size={scale(38)} />
+            <View style={styles.createText}>
+              <Text
+                disableTranslation
+                style={[styles.createTitle, { color: colors.onSurface }]}
+              >
+                {i18n.t(translateKey(en.edir.createNewPerson))}
+              </Text>
+              <Text
+                disableTranslation
+                numberOfLines={2}
+                style={[styles.createSub, { color: colors.onSurfaceVariant }]}
+              >
+                {i18n.t(translateKey(en.members.createNewPersonHint))}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.onSurfaceVariant} />
+          </Pressable>
         )}
       </ScrollView>
     </View>
@@ -404,7 +457,9 @@ export function MemberPersonRegistrationForm({
   const handleValuesChange = useCallback(
     (values: Partial<MemberPersonValues>) => {
       const nextPhone = localDigits(values.phone ?? "");
-      setPhoneDigits((current) => current === nextPhone ? current : nextPhone);
+      setPhoneDigits((current) =>
+        current === nextPhone ? current : nextPhone,
+      );
     },
     [],
   );
@@ -462,15 +517,17 @@ export function MemberPersonRegistrationForm({
     },
     {
       name: "identityType",
-      element: StaticSelect,
+      element: ChipSelectField,
       props: {
         label: translateKey(en.equb.members.identifierTypeOptional),
-        placeholder: translateKey(en.equb.members.none),
         options: [
           { value: "", label: translateKey(en.equb.members.none) },
           ...IdentifierTypeSchema.options.map((value) => ({
             value,
-            label: value,
+            label: value
+              .toLowerCase()
+              .replace(/_/g, " ")
+              .replace(/\b\w/g, (letter) => letter.toUpperCase()),
           })),
         ],
       },
@@ -490,10 +547,7 @@ export function MemberPersonRegistrationForm({
   ];
 
   async function createPerson(values: MemberPersonValues) {
-    if (
-      !phoneVerified ||
-      phoneDigits !== localDigits(values.phone)
-    ) {
+    if (!phoneVerified || phoneDigits !== localDigits(values.phone)) {
       Toast.show({
         type: "error",
         text1: translateKey(en.common.verifyPhoneBeforeContinue),
@@ -556,6 +610,8 @@ export function MemberPersonRegistrationForm({
         loading={saving}
         disabled={saving || identityUploading || !phoneVerified}
         onGoBack={onBack}
+        backInHeader
+        submitButtonPosition="footer"
         onSubmit={(values) => void createPerson(values)}
         onValuesChange={handleValuesChange}
         onSuccess={() => {}}
@@ -563,11 +619,33 @@ export function MemberPersonRegistrationForm({
         topElement={
           <View style={styles.personFormIntro}>
             <MemberRegistrationProgress activeStep={2} />
-            <Text
-              style={{ color: colors.onSurfaceVariant, fontSize: scale(12) }}
-            >
-              {translateKey(en.common.memberRegistrationDetails)}
-            </Text>
+            <View style={styles.searchIntro}>
+              <Text
+                disableTranslation
+                style={[styles.searchTitle, { color: colors.onSurface }]}
+              >
+                {i18n.t(translateKey(en.edir.createAPerson))}
+              </Text>
+              <Text
+                disableTranslation
+                style={[
+                  styles.searchDescription,
+                  { color: colors.onSurfaceVariant },
+                ]}
+              >
+                {i18n.t(translateKey(en.common.memberRegistrationDetails))}
+              </Text>
+            </View>
+            <Banner
+              tone={phoneVerified ? "success" : "warning"}
+              message={i18n.t(
+                translateKey(
+                  phoneVerified
+                    ? en.common.phoneVerified
+                    : en.common.verifyPhoneBeforeContinue,
+                ),
+              )}
+            />
           </View>
         }
       />
@@ -617,41 +695,65 @@ export function MemberRegistrationComplete({
         showBackIcon={false}
       />
       <ScrollView contentContainerStyle={styles.completeContent}>
-        <Text
-          style={[
-            styles.completeTitle,
-            { color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold" },
-          ]}
-        >
-          {name}
-        </Text>
-        <Text
-          style={[
-            styles.completeDescription,
-            { color: colors.onSurfaceVariant },
-          ]}
-        >
-          {translateKey(en.common.memberRegistrationPhotoPrompt)}
-        </Text>
-        <View style={styles.completeAvatar}>
-          <MemberAvatar
-            name={name}
-            tenantId={tenantId}
-            avatarUri={currentAvatarUri}
-            size={88}
-            editable
-            uploadUrl={uploadUrl}
-            onAvatarUpdated={setCurrentAvatarUri}
-          />
-        </View>
+        <Card style={styles.completeCard}>
+          <View style={styles.photoHeader}>
+            <Text
+              disableTranslation
+              style={[styles.photoLabel, { color: colors.onSurface }]}
+            >
+              {i18n.t(translateKey(en.common.profilePhoto))}
+            </Text>
+            <Pill
+              label={i18n.t(translateKey(en.common.optional))}
+              tone="neutral"
+            />
+          </View>
+          <View style={styles.completeAvatar}>
+            <MemberAvatar
+              name={name}
+              tenantId={tenantId}
+              avatarUri={currentAvatarUri}
+              size={84}
+              editable
+              uploadUrl={uploadUrl}
+              onAvatarUpdated={setCurrentAvatarUri}
+            />
+          </View>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.photoName, { color: colors.onSurface }]}
+          >
+            {name}
+          </Text>
+          <Text
+            disableTranslation
+            style={[
+              styles.completeDescription,
+              { color: colors.onSurfaceVariant },
+            ]}
+          >
+            {i18n.t(translateKey(en.common.profilePhotoHint))}
+          </Text>
+        </Card>
+      </ScrollView>
+      <View
+        style={[
+          styles.completeFooter,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.outlineVariant,
+          },
+        ]}
+      >
         <Button
           title={translateKey(en.common.done)}
           onPress={() => void finishRegistration()}
           loading={finishing}
           disabled={finishing}
-          style={{ marginTop: 16 }}
+          style={{ marginBottom: 0 }}
         />
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -659,9 +761,9 @@ export function MemberRegistrationComplete({
 const styles = StyleSheet.create({
   searchScreen: { flex: 1 },
   searchContent: {
-    padding: 20,
+    padding: 16,
     paddingBottom: 32,
-    gap: 16,
+    gap: 14,
   },
   searchIntroCard: {
     borderWidth: 1,
@@ -686,8 +788,8 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSansBold",
   },
   searchDescription: {
-    fontSize: scale(12),
-    lineHeight: scale(21),
+    fontSize: scale(11.5),
+    lineHeight: scale(18),
   },
   searchSectionTitle: {
     fontSize: scale(12),
@@ -714,46 +816,108 @@ const styles = StyleSheet.create({
   },
   stepProgress: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4,
   },
   stepItem: {
-    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
   },
-  stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepNumberText: {
-    fontSize: 12,
-    fontFamily: "PlusJakartaSansSemiBold",
+  stepChip: {
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   stepLabel: {
-    fontSize: 10,
-    textAlign: "center",
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansSemiBold",
   },
-  personFormIntro: { gap: 12 },
+  searchIntro: { gap: 4 },
+  phoneField: { gap: 6 },
+  phoneLabel: {
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  phoneBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 50,
+    borderRadius: 12,
+    paddingLeft: 14,
+    paddingRight: 6,
+  },
+  phonePrefix: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansMedium",
+  },
+  phoneDivider: { width: 1, height: 24, marginHorizontal: 10 },
+  phoneInput: {
+    flex: 1,
+    fontSize: scale(13.5),
+    fontFamily: "PlusJakartaSansMedium",
+    paddingVertical: 0,
+  },
+  phoneSearch: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  phoneHint: { fontSize: scale(10.5) },
+  createCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 16,
+    padding: 14,
+    overflow: "hidden",
+  },
+  createText: { flex: 1, minWidth: 0, gap: 2 },
+  createTitle: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  createSub: { fontSize: scale(10.5) },
+  personFormIntro: { gap: 12, marginBottom: 2 },
   completeScreen: { flex: 1 },
   completeContent: {
-    flexGrow: 1,
-    justifyContent: "center",
+    padding: 16,
+    paddingBottom: 24,
+    gap: 12,
+  },
+  completeCard: {
     alignItems: "center",
-    padding: 24,
-    gap: 14,
+    gap: 6,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
   },
-  completeTitle: {
-    fontSize: scale(17),
-    textAlign: "center",
-  },
+
   completeDescription: {
-    fontSize: scale(12),
-    lineHeight: scale(18),
+    fontSize: scale(11.5),
+    lineHeight: scale(17),
     textAlign: "center",
   },
-  completeAvatar: { paddingVertical: 8 },
+  photoHeader: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  photoLabel: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  photoName: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansSemiBold",
+    textAlign: "center",
+  },
+  completeAvatar: { paddingTop: 8, paddingBottom: 4 },
+  completeFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

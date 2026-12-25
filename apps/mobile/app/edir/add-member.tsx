@@ -26,12 +26,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { CalendarDays } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { DatePickerModal } from "react-native-paper-dates";
 import { scale } from "react-native-size-matters";
@@ -262,13 +257,14 @@ export default function AddMember() {
     const minimumDate =
       data?.members?.capacity?.minimumRegistrationDate ??
       data?.workspace?.rule?.effectiveFrom.slice(0, 10);
-    const maximumDate =
-      data?.members?.capacity?.maximumRegistrationDate;
+    const maximumDate = data?.members?.capacity?.maximumRegistrationDate;
     return z.object({
-      phone: z.string().regex(
-        /^[79]\d{8}$/,
-        translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
-      ),
+      phone: z
+        .string()
+        .regex(
+          /^[79]\d{8}$/,
+          translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+        ),
       joinDate: z.iso
         .date()
         .refine(
@@ -464,10 +460,7 @@ export default function AddMember() {
     );
   }
   const capacity = data.members?.capacity;
-  if (
-    capacity?.maximum != null &&
-    capacity.activeCount >= capacity.maximum
-  ) {
+  if (capacity?.maximum != null && capacity.activeCount >= capacity.maximum) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <Header title={translateKey(en.members.addMember)} />
@@ -559,7 +552,8 @@ export default function AddMember() {
             if (!data.actions?.createPerson) {
               Toast.show({
                 type: "error",
-                text1: "You can register existing people but cannot create a new person.",
+                text1:
+                  "You can register existing people but cannot create a new person.",
               });
               return;
             }
@@ -623,7 +617,8 @@ export default function AddMember() {
         earliestDate:
           data.members?.capacity?.minimumRegistrationDate ??
           data.workspace.rule?.effectiveFrom.slice(0, 10),
-        latestDate: data.members?.capacity?.maximumRegistrationDate ?? undefined,
+        latestDate:
+          data.members?.capacity?.maximumRegistrationDate ?? undefined,
       },
     },
     {
@@ -663,7 +658,9 @@ export default function AddMember() {
       }}
       schema={joinDateSchema}
       fields={registrationFields}
-      buttonTitle={translateKey(en.members.addMember)}
+      buttonTitle={i18n.t(translateKey(en.members.addToThisProduct), {
+        product: "Edir",
+      })}
       loading={saving}
       disabled={saving}
       onGoBack={() => setStep("search")}
@@ -672,8 +669,7 @@ export default function AddMember() {
           eyebrow={translateKey(en.edir.selectedPERSON)}
           title={person ? personName(person) : ""}
           description={translateKey(
-            en.edir
-              .biquedirAssignsTheNextMemberNumberWhenRegistrationSucceeds,
+            en.edir.biquedirAssignsTheNextMemberNumberWhenRegistrationSucceeds,
           )}
           actionLabel={translateKey(en.edir.changePerson)}
           onAction={() => setStep("search")}
