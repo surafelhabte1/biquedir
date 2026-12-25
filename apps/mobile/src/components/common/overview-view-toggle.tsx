@@ -21,8 +21,22 @@ if (Platform.OS === "android") {
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
 }
 
-export function OverviewViewToggle() {
+export function OverviewViewToggle({
+  onHero = false,
+}: {
+  /** Renders for a primary-coloured hero band: no label, light-on-dark options. */
+  onHero?: boolean;
+} = {}) {
   const { colors } = useTheme();
+  const selectedBg = onHero ? colors.surface : colors.primary;
+  const iconColor = (selected: boolean) =>
+    selected
+      ? onHero
+        ? colors.primary
+        : colors.onPrimary
+      : onHero
+        ? colors.onPrimary
+        : colors.onSurfaceVariant;
   const view = useOverviewViewStore((state) => state.view);
   const setView = useOverviewViewStore((state) => state.setView);
   const selectView = (nextView: OverviewView) => {
@@ -32,20 +46,27 @@ export function OverviewViewToggle() {
   };
 
   return (
-    <View style={styles.row}>
-      <Text
-        disableTranslation
-        style={[styles.label, { color: colors.onSurfaceVariant }]}
-      >
-        {translateKey(en.common.view, "common.view")}
-      </Text>
+    <View style={onHero ? undefined : styles.row}>
+      {onHero ? null : (
+        <Text
+          disableTranslation
+          style={[styles.label, { color: colors.onSurfaceVariant }]}
+        >
+          {translateKey(en.common.view, "common.view")}
+        </Text>
+      )}
       <View
         style={[
           styles.container,
-          {
-            backgroundColor: colors.surfaceVariant,
-            borderColor: colors.outlineVariant,
-          },
+          onHero
+            ? {
+                backgroundColor: "rgba(255,255,255,0.16)",
+                borderColor: "transparent",
+              }
+            : {
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.outlineVariant,
+              },
         ]}
       >
         <View style={styles.optionClip}>
@@ -60,16 +81,12 @@ export function OverviewViewToggle() {
             onPress={() => selectView("grid")}
             style={[
               styles.option,
-              view === "grid"
-                ? { backgroundColor: colors.primary }
-                : undefined,
+              view === "grid" ? { backgroundColor: selectedBg } : undefined,
             ]}
           >
             <LayoutGrid
               size={16}
-              color={
-                view === "grid" ? colors.onPrimary : colors.onSurfaceVariant
-              }
+              color={iconColor(view === "grid")}
             />
           </TouchableOpacity>
         </View>
@@ -85,16 +102,12 @@ export function OverviewViewToggle() {
             onPress={() => selectView("list")}
             style={[
               styles.option,
-              view === "list"
-                ? { backgroundColor: colors.primary }
-                : undefined,
+              view === "list" ? { backgroundColor: selectedBg } : undefined,
             ]}
           >
             <List
               size={16}
-              color={
-                view === "list" ? colors.onPrimary : colors.onSurfaceVariant
-              }
+              color={iconColor(view === "list")}
             />
           </TouchableOpacity>
         </View>

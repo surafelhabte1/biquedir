@@ -5,6 +5,7 @@ import {
   Platform,
   Share,
   StyleSheet,
+  TurboModuleRegistry,
   View,
 } from "react-native";
 import {
@@ -21,6 +22,7 @@ import Animated, {
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "react-native-paper";
 import { Image } from "expo-image";
+import Pdf from "react-native-pdf";
 import { scale } from "react-native-size-matters";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
@@ -135,6 +137,98 @@ function ZoomableImage({ uri }: { uri: string }) {
   );
 }
 
+/**
+ * react-native-pdf needs react-native-blob-util's native module. A build made
+ * before the packages were added doesn't have it, and rendering <Pdf> then
+ * throws, so check first and fall back to Open or share.
+ */
+function isPdfViewerAvailable() {
+  try {
+    return TurboModuleRegistry.get("ReactNativeBlobUtil") != null;
+  } catch {
+    return false;
+  }
+}
+
+/** In-app PDF viewer: scroll through pages, pinch to zoom. */
+function PdfViewer({
+  uri,
+  onOpenExternally,
+  opening,
+}: {
+  uri: string;
+  onOpenExternally: () => void;
+  opening: boolean;
+}) {
+  const { colors } = useTheme();
+  const [available] = useState(isPdfViewerAvailable);
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  if (!available || failed) {
+    return (
+      <View style={styles.pdfFallback}>
+        <Text
+          disableTranslation
+          style={[styles.pdfFallbackText, { color: colors.onSurface }]}
+        >
+          {translateKey(
+            available
+              ? en.edir.contributions.pdfCouldNotBeDisplayed
+              : en.edir.contributions.pdfViewerNotInThisBuild,
+          )}
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={translateKey(en.edir.contributions.openPdf)}
+          onPress={onOpenExternally}
+          disabled={opening}
+          style={[styles.pdfOpenButton, { backgroundColor: colors.primary }]}
+        >
+          <View style={styles.pdfOpenButtonInner}>
+            {opening ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <Share2 size={18} color={colors.onPrimary} />
+            )}
+            <Text
+              disableTranslation
+              style={[styles.pdfOpenButtonText, { color: colors.onPrimary }]}
+            >
+              {translateKey(en.edir.contributions.openPdf)}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.pdfViewport}>
+      <Pdf
+        source={{ uri, cache: false }}
+        trustAllCerts={false}
+        minScale={1}
+        maxScale={5}
+        spacing={8}
+        fitPolicy={0}
+        onLoadComplete={() => setLoading(false)}
+        onError={(error) => {
+          console.warn("PDF preview failed", error);
+          setLoading(false);
+          setFailed(true);
+        }}
+        style={[styles.pdf, { backgroundColor: colors.surfaceVariant }]}
+      />
+      {loading ? (
+        <View style={styles.pdfLoading} pointerEvents="none">
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function EvidencePreviewContent({
   preview,
   onClose,
@@ -153,9 +247,7 @@ function EvidencePreviewContent({
       const base64 = preview.uri.slice(separatorIndex + 1);
       if (separatorIndex === -1 || !base64) {
         throw new Error(
-          translateKey(
-            en.edir.contributions.evidenceFileDataIsUnavailable,
-          ),
+          translateKey(en.edir.contributions.evidenceFileDataIsUnavailable),
         );
       }
       if (!FileSystem.cacheDirectory) {
@@ -163,10 +255,7 @@ function EvidencePreviewContent({
           translateKey(en.edir.contributions.deviceStorageIsUnavailable),
         );
       }
-      const filename = getDownloadFilename(
-        preview.filename,
-        preview.mediaType,
-      );
+      const filename = getDownloadFilename(preview.filename, preview.mediaType);
       const localUri = `${FileSystem.cacheDirectory}${Date.now()}-${filename}`;
       await FileSystem.writeAsStringAsync(localUri, base64, {
         encoding: FileSystem.EncodingType.Base64,
@@ -180,9 +269,7 @@ function EvidencePreviewContent({
       await Sharing.shareAsync(localUri, {
         mimeType: preview.mediaType,
         UTI:
-          preview.mediaType === "application/pdf"
-            ? "com.adobe.pdf"
-            : undefined,
+          preview.mediaType === "application/pdf" ? "com.adobe.pdf" : undefined,
         dialogTitle: preview.filename,
       });
     } catch (error) {
@@ -207,9 +294,7 @@ function EvidencePreviewContent({
       const base64 = preview.uri.slice(separatorIndex + 1);
       if (separatorIndex === -1 || !base64) {
         throw new Error(
-          translateKey(
-            en.edir.contributions.evidenceFileDataIsUnavailable,
-          ),
+          translateKey(en.edir.contributions.evidenceFileDataIsUnavailable),
         );
       }
 
@@ -288,8 +373,7 @@ function EvidencePreviewContent({
               {translateKey(en.common.close, "common.close")}
             </Text>
           </TouchableOpacity>
-          {preview.mediaType === "application/pdf" &&
-          Platform.OS !== "web" ? (
+          {preview.mediaType === "application/pdf" && Platform.OS !== "web" ? (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={translateKey(
@@ -338,14 +422,22 @@ function EvidencePreviewContent({
         {isImage ? (
           <ZoomableImage uri={preview.uri} />
         ) : preview.mediaType === "application/pdf" ? (
-          <Text
-            disableTranslation
-            style={[styles.pdfMessage, { color: colors.onSurface }]}
-          >
-            {translateKey(
-              en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet,
-            )}
-          </Text>
+          Platform.OS === "web" ? (
+            <Text
+              disableTranslation
+              style={[styles.pdfMessage, { color: colors.onSurface }]}
+            >
+              {translateKey(
+                en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet,
+              )}
+            </Text>
+          ) : (
+            <PdfViewer
+              uri={preview.uri}
+              onOpenExternally={() => void shareEvidence()}
+              opening={sharing}
+            />
+          )
         ) : null}
         {isImage ? (
           <Text
@@ -438,6 +530,47 @@ const styles = StyleSheet.create({
   zoomedImage: {
     width: "100%",
     height: "100%",
+  },
+  pdfFallback: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    paddingHorizontal: 12,
+  },
+  pdfFallbackText: {
+    textAlign: "center",
+    fontSize: scale(12.5),
+    lineHeight: scale(18),
+  },
+  pdfOpenButton: {
+    borderRadius: 14,
+  },
+  pdfOpenButtonInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+  },
+  pdfOpenButtonText: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  pdfViewport: {
+    flex: 1,
+    width: "100%",
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  pdf: {
+    flex: 1,
+    width: "100%",
+  },
+  pdfLoading: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
   },
   pdfMessage: {
     flex: 1,

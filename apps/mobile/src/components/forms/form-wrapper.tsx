@@ -57,6 +57,8 @@ export type FormWrapperProps<T extends FieldValues> = {
   cancelButtonTitle?: string;
   onCancel?: () => void;
   onGoBack?: () => void;
+  /** Put the back action in the header instead of a footer "Go back" button. */
+  backInHeader?: boolean;
   buttonTitleStyle?: Record<string, any>;
   topElement?: ReactElement;
   bottomElement?: ReactElement | null | undefined;
@@ -96,6 +98,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     cancelButtonTitle,
     onCancel,
     onGoBack,
+    backInHeader = false,
     buttonTitleStyle,
     topElement,
     bottomElement,
@@ -123,10 +126,11 @@ export const FormWrapper = forwardRef(function FormWrapper<
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const { control, handleSubmit, reset, setValue, watch } = useForm<T>({
-    resolver: zodResolver(schema),
-    defaultValues: defaultValues as any,
-  });
+  const { control, handleSubmit, reset, setValue, watch, formState } =
+    useForm<T>({
+      resolver: zodResolver(schema),
+      defaultValues: defaultValues as any,
+    });
 
   useEffect(() => {
     const subscription = watch((values) => {
@@ -163,7 +167,12 @@ export const FormWrapper = forwardRef(function FormWrapper<
       const prevValue = prevDependentValues.current[field.dependsOn];
 
       if (prevValue !== undefined && prevValue !== currentValue) {
-        setValue(field.name, "" as any, { shouldValidate: true });
+        // Only re-check once the form has been submitted; validating the
+        // freshly cleared value earlier shows an error before the user has
+        // had a chance to fill it in, and nothing clears it until submit.
+        setValue(field.name, "" as any, {
+          shouldValidate: formState.isSubmitted,
+        });
       }
 
       prevDependentValues.current[field.dependsOn] = currentValue;
@@ -246,22 +255,22 @@ export const FormWrapper = forwardRef(function FormWrapper<
 
   const ContentContainer = embedded ? View : ScrollView;
   const showSeparateActionRows = headerShown && Boolean(onCancel);
-  const backButton = headerShown ? (
-    <Button
-      title={translateKey(en.common.goBack)}
-      onPress={onGoBack ?? (() => router.back())}
-      mode={buttonMode.OUTLINE}
-      tranparent
-      textColor={colors.primary}
-      style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
-      labelStyle={{ fontSize: scale(12) }}
-    />
-  ) : null;
+  const backButton =
+    headerShown && !backInHeader ? (
+      <Button
+        title={translateKey(en.common.goBack)}
+        onPress={onGoBack ?? (() => router.back())}
+        mode={buttonMode.OUTLINE}
+        tranparent
+        textColor={colors.primary}
+        style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+        labelStyle={{ fontSize: scale(12) }}
+      />
+    ) : null;
   const cancelButton = onCancel ? (
     <Button
       title={
-        cancelButtonTitle ??
-        translateKey(en.common.cancel, "common.cancel")
+        cancelButtonTitle ?? translateKey(en.common.cancel, "common.cancel")
       }
       onPress={onCancel}
       mode={buttonMode.OUTLINE}
@@ -293,7 +302,10 @@ export const FormWrapper = forwardRef(function FormWrapper<
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: embedded ? undefined : 1, backgroundColor: colors.surface }}
+      style={{
+        flex: embedded ? undefined : 1,
+        backgroundColor: colors.surface,
+      }}
       enabled={keyboardAvoidingEnabled && !embedded}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
@@ -301,7 +313,8 @@ export const FormWrapper = forwardRef(function FormWrapper<
       {headerShown && (
         <AppHeader
           title={headerTitle}
-          showBackIcon={false}
+          showBackIcon={backInHeader}
+          onBackPress={backInHeader ? onGoBack : undefined}
           headerRight={headerRight}
           containerStyle={{
             paddingRight: 10,

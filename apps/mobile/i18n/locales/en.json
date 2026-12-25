@@ -242,7 +242,14 @@
     "valueUnavailable": "{{value0}} unavailable",
     "unknownErrorOccured": "unknown error occured.",
     "noLeaveItThat": "No, leave it that.",
-    "how": "How"
+    "how": "How",
+    "profilePhoto": "Profile photo",
+    "optional": "Optional",
+    "profilePhotoHint": "Tap the camera to add or change the photo, or do it later from the member's profile.",
+    "reset": "Reset",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "apply": "Apply"
   },
   "workspace": {
     "loadingYourEqubWorkspace": "Loading your EQUB workspace...",
@@ -308,7 +315,13 @@
       "date": "Date",
       "location": "Location",
       "note": "Note"
-    }
+    },
+    "all": "All",
+    "unreadFilter": "Unread · {{count}}",
+    "today": "Today",
+    "earlier": "Earlier",
+    "detailTitle": "Notification",
+    "noUnread": "You're all caught up."
   },
   "language": {
     "title": "Choose language",
@@ -327,15 +340,21 @@
     "slides": {
       "organizations": {
         "title": "Your organizations, in one place",
-        "description": "Choose an organization and access the BIQUEDIR products available to you."
+        "description": "Choose an organization and access the BIQUEDIR products available to you.",
+        "chipEdir": "Kebele 05 Edir",
+        "chipEqub": "Business Equb"
       },
       "edir": {
         "title": "Manage EDIR memberships",
-        "description": "Keep member details, membership status, and organization records organized."
+        "description": "Keep member details, membership status, and organization records organized.",
+        "chipMembers": "142 members",
+        "chipPaid": "Dec paid · 78%"
       },
       "equb": {
         "title": "Coordinate EQUB activity",
-        "description": "Work with your team to manage contributions, schedules, and records."
+        "description": "Work with your team to manage contributions, schedules, and records.",
+        "chipRound": "Round 4 of 10",
+        "chipDraw": "Draw today"
       }
     },
     "index": "index"
@@ -502,7 +521,8 @@
       "title": "Theme",
       "light": "Light",
       "dark": "Dark",
-      "applying": "Applying theme..."
+      "applying": "Applying theme...",
+      "darkTheme": "Dark theme"
     },
     "members": {
       "title": "Members",
@@ -543,6 +563,10 @@
       "settingsVersion": "Settings version",
       "effectiveFrom": "Effective from",
       "unavailable": "Effective registration settings are unavailable."
+    },
+    "languageTheme": {
+      "title": "Language & theme",
+      "language": "Language"
     }
   },
   "tabs": {
@@ -581,7 +605,9 @@
     "chooseAnotherProduct": "Choose another product",
     "workspaces": "Workspaces",
     "access": "access.",
-    "platformADMINISTRATION": "PLATFORM ADMINISTRATION"
+    "platformADMINISTRATION": "PLATFORM ADMINISTRATION",
+    "signOutTitle": "Sign out?",
+    "useTheWebPortal": "Use the web portal"
   },
   "subscription": {
     "title": "Subscription",
@@ -714,7 +740,22 @@
     "goToWorkspace": "Go to workspace",
     "statusPending": "Pending",
     "statusApproved": "Approved",
-    "statusRejected": "Rejected"
+    "statusRejected": "Rejected",
+    "request": "Request",
+    "earlierRequests": "Earlier requests",
+    "yearly": "Yearly",
+    "monthly": "Monthly",
+    "expiresInDays": "Expires in {{count}} days",
+    "reviewed": "Reviewed",
+    "planLockedTitle": "Plan is locked for this cycle",
+    "planLockedBody": "An EQUB plan can't be changed once the first round has been generated. Your current plan stays active until this cycle ends.",
+    "planLockedHint": "Need more room? You can still add participant or SMS capacity from More actions on the Subscription screen.",
+    "cycleFinishedTitle": "This cycle has finished",
+    "cycleFinishedBody": "Plans can't be changed for a finished cycle. You'll choose a plan when you request the next cycle.",
+    "moreActions": "More actions",
+    "renewActionHint": "Pay for the next period of your current plan.",
+    "capacityActionHint": "Add members, participants or SMS to the current plan.",
+    "plansActionHint": "Compare plans and apply for a different one."
   },
   "edir": {
     "governance": {
@@ -1139,6 +1180,11 @@
       "selectMembers": "Select members",
       "selectAllMembers": "Select all members",
       "deselectAllMembers": "Deselect all members",
+      "selectAll": "Select all",
+      "clearAll": "Clear",
+      "selectedCount": "{{count}} selected",
+      "filterAll": "All",
+      "filterSelected": "Selected",
       "memberSelection": "Member selection",
       "filterMembersBySelection": "Filter members by selection",
       "allMembers": "All members",
@@ -1200,6 +1246,9 @@
       "viewEvidence": "View evidence",
       "closeEvidencePreview": "Close evidence preview",
       "pdfPreviewIsNotAvailableInTheAppYet": "PDF preview is not available in the app yet.",
+      "pdfCouldNotBeDisplayed": "This PDF could not be displayed. Use Open or share instead.",
+      "pdfViewerNotInThisBuild": "In-app PDF preview is not available in this build of the app (for example Expo Go). Open it in your PDF app instead.",
+      "openPdf": "Open PDF",
       "penaltyFeeType": "penalty fee type",
       "selectAPenaltyFeeType": "Select a penalty fee type",
       "selectPenaltyFeeType": "Select penalty fee type",
@@ -1950,9 +1999,23 @@
       "roundsRemaining": "{{count}} remaining",
       "yourRounds": "Your rounds",
       "paid": "Paid",
-      "remaining": "Remaining"
+      "remaining": "Remaining",
+      "welcomeShort": "Welcome,",
+      "memberFallback": "Member",
+      "yourPayoutDetails": "Your payout details",
+      "roundsOfTotal": "{{paid}} of {{total}} rounds",
+      "roundsRemainingCaption": "{{count}} remaining",
+      "payoutRoundOutlined": "your payout round is outlined",
+      "dueOn": "Due {{date}}",
+      "openCollectionsHint": "See open rounds and your payment status",
+      "roundDetailsTitle": "Round {{number}} details",
+      "payoutDetailsFillHint": "Payout details fill in once the officers sign and the pot is handed over."
     },
     "moretsx": {
+      "sectionThisCycle": "This cycle",
+      "sectionThisEqub": "This EQUB",
+      "sectionOrganization": "Organization",
+      "sectionApp": "App",
       "incomeAndExpense": "Income and expense",
       "incomeAndExpenses": "Income and expenses",
       "seeWhoIsTakingPartInThisCycle": "See who is taking part in this cycle.",
@@ -2120,7 +2183,39 @@
       "equbMembers1fullsaving": "equb.members.1FullSaving",
       "double": "Double",
       "triple": "Triple",
-      "custom": "Custom"
+      "custom": "Custom",
+      "summaryTitle": "{{name}} · {{count}} members",
+      "positionsAssignedOf": "{{assigned}} of {{total}} positions assigned",
+      "positionsAssigned": "{{assigned}} positions assigned",
+      "full": "Full",
+      "open": "Open",
+      "filterActive": "Active",
+      "filterReceivedPayout": "Received payout",
+      "filterLeft": "Left",
+      "statusLeft": "Left",
+      "statusPaidOut": "Paid out",
+      "statusPartPaid": "Part paid",
+      "statusAwaiting": "Awaiting",
+      "statusPending": "Pending",
+      "pageRange": "{{from}}–{{to}} of {{total}}",
+      "addMember": "Add member",
+      "results": "Results",
+      "lookupInOrganization": "Recorded in your organization",
+      "lookupAccountElsewhere": "Has a Biquedir account",
+      "lookupNoMatch": "No one found with this number. Create a new person below.",
+      "shareHolders": "Share holders",
+      "thisMembersShareLabel": "This member's share:",
+      "changeSource": "Change source",
+      "selectedCount": "{{count}} selected",
+      "availableCount": "{{count}} available",
+      "importNSelectedMembers": "Import {{count}} selected members",
+      "profile": "Profile",
+      "statExpected": "Expected",
+      "statRecorded": "Recorded",
+      "unpaid": "Unpaid",
+      "membershipStatus": "Membership status",
+      "removeMemberFromEqub": "Remove member from EQUB",
+      "cannotRemoveHasPayments": "This member has an approved payment, made by them or paid out to them, so they can no longer be removed."
     },
     "collection": {
       "paymentDetails": "Payment details",
@@ -2156,6 +2251,21 @@
       "recordedBy": "Recorded by",
       "noPenaltiesHaveBeenRecordedForThisRound": "No penalties have been recorded for this round.",
       "paymentReportedByMember": "Payment reported by member",
+      "rejectingRequiresAReason": "Rejecting requires a reason for the member.",
+      "noteForMemberPlaceholder": "Thank you…",
+      "rejectionReasonPlaceholder": "e.g. Reference not found",
+      "outstandingSummary": "Outstanding summary",
+      "payment": "Payment",
+      "paymentSummary": "Payment summary",
+      "approvedBy": "Approved by",
+      "nothingToRecord": "Nothing to record",
+      "selectAPenaltyOrNextRoundPaymentToRecord": "Enter an amount, or select an outstanding penalty or a next round payment.",
+      "transactionRef": "Transaction ref.",
+      "prepayFutureRoundsNow": "Prepay future rounds now",
+      "laterRoundsTotal": "Later rounds total:",
+      "futureRoundsTotal": "Future rounds total:",
+      "penaltyAlreadyAdded": "Already added",
+      "paymentRequest": "Payment request",
       "paymentReportStatus": "Report",
       "paymentReportReviewNote": "Payment report review note",
       "reportedAmount": "Reported amount",
@@ -2199,6 +2309,8 @@
       "calculatedPenaltyAmount": "Calculated penalty amount",
       "paymentAwaitingReview": "· Payment awaiting review",
       "collectingNow": "Collecting now",
+      "settled": "Settled",
+      "valueOutstanding": "{{value0}} outstanding",
       "noMembersAreAssignedToThisRound": "No members are assigned to this round.",
       "collectionPageUnavailable": "Collection page unavailable",
       "theCollectionPageLinkIsMissingRequiredInformation": "The collection page link is missing required information.",
@@ -2284,7 +2396,15 @@
       "penaltyAmount": "Penalty amount",
       "selectAPresetOrCustomPenaltyAmount": "Choose a preset penalty or enter a custom amount.",
       "noConfiguredPenaltyAmountsUseCustomPenalty": "No penalty amounts are configured. Enter a custom amount.",
-      "sharedWith": "shared with"
+      "sharedWith": "shared with",
+      "collectingNowRound": "Collecting now · Round {{number}}",
+      "allCaughtUp": "All caught up",
+      "youOwe": "You owe",
+      "due": "Due",
+      "reportAPayment": "Report a payment",
+      "memberPaidOn": "Paid {{date}}",
+      "memberPaidOf": "Paid {{paid}} of {{total}}",
+      "memberPaymentInReview": "Payment awaiting approval"
     },
     "reconciliationandclosetsx": {
       "memberDetails": "Member details",
@@ -2322,6 +2442,7 @@
       "cycleReconciliation": "Cycle reconciliation",
       "reviewTheCycleTotalsRecordTheMoneyCheckAndFinishTheCycle": "Review the cycle totals, record the money check, and finish the cycle.",
       "finishRoundWork": "Finish round work",
+      "closeoutProgress": "Close-out progress",
       "drawAndPayEveryRound": "Draw and pay every round",
       "needsAction": "Needs action",
       "roundsNeedingAWinner": "Rounds needing a winner",
@@ -2384,7 +2505,34 @@
       "couldNotExportReport": "We couldn't export the report. Please try again.",
       "nativeExportModuleMissing": "Rebuild and reinstall the mobile app to enable PDF and file sharing.",
       "paymentRecordAccessRequired": "Payment record access is required to export this detailed report.",
-      "allowPopupsToExportPdf": "Allow pop-ups to open the PDF print dialog."
+      "allowPopupsToExportPdf": "Allow pop-ups to open the PDF print dialog.",
+      "beforeYouFinish": "Before you finish",
+      "financialSummary": "Financial summary",
+      "contributionStatus": "Contribution status",
+      "membersCount": "{{count}} members",
+      "collected": "Collected",
+      "expected": "Expected",
+      "outstanding": "Outstanding",
+      "roundsCount": "{{count}} rounds",
+      "roundsNeedWinner": "{{count}} round(s) need a winner",
+      "allRoundsDrawn": "All rounds drawn",
+      "payoutsNotFinished": "{{count}} payout(s) not finished",
+      "allPayoutsFinished": "All payouts finished",
+      "stillToCollectValue": "{{amount}} still to collect",
+      "allRoundsCollected": "All rounds collected",
+      "savingsReturns": "Savings returns",
+      "stillToReturnValue": "{{amount}} still to return",
+      "allSavingsReturned": "All savings returned",
+      "moneyCheck": "Money check",
+      "shareIncome": "Share income",
+      "netIncome": "Net income",
+      "income": "Income",
+      "pdf": "PDF",
+      "excel": "Excel",
+      "savedReceived": "Saved {{saved}} · Received {{received}}",
+      "outstandingValue": "Outstanding {{amount}}",
+      "memberTitle": "Member #{{number}} · {{name}}",
+      "memberSettledShort": "Settled"
     },
     "youCannotAddMembersToThisCycle": "You cannot add members to this cycle.",
     "overviewtsx": {
@@ -2405,7 +2553,10 @@
       "roundProgress": "Round progress",
       "nextSteps": "Next steps",
       "allStepsAreComplete": "All steps are complete.",
-      "latestReconciliation": "Latest reconciliation"
+      "latestReconciliation": "Latest reconciliation",
+      "roundsFinishedOfTotal": "{{value0}} of {{value1}} rounds finished",
+      "stepsDone": "{{value0}} of {{value1}} done",
+      "upcoming": "Upcoming"
     },
     "thisMembersCycleIsNotAvailable": "This member's cycle is not available.",
     "youDoNotHavePermissionToViewThisMember": "You do not have permission to view this member.",
@@ -2476,6 +2627,13 @@
       "payoutRecordsWillAppearHereWhenAnEqubCycleIsAvailable": "Payout records will appear here when an EQUB cycle is available.",
       "equbPayouts": "EQUB / payouts",
       "savingsToReturn": "Savings to return",
+      "potLabel": "Pot",
+      "collectedLabel": "Collected",
+      "soldTo": "Sold to {{name}}",
+      "amountPaid": "{{amount}} {{currency}} paid",
+      "leftTheCycle": "Left the cycle",
+      "toReturnAmount": "To return {{amount}} {{currency}}",
+      "returnedAmount": "Returned {{amount}} {{currency}}",
       "recordReturn": "Record return",
       "toReturn": "To return",
       "weCouldNotLoadPayoutRecordsCheckYourConnectionAndTryAgain": "We could not load payout records. Check your connection and try again.",
@@ -2497,7 +2655,9 @@
       "drawn": "Drawn",
       "sold": "Sold",
       "transferred": "Transferred",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "max": "Max",
+      "amountCollectedNotPaidOut": "{{amount}} collected and not yet paid out."
     },
     "thisPayoutLinkIsMissingItsPayoutIdentifier": "This payout link is missing its payout identifier.",
     "youDoNotHavePermissionToViewThisPayout": "You do not have permission to view this payout.",
@@ -2582,7 +2742,16 @@
       "defaultAmountsUsedWhenChargingFees": "Default amounts used when charging fees.",
       "roundSalePrice": "Round sale price",
       "no": "No",
-      "yes": "Yes"
+      "yes": "Yes",
+      "sectionSavings": "Savings",
+      "sectionMeetingsDeadlines": "Meetings & deadlines",
+      "standardAmounts": "Standard amounts",
+      "addCustomType": "Add custom type",
+      "customTypePlaceholder": "e.g. Lost card",
+      "hoursBeforeDraw": "{{hours}} h before draw",
+      "amountsIntro": "Leave an amount blank if it is not used. You can add up to 100 custom types.",
+      "assignedSuffix": "{{role}} · assigned",
+      "paymentDeadlineHoursBeforeDraw": "Payment deadline (hours before draw)"
     },
     "draw": {
       "drawFinished": "Draw finished",
@@ -2595,6 +2764,7 @@
       "pendingConfirmation": "Pending confirmation",
       "confirmWinner": "Confirm winner",
       "membersInDraw": "Members in this draw",
+      "valueEligible": "{{value0}} eligible",
       "spinCountdownPrompt": "Spin starting in",
       "drawUnavailable": "Draw unavailable",
       "weCouldNotLoadTheDrawCheckYourConnectionAndTryAgain": "We could not load the draw. Check your connection and try again.",
@@ -2674,7 +2844,25 @@
       "winner2": "Winner",
       "loading": "Loading…",
       "add": "Add",
-      "buyer": "Buyer"
+      "buyer": "Buyer",
+      "onePositionSavingPaid": "1 position · saving paid",
+      "sharedPositionSavingPaid": "Shared position · saving paid",
+      "salePriceHint": "Recorded as equb income for this cycle.",
+      "selectAPositionToRegister": "Select a position",
+      "pickABuyer": "Pick a buyer",
+      "spin": "Spin",
+      "registeredOn": "Registered {{date}}",
+      "members": "Members",
+      "registerBuyers": "Register buyers",
+      "viewBuyers": "View buyers",
+      "lastMember": "Last member",
+      "lastMemberHint": "Only one member is left, so no draw is needed. Confirm them as the winner of this round.",
+      "lastMemberWaiting": "Only one member is left. Waiting for the organiser to confirm them as the winner.",
+      "lastMemberAwaitingPayments": "Every member must pay this round before the last member can receive the payout. {{count}} still to pay.",
+      "drawClosed": "Draw closed",
+      "cycleFinishedNoMoreDraws": "This cycle is finished, so no more draws can be made.",
+      "lastMemberNotReady": "This member can't take the round yet. Check their payment and shares in Collection.",
+      "confirmAndGoToPayout": "Confirm and Payout"
     },
     "equbworkspacegatetsx": {
       "weCouldNotLoadTheEqubWorkspaceCheckYourConnectionAndTryAgain": "We could not load the EQUB workspace. Check your connection and try again."
@@ -2704,7 +2892,16 @@
       "financialRegisterUnavailable": "Financial register unavailable",
       "selectAnEqubOrganizationToViewItsFinancialRegister": "Select an EQUB organization to view its financial register.",
       "incomeAndExpensesWillAppearHereWhenAnActiveOrReadyCycleIsAvailable": "Income and expenses will appear here when an active or ready cycle is available.",
-      "additionalIncome": "Additional income"
+      "additionalIncome": "Additional income",
+      "errorIncomeName": "Enter a name for this income.",
+      "errorExpenseName": "Enter a name for this expense.",
+      "errorCategory": "Choose a category.",
+      "errorDescriptionRequired": "Add a short note on what this expense was for.",
+      "errorDescriptionInvalid": "Keep the description under 1,000 characters, without special characters.",
+      "errorAmount": "Enter an amount greater than 0 (up to 4 decimal places).",
+      "errorDate": "Choose a date.",
+      "errorRound": "Enter a round number from 1 to 1000.",
+      "errorEvidence": "Keep the evidence note under 1,000 characters."
     },
     "historyscreentsx": {
       "cycleDetails": "Cycle details",
@@ -2847,7 +3044,14 @@
     "theMaximumIsETBValueForValuePlannedValue": "The maximum is ETB {{value0}} for {{value1}} planned {{value2}}.",
     "thisPlanAllowsUpToValuePositions": "This plan allows up to {{value0}} positions.",
     "youDoNotHavePermissionToChangeThisEqubSSetupOrItsCycleIsFinished": "You do not have permission to change this Equb's setup, or its cycle is finished.",
-    "youDoNotHavePermissionToViewThisEqubSSetup": "You do not have permission to view this Equb's setup."
+    "youDoNotHavePermissionToViewThisEqubSSetup": "You do not have permission to view this Equb's setup.",
+    "finishOtp": {
+      "title": "Confirm finishing this EQUB",
+      "sending": "Sending a six-digit code to your phone…",
+      "sentTo": "Enter the six-digit code sent to your phone ending in {{digits}}.",
+      "couldNotSend": "The code could not be sent. Try again.",
+      "incorrect": "The code is incorrect or has expired."
+    }
   },
   "audit": {
     "auditEvent": "Audit event",
@@ -2914,7 +3118,15 @@
       "edirRulesRegulationsDeleted": "EDIR rules and regulations deleted",
       "drawWinnerSelected": "Draw: winner selected"
     },
-    "events": "events"
+    "events": "events",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "categoryPayments": "Payments",
+    "categoryMembers": "Members",
+    "categorySettings": "Settings",
+    "pageOf": "Page {{page}} of {{total}}",
+    "filterActive": "Filter on",
+    "changes": "Changes"
   },
   "bylaws": {
     "article": "Article",
@@ -2970,7 +3182,31 @@
     "weCouldNotLoadThisVersion": "We could not load this version.",
     "bylawsOfEdir": "Bylaws of a Edir",
     "bylawsOfEqub": "Bylaws of a Equb",
-    "addSubArticleValueValue": "Add sub-article ({{value0}}.{{value1}})"
+    "addSubArticleValueValue": "Add sub-article ({{value0}}.{{value1}})",
+    "artShort": "Art. {{number}}",
+    "articleN": "Article {{number}}",
+    "document": "Document",
+    "versionN": "Version {{number}}",
+    "effectiveShort": "· effective {{date}}",
+    "versionRange": "{{from}} – {{to}}",
+    "present": "present",
+    "currentVersion": "Current",
+    "chooseVersion": "Choose a version",
+    "removedInNextVersion": "Removed in the next version.",
+    "addArticleN": "Add article {{number}}",
+    "editArticleN": "Edit article {{number}}",
+    "articleTitlePlaceholder": "e.g. Membership",
+    "subArticlePlaceholder": "Write the sub-article",
+    "addSubArticleN": "Add sub-article ({{number}})",
+    "removeArticleShort": "Remove",
+    "editDocument": "Edit document",
+    "documentUpdated": "Document updated.",
+    "preambleChangeCreatesVersion": "Changing the preamble creates a new version.",
+    "deleteBylaws": "Delete bylaws",
+    "deleteBylawsConfirm": "Delete bylaws?",
+    "deleteBylawsWarning": "This permanently removes the bylaws document with all its versions and articles. Members will no longer see it. This cannot be undone.",
+    "bylawsDeleted": "Bylaws deleted.",
+    "typePhraseToDelete": "Type the code below to confirm."
   },
   "evidence": {
     "attachAJpegOrPngImageOrAPdf": "Attach a JPEG or PNG image, or a PDF.",
@@ -3011,6 +3247,8 @@
     "searchingMembers": "Searching members...",
     "filterBy": "Filter by:",
     "membersPerPage": "Members per page",
-    "clearMemberSearch": "Clear member search"
+    "clearMemberSearch": "Clear member search",
+    "createNewPersonHint": "Name, phone (OTP), optional ID document",
+    "addToThisProduct": "Add to this {{product}}"
   }
 }

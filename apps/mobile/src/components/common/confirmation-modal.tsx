@@ -96,7 +96,8 @@ export const Index = () => {
             borderWidth: 1,
             flex: 1,
           }}
-          contentStyle={{ height: 46 }}
+          contentStyle={{ height: 44 }}
+          labelStyle={{ fontSize: scale(12) }}
         />
         <Button
           title={
@@ -106,7 +107,8 @@ export const Index = () => {
           }
           onPress={handleConfirm}
           style={{ marginBottom: 0, flex: 1 }}
-          contentStyle={{ height: 46 }}
+          contentStyle={{ height: 44 }}
+          labelStyle={{ fontSize: scale(12) }}
         />
       </View>
     </View>

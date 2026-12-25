@@ -40,6 +40,7 @@ export enum textInputMode {
 
 const TEXT_INPUT_CONTENT_HEIGHT = 45;
 const TEXT_INPUT_OUTLINE_HEIGHT = 50;
+const PHONE_PREFIX_LEFT = 14;
 
 export interface TextInputPropsType extends FlexStyle {
   bottomSheetInput?: boolean;
@@ -236,6 +237,7 @@ export const PhoneNumberInput = ({
   );
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const [prefixWidth, setPrefixWidth] = useState(84);
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
@@ -256,20 +258,82 @@ export const PhoneNumberInput = ({
     value: inputValue,
   });
 
+  // Paper hides text affixes while the field is empty and unfocused, so the
+  // country code is drawn as an overlay and the label sits above the field.
+  const {
+    marginTop: wrapperMarginTop,
+    marginBottom: wrapperMarginBottom,
+    ...inputStyle
+  } = (StyleSheet.flatten(result.style) || {}) as TextStyle;
+  const isOutlined = result.mode === textInputMode.OUTLINE;
+  const fieldHeight = isOutlined
+    ? Number(StyleSheet.flatten(result.outlineStyle)?.height) ||
+      TEXT_INPUT_OUTLINE_HEIGHT
+    : TEXT_INPUT_CONTENT_HEIGHT;
+  const translatedLabel = result.label
+    ? translateText(result.label, t)
+    : undefined;
+
   return (
-    <>
-      <View
-        style={
-          rightActionLabel ? phoneInputActionStyles.container : undefined
-        }
-      >
+    <View
+      style={{ marginTop: wrapperMarginTop, marginBottom: wrapperMarginBottom }}
+    >
+      {translatedLabel ? (
+        <Text
+          disableTranslation
+          style={{
+            color: colors.onSurface,
+            fontSize: scale(13),
+            fontFamily: "PlusJakartaSansSemiBold",
+            marginBottom: 2,
+          }}
+        >
+          {translatedLabel}
+        </Text>
+      ) : null}
+      <View style={phoneInputActionStyles.container}>
+        <View
+          pointerEvents="none"
+          onLayout={(event) => setPrefixWidth(event.nativeEvent.layout.width)}
+          style={[
+            phoneInputActionStyles.prefix,
+            { top: 0, height: fieldHeight },
+          ]}
+        >
+          <Text
+            disableTranslation
+            style={{
+              color: props.disabled
+                ? colors.onSurfaceDisabled
+                : colors.onSurfaceVariant,
+              fontSize: scale(13),
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          >
+            🇪🇹 +251
+          </Text>
+          <View
+            style={[
+              phoneInputActionStyles.prefixDivider,
+              { backgroundColor: colors.outlineVariant },
+            ]}
+          />
+        </View>
         <MainTextInput
           {...result}
-          label={result.label ? translateText(result.label, t) : undefined}
+          label={undefined}
+          style={{ ...inputStyle, marginTop: 0, marginBottom: 0 }}
+          contentStyle={{
+            ...(StyleSheet.flatten(result.contentStyle) || {}),
+            height: fieldHeight,
+            paddingLeft: PHONE_PREFIX_LEFT + prefixWidth + 10,
+          }}
           placeholder={
-            result.placeholder ? translateText(result.placeholder, t) : undefined
+            result.placeholder
+              ? translateText(result.placeholder, t)
+              : undefined
           }
-          left={<MainTextInput.Affix text="🇪🇹 +251" />}
+          accessibilityLabel={translatedLabel ?? result.accessibilityLabel}
           onChangeText={(text: string) => {
             const rawValue = localPhoneNumber(text);
             const formattedValue = rawValue.replace(
@@ -309,7 +373,7 @@ export const PhoneNumberInput = ({
       {result?.errorMessage && (
         <ErrorMessage message={result.errorMessage} show={result.error} />
       )}
-    </>
+    </View>
   );
 };
 
@@ -317,10 +381,22 @@ const phoneInputActionStyles = StyleSheet.create({
   container: {
     position: "relative",
   },
+  prefix: {
+    position: "absolute",
+    left: PHONE_PREFIX_LEFT,
+    zIndex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  prefixDivider: {
+    width: 1,
+    height: 22,
+  },
   action: {
     position: "absolute",
     right: 8,
-    top: 10,
+    top: 0,
     height: 50,
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -401,7 +477,14 @@ export const PasswordInput = (
 const TEXTAREA_BORDER_SPACE =
   TEXT_INPUT_OUTLINE_HEIGHT - TEXT_INPUT_CONTENT_HEIGHT;
 
-export const TextArea = (props: TextInputPropsType) => {
+const TEXTAREA_LINE_HEIGHT = 20;
+
+export const TextArea = (
+  props: TextInputPropsType & {
+    /** Minimum visible rows before the field grows with its content. */
+    minRows?: number;
+  },
+) => {
   const { colors } = useTheme();
   const {
     maxLength,
@@ -409,12 +492,21 @@ export const TextArea = (props: TextInputPropsType) => {
     contentStyle,
     style,
     onContentSizeChange,
+    minRows,
     ...rest
   } = props;
+  const minContentHeight = Math.max(
+    TEXT_INPUT_CONTENT_HEIGHT,
+    minRows ? minRows * TEXTAREA_LINE_HEIGHT + 10 : 0,
+  );
 
   const charCount = (value ?? "").length;
   const overLimit = !!maxLength && charCount >= maxLength;
-  const [contentHeight, setContentHeight] = useState(0);
+  const [measuredHeight, setContentHeight] = useState(0);
+  const contentHeight = Math.max(
+    measuredHeight,
+    minRows ? minContentHeight : 0,
+  );
   const inputHeight =
     contentHeight > TEXT_INPUT_CONTENT_HEIGHT ? contentHeight : undefined;
   const outlineHeight = Math.max(
@@ -570,8 +662,9 @@ export const ErrorMessage = ({
       type="error"
       visible={show}
       style={{
-        marginTop: 0,
-        marginBottom: 4,
+        marginTop: 2,
+        marginBottom: 2,
+        paddingVertical: 0,
         paddingHorizontal: 4,
         width: "100%",
         fontSize: scale(11),

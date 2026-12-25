@@ -12,7 +12,18 @@ export const normalizeLoginPhoneIdentifier = (identifier: string) => {
   return digits || identifier.trim();
 };
 
-export const loginSchema = (method: LoginMethod) =>
+/** Phone when the value starts with + or a digit and has no @; email otherwise. */
+export const detectLoginMethod = (identifier: string): LoginMethod => {
+  const trimmed = identifier.trim();
+  return trimmed.includes("@") || !/^[+0-9]/.test(trimmed) ? "email" : "phone";
+};
+
+/**
+ * The identifier is validated as an email or an Ethiopian phone number based
+ * on the value itself, so the rule always matches what was typed.
+ * `_method` is kept for call-site compatibility.
+ */
+export const loginSchema = (_method?: LoginMethod) =>
   z.object({
     identifier: z
       .string()
@@ -20,24 +31,31 @@ export const loginSchema = (method: LoginMethod) =>
       .min(1, {
         message: translateKey(en.validation.required, "validation.required"),
       })
-      .refine(
-        (identifier) =>
-          !identifier ||
-          (method === "email"
-            ? z.string().email().safeParse(identifier).success
-            : EthiopianPhoneSchema.safeParse(
-                normalizeLoginPhoneIdentifier(identifier),
-              ).success),
-        {
-          message:
-            method === "email"
-              ? translateKey(en.common.invalidEmailAddress)
-              : translateKey(
-                  en.auth.login.invalidPhone,
-                  "auth.login.invalidPhone",
-                ),
-        },
-      ),
+      .superRefine((identifier, ctx) => {
+        if (!identifier) return;
+        if (detectLoginMethod(identifier) === "email") {
+          if (!z.string().email().safeParse(identifier).success) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: translateKey(en.common.invalidEmailAddress),
+            });
+          }
+          return;
+        }
+        if (
+          !EthiopianPhoneSchema.safeParse(
+            normalizeLoginPhoneIdentifier(identifier),
+          ).success
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: translateKey(
+              en.auth.login.invalidPhone,
+              "auth.login.invalidPhone",
+            ),
+          });
+        }
+      }),
     password: z.string().nonempty({
       message: translateKey(en.validation.required, "validation.required"),
     }),

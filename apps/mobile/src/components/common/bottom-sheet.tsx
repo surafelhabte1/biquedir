@@ -13,7 +13,13 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, useWindowDimensions, View, ViewStyle } from "react-native";
+import {
+  Keyboard,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  ViewStyle,
+} from "react-native";
 import { useTheme } from "react-native-paper";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { X } from "lucide-react-native";
@@ -106,7 +112,16 @@ const SheetBody = ({
 };
 
 export const Index = () => {
-  const props = useBottomSheetStore((state) => state.bottomSheetProps);
+  const storeProps = useBottomSheetStore((state) => state.bottomSheetProps);
+  // closeBottomSheet() clears the content at the same moment it starts the
+  // close. Keep rendering the last shown content while the sheet slides away,
+  // otherwise auto-sizing re-measures the empty body and cancels the close,
+  // leaving a blank sheet on screen.
+  const lastShownProps = useRef(storeProps);
+  if (storeProps.show) lastShownProps.current = storeProps;
+  const props = storeProps.show
+    ? storeProps
+    : { ...lastShownProps.current, show: false };
   const close = useBottomSheetStore((state) => state.closeBottomSheet);
 
   const bottomSheetRef = useRef<BottomSheet>(null);
@@ -133,10 +148,12 @@ export const Index = () => {
     return props.snapPoints ?? (props.fitToContents ? undefined : ["40%"]);
   }, [props.fitToContents, props.snapPoints]);
 
+  // Use the live store value: once closed from code, the kept-for-display
+  // props must not fire the previous sheet's onClose a second time.
   const handleClose = useCallback(() => {
-    props.onClose?.();
+    storeProps.onClose?.();
     close();
-  }, [props, close]);
+  }, [storeProps, close]);
 
   const renderBackdrop = useCallback(
     (backdropProps: React.ComponentProps<typeof BottomSheetBackdrop>) => (
@@ -168,6 +185,8 @@ export const Index = () => {
       setHasOpened(true);
       bottomSheetRef.current?.snapToIndex(0);
     } else {
+      // An open keyboard re-snaps the sheet when it hides, cancelling the close.
+      Keyboard.dismiss();
       bottomSheetRef.current?.close();
     }
   }, [props?.show]);
