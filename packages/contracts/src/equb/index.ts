@@ -187,6 +187,10 @@ export interface EqubSavingPenalty {
   createdByName?: string | null;
   waivedAt?: string | null;
   waiveReason?: string | null;
+  /** Payments recorded against this penalty. */
+  payments?: EqubSavingPayment[];
+  /** Member payment reports that include this penalty. */
+  paymentRequests?: EqubSavingRequest[];
 }
 /** One cell of the collections matrix: a position's obligation for one round. */
 export interface EqubCollectionCell {
@@ -364,6 +368,7 @@ export interface EqubSavingPayment {
   payerUserId?: string | null;
   payerName?: string | null;
   recordedByName?: string | null;
+  recordedByUserId?: string | null;
   allocations: EqubSavingPaymentAllocation[];
   evidenceUrl?: string | null;
   evidenceFileId?: string | null;

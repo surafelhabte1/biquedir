@@ -82,6 +82,7 @@ type PaymentRow = {
   payerUserId: string | null;
   payerName: string | null;
   recordedByName: string | null;
+  recordedByUserId: string | null;
   allocationsJson: string | null;
 };
 
@@ -2317,9 +2318,11 @@ export class EqubSavingsService {
         createdByName: string | null;
         waivedAt: string | null;
         waiveReason: string | null;
+        obligationIdentityId: string | null;
       }>
     >`
       SELECT sp.saving_penalty_id AS "savingPenaltyId",
+        sp.obligation_identity_id AS "obligationIdentityId",
         sp.equb_obligation_id AS "equbObligationId",
         si.due_session_no AS "roundNo",
         sp.amount::text AS amount,
@@ -2329,7 +2332,7 @@ export class EqubSavingsService {
         sp.reason AS reason,
         sp.status AS status,
         sp.created_at::text AS "createdAt",
-        u.login_identifier AS "createdByName",
+        COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name), ''), u.login_identifier) AS "createdByName",
         sp.waived_at::text AS "waivedAt",
         sp.waive_reason AS "waiveReason"
       FROM equb.saving_penalty sp
@@ -2366,10 +2369,19 @@ export class EqubSavingsService {
           )
         )
       ORDER BY sp.created_at ASC`;
-    return rows.map((row) => {
+    // Recorded payments for each penalty (reference and evidence for the details view).
+    const paymentsByPenalty = await Promise.all(
+      rows.map((row) =>
+        row.obligationIdentityId
+          ? this.obligationPayments(tx, tenant, row.obligationIdentityId)
+          : Promise.resolve([]),
+      ),
+    );
+    return rows.map((row, index) => {
       const amount = new Prisma.Decimal(row.amount);
       const paidAmount = new Prisma.Decimal(row.paidAmount);
       return {
+        payments: paymentsByPenalty[index] ?? [],
         savingPenaltyId: row.savingPenaltyId,
         equbObligationId: row.equbObligationId,
         roundNo: row.roundNo,
@@ -2420,7 +2432,9 @@ export class EqubSavingsService {
         pay.status AS status,
         pay.payer_user_id AS "payerUserId",
         concat_ws(' ', payer.given_name, payer.father_name) AS "payerName",
-        u.login_identifier AS "recordedByName",
+        COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name), ''), u.login_identifier) AS "recordedByName",
+
+        pay.recorded_by_user_id AS "recordedByUserId",
         ev.external_reference AS "evidenceUrl",
         ev.file_id AS "evidenceFileId"
       FROM finance.payment_allocation a
@@ -2449,6 +2463,7 @@ export class EqubSavingsService {
       payerUserId: row.payerUserId,
       payerName: row.payerName,
       recordedByName: row.recordedByName,
+      recordedByUserId: row.recordedByUserId,
       allocations: [],
       evidenceUrl: row.evidenceUrl,
       evidenceFileId: row.evidenceFileId,
@@ -2475,6 +2490,7 @@ export class EqubSavingsService {
         payerUserId: string | null;
         payerName: string | null;
         recordedByName: string | null;
+        recordedByUserId: string | null;
         evidenceUrl: string | null;
         evidenceFileId: string | null;
       }>
@@ -2484,7 +2500,9 @@ export class EqubSavingsService {
         pay.paid_at::text AS "paidAt", pay.external_reference AS "externalReference", pay.status,
         pay.payer_user_id AS "payerUserId",
         concat_ws(' ', payer.given_name, payer.father_name) AS "payerName",
-        recorder.login_identifier AS "recordedByName",
+        COALESCE(NULLIF(concat_ws(' ', recorder.given_name, recorder.father_name), ''), recorder.login_identifier) AS "recordedByName",
+
+        pay.recorded_by_user_id AS "recordedByUserId",
         ev.external_reference AS "evidenceUrl", ev.file_id AS "evidenceFileId"
       FROM equb.advance_round_payment advance
       JOIN finance.payment pay ON pay.payment_id = advance.payment_id AND pay.tenant_id = advance.tenant_id
@@ -2512,6 +2530,7 @@ export class EqubSavingsService {
       payerUserId: row.payerUserId,
       payerName: row.payerName,
       recordedByName: row.recordedByName,
+      recordedByUserId: row.recordedByUserId,
       allocations: [],
       evidenceUrl: row.evidenceUrl,
       evidenceFileId: row.evidenceFileId,
@@ -3012,7 +3031,9 @@ export class EqubSavingsService {
         pay.status AS status,
         pay.payer_user_id AS "payerUserId",
         concat_ws(' ', payer.given_name, payer.father_name) AS "payerName",
-        u.login_identifier AS "recordedByName",
+        COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name), ''), u.login_identifier) AS "recordedByName",
+
+        pay.recorded_by_user_id AS "recordedByUserId",
         (
           SELECT json_agg(json_build_object(
             'obligationId', si2.equb_obligation_id,
@@ -3216,6 +3237,7 @@ export class EqubSavingsService {
       payerUserId: row.payerUserId,
       payerName: row.payerName,
       recordedByName: row.recordedByName,
+      recordedByUserId: row.recordedByUserId,
       allocations: this.parseAllocations(
         row.allocationsJson ? JSON.parse(row.allocationsJson) : [],
       ),

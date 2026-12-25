@@ -347,7 +347,7 @@ export class EqubPayoutService {
             pf.payment_method AS "paymentMethod",
             pf.payment_reference AS reference,
             pf.payment_evidence AS evidence,
-            u.login_identifier AS "recordedBy"
+            COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name), ''), u.login_identifier) AS "recordedBy"
           FROM equb.payout_disbursement pf
           LEFT JOIN platform.user_account u ON u.user_id::text = pf.fulfilled_by
           WHERE pf.payout_id = ${payoutId}::uuid AND pf.tenant_id = ${tenant}::uuid AND pf.fulfilled
