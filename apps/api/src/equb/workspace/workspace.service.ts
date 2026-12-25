@@ -930,35 +930,39 @@ export class EqubWorkspaceService {
           tx.$queryRaw<Array<{ expected: string; collected: string; outstanding: string; missed: number }>>`
             WITH obligations AS (
               SELECT s.equb_obligation_id, s.amount, s.due_date, s.status,
+                (cp.current_status = 'ACTIVE') AS active,
                 COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
               FROM equb.contribution_schedule_item s
               JOIN finance.obligation_identity i ON i.obligation_identity_id = s.obligation_identity_id AND i.tenant_id = s.tenant_id
+              JOIN equb.cycle_participation cp ON cp.cycle_participation_id = s.cycle_participation_id AND cp.tenant_id = s.tenant_id
               LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = i.obligation_identity_id AND a.tenant_id = s.tenant_id
               LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = s.tenant_id
               WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
                 AND s.status NOT IN ('CANCELLED','VOID')
-              GROUP BY s.equb_obligation_id, s.amount, s.due_date, s.status
+              GROUP BY s.equb_obligation_id, s.amount, s.due_date, s.status, cp.current_status
             )
-            SELECT COALESCE(sum(amount),0)::text AS expected,
+            -- A position that is no longer active owes nothing more; only what it paid counts.
+            SELECT COALESCE(sum(CASE WHEN active THEN amount ELSE LEAST(collected, amount) END),0)::text AS expected,
               COALESCE(sum(LEAST(collected, amount)),0)::text AS collected,
-              COALESCE(sum(GREATEST(amount - collected, 0)),0)::text AS outstanding,
-              count(*) FILTER (WHERE due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND collected < amount)::int AS missed
+              COALESCE(sum(GREATEST(amount - collected, 0)) FILTER (WHERE active),0)::text AS outstanding,
+              count(*) FILTER (WHERE active AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND collected < amount)::int AS missed
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
+            -- Payouts live in equb.payout (SELECTED -> AUTHORIZED once signed -> FULFILLED),
+            -- with each handover in equb.payout_disbursement.
             WITH payout_rows AS (
-              SELECT a.authorized_amount, a.status,
-                COALESCE(bool_or(f.status NOT IN ('VOID','REVERSED','CANCELLED')), false) AS fulfilled,
-                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.status NOT IN ('VOID','REVERSED','CANCELLED')), 0) AS fulfilled_amount
-              FROM equb.payout_authorization a
-              LEFT JOIN equb.payout_fulfillment f
-                ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
-              WHERE a.tenant_id = ${tenant}::uuid AND a.equb_cycle_id = ${cycleId}::uuid
-              GROUP BY a.payout_authorization_id, a.authorized_amount, a.status
+              SELECT p.amount, p.status,
+                COALESCE(sum(d.amount) FILTER (WHERE d.fulfilled), 0) AS fulfilled_amount
+              FROM equb.payout p
+              LEFT JOIN equb.payout_disbursement d
+                ON d.payout_id = p.payout_id AND d.tenant_id = p.tenant_id
+              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
+              GROUP BY p.payout_id, p.amount, p.status
             )
             SELECT
               count(*) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED'))::int AS "authorizedCount",
-              count(*) FILTER (WHERE fulfilled)::int AS "fulfilledCount",
-              COALESCE(sum(authorized_amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
+              count(*) FILTER (WHERE status = 'FULFILLED')::int AS "fulfilledCount",
+              COALESCE(sum(amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
               COALESCE(sum(fulfilled_amount),0)::text AS "fulfilledAmount"
             FROM payout_rows`,
           tx.$queryRaw<Array<{ total: number; awaitingSignature: number; finished: number }>>`
@@ -968,26 +972,15 @@ export class EqubWorkspaceService {
               WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
                 AND current_status = 'ACTIVE'
             ), payout_rounds AS (
-              SELECT ta.turn_no,
-                bool_or(
-                  a.status = 'FULFILLED'
-                  OR COALESCE(f.fulfilled_amount, 0) >= a.authorized_amount
-                ) AS finished,
-                bool_or(a.status = 'AUTHORIZED') AS awaiting_signature
-              FROM equb.turn_assignment ta
-              LEFT JOIN equb.payout_authorization a
-                ON a.tenant_id = ta.tenant_id AND a.equb_turn_assignment_id = ta.equb_turn_assignment_id
-              LEFT JOIN LATERAL (
-                SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
-                  WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
-                ), 0) AS fulfilled_amount
-                FROM equb.payout_fulfillment pf
-                WHERE pf.tenant_id = a.tenant_id
-                  AND pf.payout_authorization_id = a.payout_authorization_id
-              ) f ON true
-              WHERE ta.tenant_id = ${tenant}::uuid AND ta.equb_cycle_id = ${cycleId}::uuid
-                AND ta.status = 'ACTIVE' AND ta.turn_no <= (SELECT total FROM round_limit)
-              GROUP BY ta.turn_no
+              -- A round is finished once its payout is fulfilled; drawn or signed but
+              -- not yet handed over counts as awaiting.
+              SELECT p.period AS turn_no,
+                bool_or(p.status = 'FULFILLED') AS finished,
+                bool_or(p.status IN ('SELECTED','AUTHORIZED')) AS awaiting_signature
+              FROM equb.payout p
+              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
+                AND p.period <= (SELECT total FROM round_limit)
+              GROUP BY p.period
             )
             SELECT rl.total,
               count(*) FILTER (WHERE rounds.finished)::int AS finished,
