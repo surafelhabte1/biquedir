@@ -1,27 +1,41 @@
 import i18n from "@/i18n";
-import { StaticSelect } from "@/src/components/common/static-select";
-import { TimeField } from "@/src/components/edir/time-field";
-import {
-  FormWrapper,
-  type FieldConfig,
-} from "@/src/components/forms/form-wrapper";
+import { Index as Header } from "@/src/components/common/header";
+import Button from "@/src/components/ui/button";
+import { Banner } from "@/src/components/ui/design-kit";
 import { Text } from "@/src/components/ui/text";
-import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import Toast from "@/src/utils/toast";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Check, Lock, Plus } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { View } from "react-native";
-import { Button as PaperButton, Checkbox, useTheme } from "react-native-paper";
-import { Copy, Plus } from "lucide-react-native";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { Controller, useForm, type Resolver } from "react-hook-form";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
 import { z } from "zod";
 import * as EqubValidation from "../../../../../../packages/validation/src/equb/index";
 import type { EqubBankAccount } from "../../../../../../packages/contracts/src/equb";
-import { copyEqubBankAccountNumber } from "./bank-account-utils";
 import {
   activateCycle,
   saveProfile,
   useAssignedOfficerRoles,
 } from "./setup-data";
+import {
+  AddButton,
+  BoxInput,
+  BoxSelect,
+  BoxTime,
+  FormField,
+  SectionDivider,
+  SectionLabel,
+  SwitchRow,
+} from "./setup-ui";
 import {
   dayLabel,
   drawModes,
@@ -42,7 +56,9 @@ import {
 } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-import { scale } from "react-native-size-matters";
+
+const tr = (key: string, options?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), options);
 
 type GeneralValues = {
   contributionAmount: string;
@@ -219,20 +235,17 @@ function profilePayload(values: GeneralValues, lockedRoles: OfficerRole[]) {
   };
 }
 
-function OfficerRolesField({
-  label,
-  value = [],
-  onChangeText,
+/** Officer roles as chips: selected ones are filled, assigned ones are locked on. */
+function OfficerRoleChips({
+  value,
+  onChange,
   assignedRoles,
   disabled,
-  errorMessage,
 }: {
-  label: string;
-  value?: OfficerRole[];
-  onChangeText?: (value: OfficerRole[]) => void;
+  value: OfficerRole[];
+  onChange: (value: OfficerRole[]) => void;
   assignedRoles: OfficerRole[];
   disabled: boolean;
-  errorMessage?: string;
 }) {
   const { colors } = useTheme();
   const selectedRoles = new Set([...value, ...assignedRoles]);
@@ -242,185 +255,98 @@ function OfficerRolesField({
     const updated = value.includes(role)
       ? value.filter((selected) => selected !== role)
       : [...value, role];
-    onChangeText?.(Array.from(new Set([...updated, ...assignedRoles])));
+    onChange(Array.from(new Set([...updated, ...assignedRoles])));
   }
 
   return (
-    <View style={{ marginTop: 12 }}>
-      <Text
-        variant="labelLarge"
-        style={{
-          color: colors.onSurfaceVariant,
-          fontFamily: "PlusJakartaSansMedium",
-        }}
-      >
-        {label}
-      </Text>
-      <Text
-        style={{
-          color: colors.onSurfaceVariant,
-          fontSize: scale(12),
-          marginTop: 4,
-        }}
-      >
-        {translateKey(en.equb.setup.assignedRolesMustStayEnabled)}
-      </Text>
-      {officerRoleOptions.map(({ value: role, label: roleLabel }) => {
+    <View style={styles.chips}>
+      {officerRoleOptions.map(({ value: role, label }) => {
         const assigned = assignedRoles.includes(role);
-        const optionLabel = i18n.t(roleLabel);
+        const selected = selectedRoles.has(role);
+        const roleLabel = i18n.t(label);
         return (
-          <Checkbox.Item
+          <Pressable
             key={role}
-            label={
-              assigned
-                ? `${optionLabel} (${i18n.t(translateKey(en.equb.setup.assigned))})`
-                : optionLabel
-            }
-            status={selectedRoles.has(role) ? "checked" : "unchecked"}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: selected, disabled: assigned }}
             disabled={assigned || disabled}
             onPress={() => toggle(role)}
-            position="leading"
-            color={colors.primary}
-            uncheckedColor={colors.outline}
-            labelStyle={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSans",
-              textAlign: "left",
-            }}
-            style={{ paddingHorizontal: 0 }}
-          />
+            style={[
+              styles.chip,
+              selected
+                ? {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  }
+                : {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.outline,
+                  },
+              disabled && !assigned && { opacity: 0.6 },
+            ]}
+          >
+            {assigned ? (
+              <Lock size={13} color={colors.onPrimary} />
+            ) : selected ? (
+              <Check size={13} color={colors.onPrimary} strokeWidth={2.5} />
+            ) : null}
+            <Text
+              disableTranslation
+              style={[
+                styles.chipText,
+                { color: selected ? colors.onPrimary : colors.onSurface },
+              ]}
+            >
+              {assigned
+                ? tr(en.equb.setup.assignedSuffix, { role: roleLabel })
+                : roleLabel}
+            </Text>
+          </Pressable>
         );
       })}
-      {errorMessage ? (
-        <Text style={{ color: colors.error }}>{errorMessage}</Text>
-      ) : null}
     </View>
   );
 }
 
-function BankAccountsField({
-  label,
-  value = [],
-  onChangeText,
-  disabled,
-  errorMessage,
+/** One editable bank account: name and number side by side, active switch below. */
+function BankAccountCard({
+  account,
+  onChange,
 }: {
-  label: string;
-  value?: BankAccountDraft[];
-  onChangeText?: (value: BankAccountDraft[]) => void;
-  disabled: boolean;
-  errorMessage?: string;
+  account: BankAccountDraft;
+  onChange: (patch: Partial<BankAccountDraft>) => void;
 }) {
   const { colors } = useTheme();
-  const updateAccount = (index: number, patch: Partial<BankAccountDraft>) => {
-    onChangeText?.(
-      value.map((account, accountIndex) =>
-        accountIndex === index ? { ...account, ...patch } : account,
-      ),
-    );
-  };
-
   return (
-    <View style={{ marginTop: 12, gap: 8 }}>
-      <Text
-        variant="labelLarge"
-        style={{
-          color: colors.onSurfaceVariant,
-          fontFamily: "PlusJakartaSansMedium",
-        }}
-      >
-        {label}
-      </Text>
-      {value.map((account, index) => (
-        <View
-          key={account.id ?? `new-bank-account-${index}`}
-          style={{
-            borderWidth: 1,
-            borderColor: colors.outlineVariant,
-            borderRadius: 12,
-            padding: 12,
-            gap: 8,
-          }}
-        >
-          <TextInput
-            label={translateKey(en.equb.setup.bankName)}
-            mode={textInputMode.OUTLINE}
-            maxLength={120}
+    <View
+      style={[
+        styles.bankCard,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <View style={styles.pair}>
+        <FormField label={tr(en.equb.setup.bankName)}>
+          <BoxInput
             value={account.bankName}
-            disabled={disabled}
-            onChangeText={(bankName) => updateAccount(index, { bankName })}
+            onChangeText={(bankName) => onChange({ bankName })}
+            maxLength={120}
           />
-          <TextInput
-            label={translateKey(en.equb.setup.accountNumber)}
-            mode={textInputMode.OUTLINE}
-            maxLength={64}
+        </FormField>
+        <FormField label={tr(en.equb.setup.accountNumber)}>
+          <BoxInput
             value={account.accountNumber}
-            disabled={disabled}
-            onChangeText={(accountNumber) =>
-              updateAccount(index, { accountNumber })
-            }
+            onChangeText={(accountNumber) => onChange({ accountNumber })}
+            maxLength={64}
+            keyboardType="number-pad"
           />
-          <View className="flex-row items-center justify-between">
-            {account.accountNumber ? (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={i18n.t(
-                  translateKey(en.equb.setup.copyAccountNumber),
-                )}
-                onPress={() =>
-                  void copyEqubBankAccountNumber(account.accountNumber)
-                }
-                disabled={disabled}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-              >
-                <Copy size={16} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: scale(12) }}>
-                  {i18n.t(translateKey(en.equb.setup.copyAccountNumber))}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-            <Checkbox.Item
-              label={i18n.t(
-                translateKey(
-                  account.isActive
-                    ? en.equb.setup.activeBankAccount
-                    : en.equb.setup.inactiveBankAccount,
-                ),
-              )}
-              status={account.isActive ? "checked" : "unchecked"}
-              disabled={disabled}
-              onPress={() =>
-                updateAccount(index, { isActive: !account.isActive })
-              }
-              position="leading"
-              color={colors.primary}
-              uncheckedColor={colors.outline}
-              labelStyle={{
-                color: colors.onSurface,
-                fontFamily: "PlusJakartaSans",
-                textAlign: "left",
-              }}
-              style={{ paddingHorizontal: 0 }}
-            />
-          </View>
-        </View>
-      ))}
-      <PaperButton
-        mode="outlined"
-        icon={({ size, color }) => <Plus size={size} color={color} />}
-        disabled={disabled}
-        onPress={() =>
-          onChangeText?.([
-            ...value,
-            { bankName: "", accountNumber: "", isActive: true },
-          ])
-        }
-      >
-        {i18n.t(translateKey(en.equb.setup.addBankAccount))}
-      </PaperButton>
-      {errorMessage ? (
-        <Text style={{ color: colors.error }}>{errorMessage}</Text>
-      ) : null}
+        </FormField>
+      </View>
+      <SwitchRow
+        flat
+        label={tr(en.common.active)}
+        value={account.isActive}
+        onChange={(isActive) => onChange({ isActive })}
+      />
     </View>
   );
 }
@@ -476,133 +402,49 @@ export function GeneralSettingsForm({
       : allowed;
   }, [allowedFrequencies, profile.frequencyCode]);
 
-  const fields: FieldConfig<GeneralValues>[] = [
-    {
-      name: "contributionAmount",
-      element: TextInput,
-      props: {
-        label: translateKey(en.equb.setup.savingPerRoundEtb),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
-      },
+  const { control, handleSubmit, watch } = useForm<GeneralValues>({
+    // The schema narrows a few fields to enums; the form keeps them as strings.
+    resolver: zodResolver(schema) as unknown as Resolver<GeneralValues>,
+    defaultValues: {
+      contributionAmount: profile.contributionAmount ?? "",
+      frequencyCode: profile.frequencyCode ?? "",
+      frequencyIntervalDays: profile.frequencyIntervalDays
+        ? String(profile.frequencyIntervalDays)
+        : "",
+      drawMode: profile.drawMode ?? "PER_ROUND",
+      hospitalityContribution: profile.hospitalityContribution ?? "",
+      memberCapacity:
+        profile.memberCapacity == null ? "" : String(profile.memberCapacity),
+      meetingDay: profile.meetingDay ?? "",
+      meetingTime: profile.meetingTime ?? "",
+      venue: profile.venue ?? "",
+      paymentDeadlineHours:
+        profile.paymentDeadlineHours == null
+          ? ""
+          : String(profile.paymentDeadlineHours),
+      guarantorRequired: profile.guarantorRequired ? "true" : "false",
+      bankAccounts: profile.bankAccounts ?? [],
+      officerRoles: profile.officerRoles?.length
+        ? profile.officerRoles
+        : cycleOfficerRoles?.length
+          ? cycleOfficerRoles
+          : [...officerRoleCodes],
     },
+  });
+  const frequencyCode = watch("frequencyCode");
+  const limits = setupLimits(
+    planLimits,
+    watch("contributionAmount"),
+    watch("memberCapacity"),
+  );
+  const limitHint = i18n.t(
+    translateKey(en.equb.theMaximumIsETBValueForValuePlannedValue),
     {
-      name: "frequencyCode",
-      element: StaticSelect,
-      props: {
-        label: translateKey(en.equb.historyscreentsx.savingFrequency),
-        placeholder: translateKey(en.equb.setup.selectFrequency),
-        options: frequencyOptions,
-      },
+      value0: limits.maxSavingAmount.toLocaleString(),
+      value1: limits.plannedPositions,
+      value2: limits.plannedPositions === 1 ? "position" : "positions",
     },
-    {
-      name: "frequencyIntervalDays",
-      element: TextInput,
-      props: {
-        label: translateKey(en.equb.setup.customIntervalDays),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "number-pad",
-      },
-      dependsOn: "frequencyCode",
-      showIf: (code) => code === "CUSTOM",
-    },
-    {
-      name: "drawMode",
-      element: StaticSelect,
-      props: {
-        label: translateKey(en.equb.setup.drawStyle),
-        placeholder: translateKey(en.equb.setup.selectDrawStyle),
-        options: drawModes,
-      },
-    },
-    {
-      name: "hospitalityContribution",
-      element: TextInput,
-      props: {
-        label: translateKey(en.equb.setup.additionalContributionEtbOptional),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
-      },
-    },
-    {
-      name: "officerRoles",
-      element: OfficerRolesField,
-      props: {
-        label: translateKey(en.equb.setup.officerRoles),
-        assignedRoles: lockedRoles,
-        disabled: !assignedRolesQuery.isSuccess,
-      },
-    },
-    {
-      name: "memberCapacity",
-      element: TextInput,
-      props: {
-        label: translateKey(en.equb.setup.maxPositionsOptional),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "number-pad",
-      },
-    },
-    {
-      name: "meetingDay",
-      element: StaticSelect,
-      props: {
-        label: translateKey(en.equb.setup.meetingDayOptional),
-        placeholder: translateKey(en.common.notSet),
-        options: [
-          { value: "", label: translateKey(en.common.notSet) },
-          ...meetingDays.map((d) => ({ value: d, label: dayLabel(d) })),
-        ],
-      },
-    },
-    {
-      name: "meetingTime",
-      element: TimeField,
-      props: { label: translateKey(en.equb.setup.meetingTimeOptional) },
-    },
-    {
-      name: "venue",
-      element: TextInput,
-      props: {
-        label: translateKey(en.equb.setup.venueOptional),
-        mode: textInputMode.OUTLINE,
-        maxLength: 300,
-      },
-    },
-    {
-      name: "paymentDeadlineHours",
-      element: TextInput,
-      props: {
-        label: translateKey(
-          en.equb.setup.paymentDeadlineHoursBeforeDrawOptional,
-        ),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "number-pad",
-      },
-    },
-    {
-      name: "guarantorRequired",
-      element: StaticSelect,
-      props: {
-        label: translateKey(en.equb.setup.guarantorRequired),
-        placeholder: translateKey(en.common.select, "common.select"),
-        options: [
-          {
-            value: "false",
-            label: translateKey(en.equb.setup.no, "equb.setup.no"),
-          },
-          {
-            value: "true",
-            label: translateKey(en.equb.setup.yes, "equb.setup.yes"),
-          },
-        ],
-      },
-    },
-    {
-      name: "bankAccounts",
-      element: BankAccountsField,
-      props: { label: translateKey(en.equb.setup.bankAccounts) },
-    },
-  ];
+  );
 
   async function save(values: GeneralValues) {
     setError("");
@@ -635,83 +477,364 @@ export function GeneralSettingsForm({
   }
 
   return (
-    <FormWrapper<GeneralValues>
-      headerTitle={translateKey(en.equb.setup.generalSettings)}
-      defaultValues={{
-        contributionAmount: profile.contributionAmount ?? "",
-        frequencyCode: profile.frequencyCode ?? "",
-        frequencyIntervalDays: profile.frequencyIntervalDays
-          ? String(profile.frequencyIntervalDays)
-          : "",
-        drawMode: profile.drawMode ?? "PER_ROUND",
-        hospitalityContribution: profile.hospitalityContribution ?? "",
-        memberCapacity:
-          profile.memberCapacity == null ? "" : String(profile.memberCapacity),
-        meetingDay: profile.meetingDay ?? "",
-        meetingTime: profile.meetingTime ?? "",
-        venue: profile.venue ?? "",
-        paymentDeadlineHours:
-          profile.paymentDeadlineHours == null
-            ? ""
-            : String(profile.paymentDeadlineHours),
-        guarantorRequired: profile.guarantorRequired ? "true" : "false",
-        bankAccounts: profile.bankAccounts ?? [],
-        officerRoles: profile.officerRoles?.length
-          ? profile.officerRoles
-          : cycleOfficerRoles?.length
-            ? cycleOfficerRoles
-            : [...officerRoleCodes],
-      }}
-      schema={schema}
-      fields={fields}
-      buttonTitle={translateKey(en.edir.member.save, "edir.member.save")}
-      loading={saving}
-      disabled={saving || !assignedRolesQuery.isSuccess}
-      onSubmit={(values) => void save(values)}
-      onSuccess={() => {}}
-      onError={() => {}}
-      topElement={
-        <Text
-          disableTranslation
-          className="rounded-xl p-3 text-sm"
-          style={{
-            backgroundColor: colors.surfaceVariant,
-            color: colors.onSurfaceVariant,
-          }}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Header
+        title={translateKey(en.equb.setup.generalSettings)}
+        showBackIcon
+      />
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {startsCycle
-            ? translateKey(
+          {startsCycle ? (
+            <Banner
+              tone="warning"
+              message={tr(
                 en.equb.setup
                   .thisCycleHasNotStartedYetSavingTheseSettingsStartsIt,
-              )
-            : translateKey(
-                en.equb.setup
-                  .eachRoundDrawAWinnerEveryRoundAllAtOnceDrawTheWholeOrderOnDayOne,
               )}
-        </Text>
-      }
-      bottomElement={
-        <View style={{ gap: 8 }}>
+            />
+          ) : null}
+
+          <SectionLabel>{tr(en.equb.setup.sectionSavings)}</SectionLabel>
+          <View style={styles.pair}>
+            <Controller
+              control={control}
+              name="contributionAmount"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.setup.savingPerRoundEtb)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxInput
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    keyboardType="decimal-pad"
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+            <Controller
+              control={control}
+              name="frequencyCode"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.historyscreentsx.savingFrequency)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxSelect
+                    title={tr(en.equb.historyscreentsx.savingFrequency)}
+                    value={field.value}
+                    options={frequencyOptions}
+                    onChange={field.onChange}
+                    placeholder={tr(en.equb.setup.selectFrequency)}
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+          </View>
+          {frequencyCode === "CUSTOM" ? (
+            <Controller
+              control={control}
+              name="frequencyIntervalDays"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.setup.customIntervalDays)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxInput
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    keyboardType="number-pad"
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+          ) : null}
+          <View style={styles.pair}>
+            <Controller
+              control={control}
+              name="drawMode"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.setup.drawStyle)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxSelect
+                    title={tr(en.equb.setup.drawStyle)}
+                    value={field.value}
+                    options={drawModes}
+                    onChange={field.onChange}
+                    placeholder={tr(en.equb.setup.selectDrawStyle)}
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+            <Controller
+              control={control}
+              name="memberCapacity"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.setup.maxPositions)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxInput
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    keyboardType="number-pad"
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+          </View>
+          <Controller
+            control={control}
+            name="hospitalityContribution"
+            render={({ field, fieldState }) => (
+              <FormField
+                label={tr(en.equb.setup.additionalContributionEtbOptional)}
+                error={fieldState.error?.message}
+                hint={limitHint}
+              >
+                <BoxInput
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  placeholder="0"
+                  keyboardType="decimal-pad"
+                  error={Boolean(fieldState.error)}
+                />
+              </FormField>
+            )}
+          />
+
+          <SectionDivider />
+          <SectionLabel>{tr(en.equb.setup.officerRoles)}</SectionLabel>
+          <Controller
+            control={control}
+            name="officerRoles"
+            render={({ field, fieldState }) => (
+              <FormField error={fieldState.error?.message}>
+                <OfficerRoleChips
+                  value={field.value}
+                  onChange={field.onChange}
+                  assignedRoles={lockedRoles}
+                  disabled={!assignedRolesQuery.isSuccess}
+                />
+              </FormField>
+            )}
+          />
           {assignedRolesQuery.isLoading ? (
-            <Text>{translateKey(en.equb.setup.checkingOfficerRoles)}</Text>
+            <Text
+              disableTranslation
+              style={[styles.note, { color: colors.onSurfaceVariant }]}
+            >
+              {tr(en.equb.setup.checkingOfficerRoles)}
+            </Text>
           ) : null}
           {assignedRolesQuery.isError ? (
-            <View>
-              <Text style={{ color: colors.error }}>
-                {translateKey(en.equb.setup.couldNotCheckOfficerRoles)}
-              </Text>
-              <PaperButton
-                mode="text"
-                disabled={assignedRolesQuery.isFetching}
-                onPress={() => void assignedRolesQuery.refetch()}
+            <Pressable
+              accessibilityRole="button"
+              disabled={assignedRolesQuery.isFetching}
+              onPress={() => void assignedRolesQuery.refetch()}
+            >
+              <Text
+                disableTranslation
+                style={[styles.note, { color: colors.error }]}
               >
-                {i18n.t(translateKey(en.common.tryAgain))}
-              </PaperButton>
-            </View>
+                {`${tr(en.equb.setup.couldNotCheckOfficerRoles)} ${tr(en.common.tryAgain)}`}
+              </Text>
+            </Pressable>
           ) : null}
-          {error ? <Text style={{ color: colors.error }}>{error}</Text> : null}
+
+          <SectionDivider />
+          <SectionLabel>
+            {tr(en.equb.setup.sectionMeetingsDeadlines)}
+          </SectionLabel>
+          <View style={styles.pair}>
+            <Controller
+              control={control}
+              name="meetingDay"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.setup.meetingDay)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxSelect
+                    title={tr(en.equb.setup.meetingDay)}
+                    value={field.value}
+                    options={[
+                      { value: "", label: tr(en.common.notSet) },
+                      ...meetingDays.map((d) => ({
+                        value: d,
+                        label: dayLabel(d),
+                      })),
+                    ]}
+                    onChange={field.onChange}
+                    placeholder={tr(en.common.notSet)}
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+            <Controller
+              control={control}
+              name="meetingTime"
+              render={({ field, fieldState }) => (
+                <FormField
+                  label={tr(en.equb.setup.meetingTime)}
+                  error={fieldState.error?.message}
+                >
+                  <BoxTime
+                    label={tr(en.equb.setup.meetingTime)}
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={Boolean(fieldState.error)}
+                  />
+                </FormField>
+              )}
+            />
+          </View>
+          <Controller
+            control={control}
+            name="venue"
+            render={({ field, fieldState }) => (
+              <FormField
+                label={tr(en.equb.setup.venueOptional)}
+                error={fieldState.error?.message}
+              >
+                <BoxInput
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  maxLength={300}
+                  error={Boolean(fieldState.error)}
+                />
+              </FormField>
+            )}
+          />
+          <Controller
+            control={control}
+            name="paymentDeadlineHours"
+            render={({ field, fieldState }) => (
+              <FormField
+                label={tr(en.equb.setup.paymentDeadlineHoursBeforeDraw)}
+                error={fieldState.error?.message}
+                hint={tr(en.equb.setup.enter0To720Hours)}
+              >
+                <BoxInput
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  keyboardType="number-pad"
+                  error={Boolean(fieldState.error)}
+                />
+              </FormField>
+            )}
+          />
+          <Controller
+            control={control}
+            name="guarantorRequired"
+            render={({ field }) => (
+              <SwitchRow
+                label={tr(en.equb.setup.guarantorRequired)}
+                value={field.value === "true"}
+                onChange={(on) => field.onChange(on ? "true" : "false")}
+              />
+            )}
+          />
+
+          <SectionDivider />
+          <SectionLabel>{tr(en.equb.setup.bankAccounts)}</SectionLabel>
+          <Controller
+            control={control}
+            name="bankAccounts"
+            render={({ field }) => (
+              <View style={styles.bankList}>
+                {field.value.map((account, index) => (
+                  <BankAccountCard
+                    key={account.id ?? `new-bank-account-${index}`}
+                    account={account}
+                    onChange={(patch) =>
+                      field.onChange(
+                        field.value.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, ...patch } : item,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <AddButton
+                  label={tr(en.equb.setup.addBankAccount)}
+                  icon={<Plus size={18} color={colors.primary} />}
+                  onPress={() =>
+                    field.onChange([
+                      ...field.value,
+                      { bankName: "", accountNumber: "", isActive: true },
+                    ])
+                  }
+                />
+              </View>
+            )}
+          />
+          {error ? <Banner tone="danger" message={error} /> : null}
+        </ScrollView>
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          <Button
+            title={translateKey(en.edir.member.save, "edir.member.save")}
+            onPress={handleSubmit((values) => void save(values))}
+            loading={saving}
+            disabled={saving || !assignedRolesQuery.isSuccess}
+            style={{ marginBottom: 0 }}
+          />
         </View>
-      }
-    />
+      </KeyboardAvoidingView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 16, paddingBottom: 24, gap: 12 },
+  pair: { flexDirection: "row", gap: 10 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingHorizontal: 14,
+    height: 36,
+  },
+  chipText: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  note: { fontSize: scale(11) },
+  bankList: { gap: 10 },
+  bankCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 6,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+});

@@ -10,10 +10,7 @@ import { useTheme } from "react-native-paper";
 import type { EqubCycle } from "../../../../../../packages/contracts/src/equb";
 import { AmountSectionForm } from "./amount-section-form";
 import { GeneralSettingsForm } from "./general-settings-form";
-import {
-  useEqubAmountSettings,
-  useInvalidateSetup,
-} from "./setup-data";
+import { useEqubAmountSettings, useInvalidateSetup } from "./setup-data";
 import {
   isSetupFormSection,
   type EqubProfile,

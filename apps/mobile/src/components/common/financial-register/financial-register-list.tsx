@@ -2,13 +2,19 @@ import {
   SearchableFilterListScreen,
   type WorkspaceMemberFilterOption,
 } from "@/src/components/common/workspace-members";
-import { InfoRow } from "@/src/components/common/workspace-components";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { Text } from "@/src/components/ui/text";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
-import { ChevronRight, Copy } from "lucide-react-native";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Copy,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react-native";
+import { IconTile, toneColors } from "@/src/components/ui/design-kit";
+import { scale } from "react-native-size-matters";
 import { useMemo, useState } from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ActivityIndicator, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import * as Clipboard from "expo-clipboard";
@@ -154,56 +160,52 @@ function EntryCard({
   direction: FinancialDirection;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const income = direction === "INCOME";
+  const tone = toneColors(theme, income ? "success" : "danger");
+  const Icon = income ? ArrowDownLeft : ArrowUpRight;
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={i18n.t(
         translateKey(en.edir.financialregister.viewEntryDetailsFor),
         { value0: entry.title },
       )}
       onPress={onPress}
-      className="rounded-lg border p-5"
-      style={{
-        backgroundColor: colors.surface,
-        borderColor: colors.outlineVariant,
-      }}
+      android_ripple={{ color: colors.outlineVariant }}
+      style={[
+        listStyles.entry,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
     >
-      <View className="flex-row items-center gap-3">
-        <View className="min-w-0 flex-1 gap-3">
-          <Text
-            disableTranslation
-            numberOfLines={1}
-            className="text-sm"
-            style={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
-          >
-            {entry.title}
-          </Text>
-          <Text
-            disableTranslation
-            numberOfLines={1}
-            className="text-xs"
-            style={{ color: colors.onSurfaceVariant }}
-          >
-            {categoryLabel(entry.category)} · {formatDateTime(entry.date)}
-          </Text>
-          <Text
-            disableTranslation
-            className="text-sm"
-            style={{
-              color: direction === "INCOME" ? colors.primary : colors.error,
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
-          >
-            {amount(entry.amount, entry.currency)}
-          </Text>
-        </View>
-        <ChevronRight size={18} color={colors.onSurfaceVariant} />
+      <View style={[listStyles.entryIcon, { backgroundColor: tone.bg }]}>
+        <Icon size={17} color={tone.fg} />
       </View>
-    </TouchableOpacity>
+      <View style={listStyles.entryCopy}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[listStyles.entryTitle, { color: colors.onSurface }]}
+        >
+          {entry.title}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[listStyles.entryMeta, { color: colors.onSurfaceVariant }]}
+        >
+          {categoryLabel(entry.category)}
+        </Text>
+      </View>
+      <Text
+        disableTranslation
+        style={[listStyles.entryAmount, { color: tone.fg }]}
+      >
+        {income ? "+" : "−"}
+        {amount(entry.amount, entry.currency)}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -217,26 +219,8 @@ function TransactionDetails({
   tenantId: string;
 }) {
   const { colors } = useTheme();
-  const { t } = useTranslation();
+  // Type, amount and category are already in the sheet's summary header.
   const fields: { label: string; value: string; copyable?: boolean }[] = [
-    {
-      label: translateKey(en.edir.financialregister.transactionType),
-      value: t(
-        translateKey(
-          direction === "INCOME"
-            ? en.edir.financialregister.income
-            : en.edir.financialregister.expenses,
-        ),
-      ),
-    },
-    {
-      label: translateKey(en.edir.financialregister.amountEtb),
-      value: amount(entry.amount, entry.currency),
-    },
-    {
-      label: translateKey(en.edir.financialregister.category),
-      value: categoryLabel(entry.category),
-    },
     {
       label: translateKey(en.edir.financialregister.dateAndTime),
       value: formatDateTime(entry.date),
@@ -276,60 +260,131 @@ function TransactionDetails({
       : []),
   ];
 
+  const theme = useTheme();
+  const income = direction === "INCOME";
+  const tone = toneColors(theme, income ? "success" : "danger");
+  const rows = [
+    ...fields,
+    ...(entry.evidenceFileId
+      ? [
+          {
+            label: translateKey(en.edir.financialregister.evidence),
+            value: i18n.t(translateKey(en.evidence.documentAttached)),
+          },
+        ]
+      : []),
+  ];
   return (
-    <View className="px-1 pb-4">
+    <View style={detailStyles.sheet}>
+      <View style={[detailStyles.hero, { backgroundColor: tone.bg }]}>
+        <Text
+          disableTranslation
+          style={[detailStyles.heroLabel, { color: tone.fg }]}
+        >
+          {categoryLabel(entry.category)}
+        </Text>
+        <Text
+          disableTranslation
+          style={[detailStyles.heroValue, { color: tone.fg }]}
+        >
+          {income ? "+" : "−"}
+          {amount(entry.amount, entry.currency)}
+        </Text>
+      </View>
       <View
-        className="overflow-hidden rounded-2xl border px-4"
-        style={{
-          backgroundColor: colors.surface,
-          borderColor: colors.outlineVariant,
-        }}
+        style={[
+          detailStyles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
       >
-        {fields.map((field) => (
-          <InfoRow
+        {rows.map((field, index) => (
+          <View
             key={field.label}
-            label={field.label}
-            value={field.value}
-            rightAccessory={
-              field.copyable ? (
-                <TouchableOpacity
+            style={[
+              detailStyles.row,
+              index > 0 && {
+                borderTopWidth: 1,
+                borderTopColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[detailStyles.label, { color: colors.onSurfaceVariant }]}
+            >
+              {i18n.t(field.label)}
+            </Text>
+            <View style={detailStyles.valueWrap}>
+              <Text
+                disableTranslation
+                style={[detailStyles.value, { color: colors.onSurface }]}
+              >
+                {field.value}
+              </Text>
+              {"copyable" in field && field.copyable ? (
+                <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={translateKey(
-                    en.common.copyTransactionReference,
+                  accessibilityLabel={i18n.t(
+                    translateKey(en.common.copyTransactionReference),
                   )}
                   onPress={() => void copyTransactionReference(field.value)}
-                  style={{
-                    minWidth: 36,
-                    minHeight: 36,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  hitSlop={8}
                 >
-                  <Copy size={16} color={colors.primary} />
-                </TouchableOpacity>
-              ) : undefined
-            }
-          />
-        ))}
-        {entry.evidenceFileId ? (
-          <>
-            <InfoRow
-              label={translateKey(en.edir.financialregister.evidence)}
-              value={translateKey(en.evidence.documentAttached)}
-            />
-            <View style={{ paddingBottom: 12 }}>
-              <EvidencePreview
-                tenantId={tenantId}
-                fileId={entry.evidenceFileId}
-                filename={entry.evidenceFilename}
-              />
+                  <Copy size={14} color={colors.primary} />
+                </Pressable>
+              ) : null}
             </View>
-          </>
-        ) : null}
+          </View>
+        ))}
       </View>
+      {entry.evidenceFileId ? (
+        <EvidencePreview
+          tenantId={tenantId}
+          fileId={entry.evidenceFileId}
+          filename={entry.evidenceFilename}
+        />
+      ) : null}
     </View>
   );
 }
+
+const detailStyles = StyleSheet.create({
+  sheet: { gap: 10, paddingHorizontal: 4, paddingBottom: 16 },
+  hero: {
+    alignItems: "center",
+    gap: 2,
+    borderRadius: 16,
+    paddingVertical: 12,
+  },
+  heroLabel: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansMedium" },
+  heroValue: { fontSize: scale(19), fontFamily: "PlusJakartaSansBold" },
+  card: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 9,
+  },
+  label: { flexShrink: 0, maxWidth: "45%", fontSize: scale(11) },
+  valueWrap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 6,
+  },
+  value: {
+    flexShrink: 1,
+    textAlign: "right",
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+});
 
 export function FinancialRegisterList({
   tenantId,
@@ -342,7 +397,10 @@ export function FinancialRegisterList({
   error,
   onRefresh,
   onRetry,
+  totalCaption,
 }: {
+  /** Shown after the total's label, e.g. the cycle name. */
+  totalCaption?: string;
   tenantId: string;
   direction: FinancialDirection;
   entries: FinancialRegisterEntry[];
@@ -354,7 +412,12 @@ export function FinancialRegisterList({
   onRefresh?: () => void;
   onRetry?: () => void;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const totalTone = toneColors(
+    theme,
+    direction === "INCOME" ? "success" : "danger",
+  );
   const { t } = useTranslation();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const [page, setPage] = useState(1);
@@ -375,45 +438,47 @@ export function FinancialRegisterList({
       : t(translateKey(en.edir.financialregister.expenses));
 
   return (
-    <View className="flex-1 gap-3">
+    <View className="flex-1">
       <View
-        className="mx-4 mt-4 flex-row items-center justify-between rounded-2xl border p-4"
-        style={{
-          backgroundColor: colors.surface,
-          borderColor: colors.outlineVariant,
-        }}
+        style={[
+          listStyles.total,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
       >
-        <Text
-          disableTranslation
-          className="text-sm"
-          style={{ color: colors.onSurfaceVariant }}
-        >
-          {i18n.t(translateKey(en.edir.financialregister.registerTotal), {
-            value0: title.toLocaleLowerCase(),
-          })}
-        </Text>
-        {loading ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : error ? (
+        <View style={listStyles.totalCopy}>
           <Text
             disableTranslation
-            className="text-base"
-            style={{ color: colors.onSurfaceVariant }}
+            numberOfLines={1}
+            style={[listStyles.totalLabel, { color: colors.onSurfaceVariant }]}
           >
-            —
+            {i18n.t(translateKey(en.edir.financialregister.registerTotal), {
+              value0: title.toLocaleLowerCase(),
+            })}
+            {totalCaption ? ` · ${totalCaption}` : ""}
           </Text>
-        ) : (
-          <Text
-            disableTranslation
-            className="text-base"
-            style={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
-          >
-            {amount(total, currency)}
-          </Text>
-        )}
+          {loading ? (
+            <ActivityIndicator
+              color={totalTone.fg}
+              style={{ alignSelf: "flex-start" }}
+            />
+          ) : (
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[listStyles.totalValue, { color: totalTone.fg }]}
+            >
+              {error ? "—" : amount(total, currency)}
+            </Text>
+          )}
+        </View>
+        <IconTile
+          icon={direction === "INCOME" ? TrendingUp : TrendingDown}
+          tone={direction === "INCOME" ? "success" : "danger"}
+          size={38}
+        />
       </View>
       <SearchableFilterListScreen
         items={entries}
@@ -427,7 +492,9 @@ export function FinancialRegisterList({
         }}
         defaultPageSize={10}
         clientSidePagination
-        collapsible
+        collapsible={false}
+        compactToolbar
+        itemGap={0}
         title={i18n.t(
           translateKey(
             direction === "INCOME"
@@ -522,7 +589,7 @@ export function FinancialRegisterList({
             onPress={() =>
               openBottomSheet({
                 title: <Text disableTranslation>{entry.title}</Text>,
-                snapPoints: ["65%"],
+                snapPoints: "auto",
                 children: (
                   <TransactionDetails
                     entry={entry}
@@ -542,3 +609,41 @@ export function FinancialRegisterList({
     </View>
   );
 }
+
+const listStyles = StyleSheet.create({
+  total: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  totalCopy: { flex: 1, minWidth: 0, gap: 2 },
+  totalLabel: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansMedium" },
+  totalValue: { fontSize: scale(18), fontFamily: "PlusJakartaSansBold" },
+  entry: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    marginTop: -1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    overflow: "hidden",
+  },
+  entryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  entryCopy: { flex: 1, minWidth: 0, gap: 2 },
+  entryTitle: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansSemiBold" },
+  entryMeta: { fontSize: scale(10.5) },
+  entryAmount: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+});

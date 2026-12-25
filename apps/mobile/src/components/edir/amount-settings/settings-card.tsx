@@ -1,4 +1,6 @@
 import { Text } from "@/src/components/ui/text";
+import type { LucideIcon } from "lucide-react-native";
+import { IconTile, type Tone } from "@/src/components/ui/design-kit";
 import { Pencil } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
@@ -10,10 +12,15 @@ export function SettingsCard({
   description,
   actionLabel,
   onAction,
+  icon,
+  iconTone = "primary",
   children,
 }: {
   title: string;
   description?: string;
+  /** Optional tinted icon before the title. */
+  icon?: LucideIcon;
+  iconTone?: Tone;
   actionLabel?: string;
   onAction?: () => void;
   children: ReactNode;
@@ -23,10 +30,11 @@ export function SettingsCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
       ]}
     >
       <View style={styles.head}>
+        {icon ? <IconTile icon={icon} tone={iconTone} size={38} /> : null}
         <View style={styles.copy}>
           <Text
             disableTranslation
@@ -93,9 +101,9 @@ export function SettingsRow({
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    gap: 6,
+    borderRadius: 18,
+    padding: 16,
+    gap: 8,
   },
   head: {
     flexDirection: "row",
@@ -108,7 +116,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontSize: scale(14),
+    fontSize: scale(13.5),
     fontFamily: "PlusJakartaSansBold",
   },
   description: {
@@ -120,7 +128,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: 12,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   label: {

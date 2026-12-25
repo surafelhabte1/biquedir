@@ -1,5 +1,9 @@
 import { FinancialRegisterList } from "@/src/components/common/financial-register/financial-register-list";
-import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
+import Button, { buttonMode } from "@/src/components/ui/button";
+import { Plus, TrendingDown, TrendingUp } from "lucide-react-native";
+import { TabScreen, Tabs, TabsProvider } from "react-native-paper-tabs";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
 import i18n from "@/i18n";
 import type {
   FinancialDirection,
@@ -9,8 +13,8 @@ import { Text } from "@/src/components/ui/text";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { apiRequest } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useMemo } from "react";
+import { StyleSheet, View } from "react-native";
 import type {
   EqubCycle,
   EqubExpensesResponse,
@@ -71,8 +75,149 @@ function registerTotal(data: RegisterResponse | undefined) {
   return data?.summary.totalAmount ?? "0";
 }
 
-function registerCurrency(data: RegisterResponse | undefined, cycle: EqubCycle) {
+function registerCurrency(
+  data: RegisterResponse | undefined,
+  cycle: EqubCycle,
+) {
   return data?.summary.currency || cycle.snapshot.rules.currency || "ETB";
+}
+
+function RegisterTab({
+  tenantId,
+  workspaceId,
+  cycle,
+  canRead,
+  canRecord,
+  direction,
+}: {
+  tenantId: string;
+  workspaceId: string;
+  cycle: EqubCycle;
+  canRead: boolean;
+  canRecord: boolean;
+  direction: FinancialDirection;
+}) {
+  const { colors } = useTheme();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const queryClient = useQueryClient();
+  const isIncome = direction === "INCOME";
+  const base = `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
+  const { data, error, isLoading, isRefetching, refetch } =
+    useQuery<RegisterResponse>({
+      queryKey: [
+        "equb-financial-register",
+        tenantId,
+        workspaceId,
+        cycle.equbCycleId,
+        direction,
+      ],
+      queryFn: () =>
+        apiRequest<RegisterResponse>(
+          `${base}/${isIncome ? "income" : "expenses?roundNo=all"}`,
+        ),
+      enabled: canRead,
+      retry: false,
+    });
+  const entries = useMemo(
+    () => registerEntries(direction, data),
+    [data, direction],
+  );
+  const label = isIncome ? "income" : "expense";
+
+  const openRecordForm = useCallback(() => {
+    if (!canRecord) return;
+    openBottomSheet({
+      title: (
+        <Text disableTranslation style={styles.sheetTitle}>
+          {i18n.t(translateKey(en.edir.recordValue), { value0: label })}
+        </Text>
+      ),
+      snapPoints: "auto",
+      children: (
+        <EqubFinancialEntryForm
+          direction={direction}
+          cycle={cycle}
+          defaultRound={
+            !isIncome && data && "currentRound" in data ? data.currentRound : 1
+          }
+          onSave={async (input) => {
+            const endpoint = `${base}/${isIncome ? "income" : "expenses"}`;
+            await apiRequest<EqubIncomeResponse | EqubExpensesResponse>(
+              endpoint,
+              { method: "POST", data: input },
+            );
+          }}
+          onSaved={() =>
+            queryClient.invalidateQueries({
+              queryKey: [
+                "equb-financial-register",
+                tenantId,
+                workspaceId,
+                cycle.equbCycleId,
+              ],
+            })
+          }
+        />
+      ),
+      containerStyle: {
+        header: { paddingHorizontal: 12 },
+        body: { paddingHorizontal: 12 },
+      },
+    });
+  }, [
+    base,
+    canRecord,
+    cycle,
+    data,
+    direction,
+    isIncome,
+    label,
+    openBottomSheet,
+    queryClient,
+    tenantId,
+    workspaceId,
+  ]);
+
+  return (
+    <View style={styles.tab}>
+      <FinancialRegisterList
+        tenantId={tenantId}
+        direction={direction}
+        entries={entries}
+        total={registerTotal(data)}
+        currency={registerCurrency(data, cycle)}
+        totalCaption={cycle.name}
+        loading={isLoading}
+        refreshing={isRefetching && !isLoading}
+        onRefresh={() => void refetch()}
+        error={error ? "We couldn't load this register." : undefined}
+        onRetry={() => void refetch()}
+      />
+      {canRecord ? (
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          <Button
+            title={i18n.t(translateKey(en.edir.recordValue), { value0: label })}
+            mode={buttonMode.CONTAINED}
+            onPress={openRecordForm}
+            icon={({ color }: { color: string }) => (
+              <Plus size={18} color={color} />
+            )}
+            style={{ marginBottom: 0 }}
+            contentStyle={styles.footerButton}
+            labelStyle={styles.footerLabel}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export function EqubFinancialRegisterScreen({
@@ -90,135 +235,80 @@ export function EqubFinancialRegisterScreen({
   canManage: boolean;
   registerHeaderAction: (onPress?: () => void) => void;
 }) {
-  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const closeBottomSheet = useBottomSheetStore(
-    (state) => state.closeBottomSheet,
-  );
-  const queryClient = useQueryClient();
-  const [direction, setDirection] = useState<FinancialDirection>("INCOME");
-  const queryKey = [
-    "equb-financial-register",
-    tenantId,
-    workspaceId,
-    cycle.equbCycleId,
-    direction,
-  ] as const;
-  const base = `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
-  const { data, error, isLoading, refetch } = useQuery<RegisterResponse>({
-    queryKey,
-    queryFn: () =>
-      apiRequest<RegisterResponse>(
-        `${base}/${direction === "INCOME" ? "income" : "expenses?roundNo=all"}`,
-      ),
-    enabled: canRead,
-    retry: false,
-  });
-  const entries = useMemo(
-    () => registerEntries(direction, data),
-    [data, direction],
-  );
-  const canRecord = canManage && ["READY", "ACTIVE"].includes(cycle.lifecycleStatus.toUpperCase());
+  const { colors } = useTheme();
+  const canRecord =
+    canManage &&
+    ["READY", "ACTIVE"].includes(cycle.lifecycleStatus.toUpperCase());
 
-  const openRecordForm = useCallback(() => {
-    if (!canRecord) return;
-    openBottomSheet({
-      title: (
-        <Text disableTranslation>
-          {translateKey(en.common.record, "common.record")} {direction === "INCOME" ? "income" : "expense"}
-        </Text>
-      ),
-      snapPoints: ["85%"],
-      children: (
-        <EqubFinancialEntryForm
-          direction={direction}
-          cycle={cycle}
-          defaultRound={
-            direction === "EXPENSE" && data && "currentRound" in data
-              ? data.currentRound
-              : 1
-          }
-          onCancel={closeBottomSheet}
-          onSave={async (input) => {
-            const endpoint = `${base}/${direction === "INCOME" ? "income" : "expenses"}`;
-            await apiRequest<
-              EqubIncomeResponse | EqubExpensesResponse
-            >(endpoint, { method: "POST", data: input });
-          }}
-          onSaved={() =>
-            queryClient.invalidateQueries({
-              queryKey: [
-                "equb-financial-register",
-                tenantId,
-                workspaceId,
-                cycle.equbCycleId,
-              ],
-            })
-          }
-        />
-      ),
-      containerStyle: {
-        header: { paddingHorizontal: 10 },
-        body: { paddingHorizontal: 10 },
-      },
-    });
-  }, [
-    base,
-    canRecord,
-    closeBottomSheet,
-    cycle,
-    data,
-    direction,
-    openBottomSheet,
-    queryClient,
-    tenantId,
-    workspaceId,
-  ]);
-
+  // Recording now lives in each tab's pinned footer button.
   useEffect(() => {
-    registerHeaderAction(canRecord ? openRecordForm : undefined);
-    return () => registerHeaderAction(undefined);
-  }, [canRecord, openRecordForm, registerHeaderAction]);
+    registerHeaderAction(undefined);
+  }, [registerHeaderAction]);
 
   if (!canRead) {
     return (
       <View className="flex-1 items-center justify-center px-6">
         <Text disableTranslation>
           {translateKey(
-            en.edir.financialregister.youDoNotHavePermissionToViewThisFinancialRegister,
+            en.edir.financialregister
+              .youDoNotHavePermissionToViewThisFinancialRegister,
           )}
         </Text>
       </View>
     );
   }
 
+  const tabProps = { tenantId, workspaceId, cycle, canRead, canRecord };
   return (
-    <View className="flex-1">
-      <SegmentedButtons<FinancialDirection>
-        buttons={[
-          {
-            value: "INCOME",
-            label: i18n.t(translateKey(en.edir.financialregister.income)),
-          },
-          {
-            value: "EXPENSE",
-            label: i18n.t(translateKey(en.edir.financialregister.expenses)),
-          },
-        ]}
-        value={direction}
-        onValueChange={setDirection}
-        containerStyle={{ marginHorizontal: 16, marginTop: 16 }}
-      />
-      <FinancialRegisterList
-        key={direction}
-        tenantId={tenantId}
-        direction={direction}
-        entries={entries}
-        total={registerTotal(data)}
-        currency={registerCurrency(data, cycle)}
-        loading={isLoading}
-        error={error ? "We couldn't load this register." : undefined}
-        onRetry={() => void refetch()}
-      />
+    <View style={styles.screen}>
+      <TabsProvider defaultIndex={0}>
+        <Tabs
+          uppercase={false}
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            borderRadius: 12,
+            overflow: "hidden",
+          }}
+          tabHeaderStyle={{ marginHorizontal: 12, marginTop: 10 }}
+          tabLabelStyle={{
+            fontFamily: "PlusJakartaSansMedium",
+            letterSpacing: 0,
+          }}
+          mode="fixed"
+          iconPosition="leading"
+        >
+          <TabScreen
+            label={i18n.t(translateKey(en.edir.financialregister.income))}
+            icon={({ color }: { color: string }) => (
+              <TrendingUp size={16} color={color} />
+            )}
+          >
+            <RegisterTab {...tabProps} direction="INCOME" />
+          </TabScreen>
+          <TabScreen
+            label={i18n.t(translateKey(en.edir.financialregister.expenses))}
+            icon={({ color }: { color: string }) => (
+              <TrendingDown size={16} color={color} />
+            )}
+          >
+            <RegisterTab {...tabProps} direction="EXPENSE" />
+          </TabScreen>
+        </Tabs>
+      </TabsProvider>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  tab: { flex: 1 },
+  sheetTitle: { fontSize: scale(15), fontFamily: "PlusJakartaSansBold" },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+  },
+  footerButton: { height: 46 },
+  footerLabel: { fontSize: scale(13) },
+});

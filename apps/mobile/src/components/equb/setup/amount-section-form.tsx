@@ -1,12 +1,23 @@
 import i18n from "@/i18n";
+import { Banner } from "@/src/components/ui/design-kit";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { CustomAmountsField } from "@/src/components/edir/amount-settings/custom-amounts-field";
-import {
-  FormWrapper,
-  type FieldConfig,
-} from "@/src/components/forms/form-wrapper";
+import { Index as Header } from "@/src/components/common/header";
+import { uuid } from "@/src/components/edir/amount-settings/types";
+import Button from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus, Trash2 } from "lucide-react-native";
+import { Controller, useForm, type Resolver } from "react-hook-form";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { scale } from "react-native-size-matters";
+import { AddButton, BoxInput, FormField, SectionLabel } from "./setup-ui";
 import {
   useConfirmationModalStore,
   useModalStore,
@@ -158,25 +169,17 @@ export function AmountSectionForm({
     });
   }
 
-  const fields: FieldConfig<SectionValues>[] = [
-    ...definition.fields.map((field) => ({
-      name: `amounts.${field.key}` as const,
-      element: TextInput,
-      props: {
-        label: `${field.label} (ETB)`,
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
-      },
-    })),
-    {
-      name: "custom" as const,
-      element: CustomAmountsField,
-      props: {
-        label: translateKey(en.edir.amountsettings.customTypes),
-        onRemove: handleRemove,
-      },
+  const { control, handleSubmit } = useForm<SectionValues>({
+    resolver: zodResolver(
+      sectionSchema(keys),
+    ) as unknown as Resolver<SectionValues>,
+    defaultValues: {
+      amounts: Object.fromEntries(
+        keys.map((key) => [key, savedAmounts[key] ?? ""]),
+      ),
+      custom: savedCustom,
     },
-  ];
+  });
 
   async function save(values: SectionValues) {
     setError("");
@@ -208,42 +211,246 @@ export function AmountSectionForm({
   }
 
   return (
-    <FormWrapper<SectionValues>
-      headerTitle={definition.title}
-      defaultValues={{
-        amounts: Object.fromEntries(
-          keys.map((key) => [key, savedAmounts[key] ?? ""]),
-        ),
-        custom: savedCustom,
-      }}
-      schema={sectionSchema(keys)}
-      fields={fields}
-      buttonTitle={translateKey(en.common.save, "common.save")}
-      loading={saving}
-      disabled={saving}
-      onSubmit={(values) => void save(values)}
-      onSuccess={() => {}}
-      onError={() => {}}
-      topElement={
-        <Text
-          disableTranslation
-          className="rounded-xl p-3 text-sm"
-          style={{
-            backgroundColor: colors.surfaceVariant,
-            color: colors.onSurfaceVariant,
-          }}
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Header title={definition.title} showBackIcon />
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {definition.description}{" "}
-          {translateKey(en.equb.setup.leaveAnAmountBlankIfItIsNotUsed)}
-        </Text>
-      }
-      bottomElement={
-        error ? (
-          <Text disableTranslation style={{ color: colors.error }}>
-            {error}
+          <Text
+            disableTranslation
+            style={[styles.intro, { color: colors.onSurfaceVariant }]}
+          >
+            {tr(en.equb.setup.amountsIntro)}
           </Text>
-        ) : undefined
-      }
-    />
+
+          <SectionLabel>{tr(en.equb.setup.standardAmounts)}</SectionLabel>
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            {definition.fields.map((item, index) => (
+              <Controller
+                key={item.key}
+                control={control}
+                name={`amounts.${item.key}`}
+                render={({ field, fieldState }) => (
+                  <View
+                    style={[
+                      styles.standardRow,
+                      index < definition.fields.length - 1 && {
+                        borderBottomWidth: 1,
+                        borderStyle: "dashed",
+                        borderBottomColor: colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <View style={styles.standardText}>
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.standardLabel,
+                          { color: colors.onSurface },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                      {fieldState.error?.message ? (
+                        <Text
+                          disableTranslation
+                          style={[styles.rowError, { color: colors.error }]}
+                        >
+                          {i18n.t(fieldState.error.message)}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.standardAmount}>
+                      <BoxInput
+                        value={field.value}
+                        onChangeText={field.onChange}
+                        placeholder="0"
+                        keyboardType="decimal-pad"
+                        suffix={tr(en.common.etb)}
+                        error={Boolean(fieldState.error)}
+                      />
+                    </View>
+                  </View>
+                )}
+              />
+            ))}
+          </View>
+
+          <SectionLabel>{tr(en.edir.amountsettings.customTypes)}</SectionLabel>
+          <Controller
+            control={control}
+            name="custom"
+            render={({ field, fieldState }) => (
+              <View style={styles.customList}>
+                {field.value.map((item) => {
+                  const update = (patch: Partial<CustomAmount>) =>
+                    field.onChange(
+                      field.value.map((entry) =>
+                        entry.id === item.id ? { ...entry, ...patch } : entry,
+                      ),
+                    );
+                  return (
+                    <View
+                      key={item.id}
+                      style={[
+                        styles.customCard,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.outlineVariant,
+                        },
+                      ]}
+                    >
+                      <View style={styles.customName}>
+                        <FormField label={tr(en.edir.amountsettings.typeName)}>
+                          <BoxInput
+                            value={item.name}
+                            onChangeText={(name) => update({ name })}
+                            placeholder={tr(
+                              en.equb.setup.customTypePlaceholder,
+                            )}
+                            maxLength={100}
+                          />
+                        </FormField>
+                      </View>
+                      <View style={styles.customAmount}>
+                        <FormField label={tr(en.common.amount)}>
+                          <BoxInput
+                            value={item.amount}
+                            onChangeText={(amount) => update({ amount })}
+                            placeholder="0"
+                            keyboardType="decimal-pad"
+                            suffix={tr(en.common.etb)}
+                          />
+                        </FormField>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${tr(en.common.remove)} ${item.name || tr(en.edir.contributions.customType)}`}
+                        disabled={saving}
+                        onPress={() =>
+                          handleRemove(item, () =>
+                            field.onChange(
+                              field.value.filter(
+                                (entry) => entry.id !== item.id,
+                              ),
+                            ),
+                          )
+                        }
+                        style={[
+                          styles.deleteButton,
+                          { backgroundColor: colors.errorContainer },
+                        ]}
+                      >
+                        <Trash2 size={18} color={colors.error} />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+                <AddButton
+                  label={tr(en.equb.setup.addCustomType)}
+                  icon={<Plus size={18} color={colors.primary} />}
+                  disabled={saving || field.value.length >= 100}
+                  onPress={() =>
+                    field.onChange([
+                      ...field.value,
+                      { id: uuid(), name: "", amount: "" },
+                    ])
+                  }
+                />
+                {fieldState.error?.message ? (
+                  <Text
+                    disableTranslation
+                    style={[styles.rowError, { color: colors.error }]}
+                  >
+                    {i18n.t(fieldState.error.message)}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+          />
+          {error ? <Banner tone="danger" message={error} /> : null}
+        </ScrollView>
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          <Button
+            title={translateKey(en.common.save, "common.save")}
+            onPress={handleSubmit((values) => void save(values))}
+            loading={saving}
+            disabled={saving}
+            style={{ marginBottom: 0 }}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
+
+const tr = (key: string) => i18n.t(translateKey(key));
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 16, paddingBottom: 24, gap: 12 },
+  intro: { fontSize: scale(12), lineHeight: scale(18) },
+  card: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  standardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  standardText: { flex: 1, minWidth: 0, gap: 2 },
+  standardLabel: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansMedium" },
+  standardAmount: { width: scale(130) },
+  rowError: { fontSize: scale(10.5) },
+  customList: { gap: 10 },
+  customCard: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+  },
+  customName: { flex: 1.3, minWidth: 0 },
+  customAmount: { flex: 1, minWidth: 0 },
+  deleteButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 3,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+});

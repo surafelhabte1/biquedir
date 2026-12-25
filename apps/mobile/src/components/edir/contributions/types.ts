@@ -269,9 +269,7 @@ export function formatWeekdayDate(value?: string | null) {
       ? `${month} ${parts.day}፣ ${parts.year}`
       : `${month} ${parts.day}, ${parts.year}`;
   const weekday = ethiopianWeekdays[locale][parts.weekday];
-  return locale === "am"
-    ? `${weekday}፣ ${date}`
-    : `${weekday}, ${date}`;
+  return locale === "am" ? `${weekday}፣ ${date}` : `${weekday}, ${date}`;
 }
 
 export function formatDateTime(value?: string | null) {
@@ -303,13 +301,11 @@ function formatDateTimeValue(
   const weekdayDate = weekday
     ? `${weekday}${locale === "am" ? "፣" : ","} ${date}`
     : date;
-  const hour = ((parts.hour + 6) % 12) || 12;
+  const hour = (parts.hour + 6) % 12 || 12;
   const clock = `${hour}:${String(parts.minute).padStart(2, "0")}`;
   const period = i18n.t(clockPeriods[Math.floor(parts.hour / 6)]);
   const time = locale === "am" ? `${period} ${clock}` : `${clock} ${period}`;
-  return locale === "am"
-    ? `${weekdayDate} ${time}`
-    : `${weekdayDate}, ${time}`;
+  return locale === "am" ? `${weekdayDate} ${time}` : `${weekdayDate}, ${time}`;
 }
 
 const ADDIS_TIME_ZONE = "Africa/Addis_Ababa";
@@ -363,9 +359,20 @@ function language() {
     : "en";
 }
 
+// Postgres timestamp text ("2026-12-24 10:22:33.12+03") is not ISO 8601 and
+// Hermes cannot parse it: use a "T" separator and a full "+03:00" offset.
+export function toIsoTimestamp(value: string) {
+  return value
+    .trim()
+    .replace(/^(\d{4}-\d{2}-\d{2}) (\d)/, "$1T$2")
+    .replace(/([+-]\d{2})$/, "$1:00");
+}
+
 function ethiopianDateParts(value: string) {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
+  const date = new Date(
+    dateOnly ? `${value}T00:00:00Z` : toIsoTimestamp(value),
+  );
   if (!Number.isFinite(date.getTime())) return null;
   const parts = new Intl.DateTimeFormat("en-u-ca-ethiopic", {
     timeZone: dateOnly ? "UTC" : ADDIS_TIME_ZONE,

@@ -2,13 +2,13 @@ import {
   WorkspaceLoading,
   WorkspaceMessage,
 } from "@/src/components/common/workspace-components";
+import { Banner } from "@/src/components/ui/design-kit";
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { Text } from "@/src/components/ui/text";
 import { router, type Href } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
 import { AmountSectionCard } from "./amount-section-card";
-import { GeneralSettingsCard } from "./general-settings-card";
+import { BankAccountsCard, GeneralSettingsCard } from "./general-settings-card";
 import { useEqubAmountSettings, useInvalidateSetup } from "./setup-data";
 import {
   amountSectionOrder,
@@ -66,25 +66,20 @@ export function SetupScreen({
       }
     >
       {canEdit && cycleStatus === "READY" ? (
-        <Text
-          disableTranslation
-          className="rounded-xl p-3 text-sm"
-          style={{
-            backgroundColor: colors.secondaryContainer,
-            color: colors.onSecondaryContainer,
-          }}
-        >
-          {translateKey(
+        <Banner
+          tone="warning"
+          message={translateKey(
             en.equb.setup
               .thisCycleHasNotStartedYetSavingTheGeneralSettingsStartsIt,
           )}
-        </Text>
+        />
       ) : null}
       <GeneralSettingsCard
         profile={profile}
         cycleOfficerRoles={cycleOfficerRoles}
         onEdit={canEdit ? () => openForm("general") : undefined}
       />
+      <BankAccountsCard profile={profile} />
       {amounts.isLoading ? (
         <WorkspaceLoading
           label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
@@ -125,6 +120,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 32,
-    gap: 12,
+    gap: 14,
   },
 });
