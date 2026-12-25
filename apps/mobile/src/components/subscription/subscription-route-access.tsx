@@ -13,10 +13,7 @@ import { scale } from "react-native-size-matters";
 import type { ReactNode } from "react";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-import type {
-  SubscriptionProduct,
-  SubscriptionScope,
-} from "./types";
+import type { SubscriptionProduct, SubscriptionScope } from "./types";
 
 function messageForProduct(product?: string) {
   return product === "EDIR" ? "/edir" : "/home";
@@ -42,12 +39,7 @@ function SubscriptionAccessMessage({
       />
       <View style={styles.center}>
         {loading ? <ActivityIndicator color={colors.primary} /> : null}
-        <Text
-          style={[
-            styles.message,
-            { color: colors.onSurfaceVariant },
-          ]}
-        >
+        <Text style={[styles.message, { color: colors.onSurfaceVariant }]}>
           {description}
         </Text>
         {onRetry ? (
@@ -90,11 +82,7 @@ export function SubscriptionRouteAccess({
     isHydrated,
   );
 
-  if (
-    !isHydrated ||
-    access.query.isLoading ||
-    access.query.isFetching
-  ) {
+  if (!isHydrated || access.query.isLoading || access.query.isFetching) {
     return (
       <SubscriptionAccessMessage
         description={translateKey(en.subscription.loading)}

@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,10 +22,30 @@ import { useState } from "react";
 import { PaymentDetailsFields } from "./payment-details-fields";
 import type {
   PaymentDetails,
+  SubscriptionPlan,
   SubscriptionRequestHistory,
   SubscriptionScope,
   TenantSubscriptionOverview,
 } from "./types";
+import { SubCard, SubMeter, SubRow } from "./subscription-ui";
+import {
+  Banner,
+  HeroBand,
+  IconTile,
+  Pill,
+  toneColors,
+  type Tone,
+} from "@/src/components/ui/design-kit";
+import {
+  ChevronRight,
+  CircleCheck,
+  Ellipsis,
+  LayoutList,
+  RefreshCw,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react-native";
+import i18n from "@/i18n";
 import {
   formatEtb,
   formatSubscriptionDate,
@@ -42,410 +63,229 @@ const initialPaymentDetails = (): PaymentDetails => ({
   note: "",
 });
 
-function InfoRow({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.infoRow, { borderTopColor: colors.outlineVariant }]}>
-      <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-        {label}
-      </Text>
-      <Text
-        style={[
-          styles.infoValue,
-          { color: colors.onSurface },
-        ]}
-      >
-        {value}
-      </Text>
-    </View>
+type Subscription = TenantSubscriptionOverview["subscriptions"][number];
+
+const tr = (key: string) => i18n.t(translateKey(key));
+
+function billingLabel(plan: SubscriptionPlan) {
+  return tr(
+    plan.billingMode === "PER_ROUND"
+      ? en.subscription.perRound
+      : plan.billingInterval === "PER_CYCLE"
+        ? en.subscription.perCycle
+        : plan.billingInterval === "YEARLY"
+          ? en.subscription.perYear
+          : en.subscription.perMonth,
   );
 }
 
-function periodProgress(startedAt: string, expiresAt: string, asOf: string) {
-  const start = new Date(startedAt).getTime();
-  const end = new Date(expiresAt).getTime();
+function limitLabel(
+  value: number | null,
+  format = (n: number) => n.toLocaleString(),
+) {
+  return value === null ? tr(en.subscription.unlimited) : format(value);
+}
+
+/** Pill text and tone for the time left on a plan. */
+function expiry(plan: SubscriptionPlan, asOf: string) {
+  if (!plan.expiresAt) return null;
+  const end = new Date(plan.expiresAt).getTime();
   const now = new Date(asOf).getTime();
-  if (
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    !Number.isFinite(now) ||
-    end <= start
-  ) {
-    return null;
-  }
-  const percent = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100));
+  if (!Number.isFinite(end) || !Number.isFinite(now)) return null;
   const days = Math.ceil((end - now) / 86_400_000);
-  const remaining =
-    days < 0
-      ? en.subscription.expiredDaysAgo.replace("{{count}}", String(Math.abs(days)))
-      : days === 0
-        ? en.subscription.expiresToday
-        : en.subscription.daysRemaining.replace("{{count}}", String(days));
-  return { percent, remaining };
+  if (days < 0) {
+    return {
+      label: i18n.t(translateKey(en.subscription.expiredDaysAgo), {
+        count: Math.abs(days),
+      }),
+      tone: "danger" as Tone,
+    };
+  }
+  if (days === 0) {
+    return { label: tr(en.subscription.expiresToday), tone: "danger" as Tone };
+  }
+  return {
+    label:
+      days <= 30
+        ? i18n.t(translateKey(en.subscription.expiresInDays), { count: days })
+        : i18n.t(translateKey(en.subscription.daysRemaining), { count: days }),
+    tone: (days <= 30 ? "warning" : "success") as Tone,
+  };
 }
 
-function UsageMeter({
-  label,
-  used,
-  limit,
-  remaining,
+function requestTypeLabel(request: SubscriptionRequestHistory) {
+  return tr(
+    request.requestType === "CAPACITY_ADDON"
+      ? en.subscription.capacityIncrease
+      : request.requestType === "RENEWAL"
+        ? en.subscription.planRenewal
+        : en.subscription.planRequest,
+  );
+}
+
+function requestTone(status: SubscriptionRequestHistory["status"]): Tone {
+  return status === "APPROVED"
+    ? "success"
+    : status === "REJECTED"
+      ? "danger"
+      : status === "PENDING"
+        ? "warning"
+        : "neutral";
+}
+
+function requestStatusLabel(status: SubscriptionRequestHistory["status"]) {
+  return status === "PENDING"
+    ? tr(en.subscription.submitted)
+    : status === "APPROVED"
+      ? tr(en.subscription.statusApproved)
+      : status === "REJECTED"
+        ? tr(en.subscription.statusRejected)
+        : status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+/** Plan name, price and expiry: on the primary band, or in a card. */
+function PlanHeading({
+  subscription,
+  plan,
+  asOf,
+  onHero,
 }: {
-  label: string;
-  used: number;
-  limit: number | null;
-  remaining: number | null;
+  subscription: Subscription;
+  plan: SubscriptionPlan;
+  asOf: string;
+  onHero: boolean;
 }) {
   const { colors } = useTheme();
-  const progress =
-    limit === null || limit <= 0 ? 0 : Math.min(1, used / limit);
+  const left = expiry(plan, asOf);
+  const main = onHero ? colors.onPrimary : colors.onSurface;
+  const muted = onHero
+    ? { color: colors.onPrimary, opacity: 0.82 }
+    : { color: colors.onSurfaceVariant };
   return (
-    <View style={styles.usage}>
-      <View style={styles.usageLine}>
-        <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-          {label}
+    <View style={styles.planHeading}>
+      <View style={styles.planHeadingTop}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.eyebrow, muted]}
+        >
+          {[
+            tr(en.subscription.currentPlan).toLocaleUpperCase(),
+            subscription.cycleName ?? subscription.workspaceName,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
-        <Text style={{ color: colors.onSurface, fontSize: scale(11) }}>
-          {used.toLocaleString()} /{" "}
-          {limit === null
-            ? translateKey(en.subscription.unlimited)
-            : limit.toLocaleString()}
-        </Text>
+        {left ? <Pill label={left.label} tone={left.tone} /> : null}
       </View>
-      {remaining !== null ? (
-        <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-          {`${remaining.toLocaleString()} remaining`}
-        </Text>
-      ) : null}
-      {limit !== null ? (
-        <View
-          style={[
-            styles.meterTrack,
-            { backgroundColor: colors.surfaceVariant },
-          ]}
-        >
-          <View
-            style={[
-              styles.meterFill,
-              {
-                backgroundColor: colors.primary,
-                width: `${progress * 100}%`,
-              },
-            ]}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function RequestHistory({
-  requests,
-}: {
-  requests: SubscriptionRequestHistory[];
-}) {
-  const { colors } = useTheme();
-  if (!requests.length) return null;
-  return (
-    <View style={styles.history}>
-      <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>
-        {translateKey(en.subscription.requestStatus)}
+      <Text
+        disableTranslation
+        numberOfLines={2}
+        style={[styles.planName, { color: main }]}
+      >
+        {plan.tierName ?? plan.planName}
       </Text>
-      {requests.map((request) => (
-        <View
-          key={request.requestId}
-          style={[
-            styles.historyCard,
-            { borderColor: colors.outlineVariant },
-          ]}
-        >
-          <View style={styles.historyHeader}>
-            <StatusIndicator status={request.status} />
-            <Text style={[styles.historyType, { color: colors.onSurface }]}>
-              {request.requestType === "CAPACITY_ADDON"
-                ? translateKey(en.subscription.capacityIncrease)
-                : request.requestType === "RENEWAL"
-                  ? translateKey(en.subscription.planRenewal)
-                  : translateKey(en.subscription.planRequest)}
-            </Text>
-          </View>
-          {request.requestType === "CAPACITY_ADDON" ? (
-            <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-              {[
-                request.memberCapacityAdded > 0
-                  ? `${translateKey(en.subscription.additionalMembers)} +${request.memberCapacityAdded}`
-                  : null,
-                request.participantCapacityAdded > 0
-                  ? `${translateKey(en.subscription.additionalParticipants)} +${request.participantCapacityAdded}`
-                  : null,
-                request.smsCapacityAdded > 0
-                  ? `${translateKey(en.subscription.additionalSms)} +${request.smsCapacityAdded}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-          ) : null}
-          <Text style={{ color: colors.onSurface, fontSize: scale(11) }}>
-            {translateKey(en.subscription.paymentAmount)}:{" "}
-            {formatEtb(request.amountEtb)}
-          </Text>
-          <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-            {translateKey(en.subscription.submitted)}:{" "}
-            {formatSubscriptionDate(request.submittedAt)}
-            {request.reviewedAt
-              ? ` · ${translateKey(en.subscription.reviewedAt)}: ${formatSubscriptionDate(request.reviewedAt)}`
-              : ""}
-          </Text>
-          {request.reviewNote ? (
-            <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-              {translateKey(en.subscription.reviewNote)}: {request.reviewNote}
-            </Text>
-          ) : null}
-        </View>
-      ))}
+      <Text disableTranslation style={[styles.planPrice, muted]}>
+        {formatEtb(plan.priceEtb)} {billingLabel(plan).toLocaleLowerCase()}
+      </Text>
     </View>
   );
 }
 
-function SubscriptionCard({
+function SubscriptionSection({
   overview,
   subscription,
+  onHero,
+  inlineActions,
   onRenew,
   busy,
 }: {
   overview: TenantSubscriptionOverview;
-  subscription: TenantSubscriptionOverview["subscriptions"][number];
+  subscription: Subscription;
+  /** The plan heading is drawn on the primary band above. */
+  onHero: boolean;
+  /** Actions in the card list; otherwise the screen pins them to the bottom. */
+  inlineActions: boolean;
   onRenew: () => void;
   busy: boolean;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const successFg = toneColors(theme, "success").fg;
   const plan = subscription.plan;
-  const period = plan?.expiresAt
-    ? periodProgress(plan.startedAt, plan.expiresAt, overview.asOf)
-    : null;
+  const isEdir = overview.product === "EDIR";
   const pendingRequest = subscription.requestHistory.some(
     (request) => request.status === "PENDING",
   );
-  const renewal = subscription.renewal;
-  const name = subscription.cycleName ?? subscription.workspaceName;
-  const availablePlans = () =>
-    router.push({
-      pathname: "/subscription/available-plans",
-      params: {
-        workspaceId: subscription.workspaceId,
-        ...(subscription.cycleId ? { cycleId: subscription.cycleId } : {}),
-      },
-    });
-
+  const [latest, ...earlier] = subscription.requestHistory;
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
-      ]}
-    >
-      <View style={styles.cardHeading}>
-        <View style={styles.cardTitleWrap}>
-          <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-            {name}
-          </Text>
-          {subscription.workspaceStatus ? (
-            <StatusIndicator status={subscription.workspaceStatus} />
-          ) : null}
-          {subscription.cycleStatus ? (
-            <StatusIndicator status={subscription.cycleStatus} />
-          ) : null}
-        </View>
-        <View style={styles.actions}>
-          {overview.product === "EDIR" && plan ? (
-            <Button
-              title={translateKey(en.subscription.renewPlan)}
-              onPress={onRenew}
-              mode={buttonMode.OUTLINE}
-              tranparent
-              textColor={colors.primary}
-              disabled={
-                !renewal?.available ||
-                !renewal.planId ||
-                pendingRequest ||
-                busy
-              }
-              style={styles.actionButton}
-              labelStyle={styles.buttonLabel}
-            />
-          ) : null}
-          <Button
-            title={translateKey(en.subscription.availablePlans)}
-            onPress={availablePlans}
-            mode={buttonMode.OUTLINE}
-            tranparent
-            textColor={colors.primary}
-            disabled={busy || (overview.product === "EQUB" && !subscription.cycleId)}
-            style={styles.actionButton}
-            labelStyle={styles.buttonLabel}
+    <View style={styles.section}>
+      {plan && !onHero ? (
+        <SubCard>
+          <PlanHeading
+            subscription={subscription}
+            plan={plan}
+            asOf={overview.asOf}
+            onHero={false}
           />
-        </View>
-      </View>
-
-      {pendingRequest ? (
-        <View
-          style={[
-            styles.notice,
-            {
-              backgroundColor: colors.secondaryContainer,
-              borderColor: colors.outlineVariant,
-            },
-          ]}
-        >
-          <Text style={{ color: colors.onSecondaryContainer, fontSize: scale(11) }}>
-            {translateKey(en.subscription.pendingRequest)}
-          </Text>
-        </View>
+        </SubCard>
       ) : null}
 
       {plan ? (
         <>
-          <View style={styles.planHeading}>
-            <View style={styles.planNameWrap}>
-              <Text style={[styles.planName, { color: colors.onSurface }]}>
-                {plan.tierName ?? plan.planName}
-              </Text>
-              {plan.tierName && plan.tierName !== plan.planName ? (
-                <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-                  {plan.planName}
-                </Text>
-              ) : null}
-            </View>
-            <View style={styles.price}>
-              <Text style={[styles.priceValue, { color: colors.onSurface }]}>
-                {formatEtb(plan.priceEtb)}
-              </Text>
-              <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-                {plan.billingMode === "PER_ROUND"
-                  ? translateKey(en.subscription.perRound)
-                  : plan.billingInterval === "PER_CYCLE"
-                    ? translateKey(en.subscription.perCycle)
-                    : plan.billingInterval === "YEARLY"
-                      ? translateKey(en.subscription.perYear)
-                      : translateKey(en.subscription.perMonth)}
-              </Text>
-            </View>
-          </View>
-          {plan.description ? (
-            <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-              {plan.description}
-            </Text>
-          ) : null}
-          <View style={styles.details}>
-            <InfoRow
+          <SubCard>
+            <SubRow
+              first
               label={translateKey(en.subscription.assignedOn)}
               value={formatSubscriptionDate(plan.startedAt)}
             />
-            {overview.product === "EDIR" ? (
-              <>
-                <InfoRow
-                  label={translateKey(en.subscription.maximumActiveMembers)}
-                  value={
-                    plan.memberLimit === null
-                      ? translateKey(en.subscription.unlimited)
-                      : plan.memberLimit.toLocaleString()
-                  }
-                />
-                {plan.maxTenureYears !== null ? (
-                  <InfoRow
-                    label={translateKey(en.subscription.maximumEdirAge)}
-                    value={`${plan.maxTenureYears} years`}
-                  />
-                ) : null}
-                <InfoRow
-                  label={translateKey(
-                    plan.billingInterval === "YEARLY"
-                      ? en.subscription.includedSmsYear
-                      : en.subscription.includedSmsMonth,
-                  )}
-                  value={
-                    plan.includedSms === null
-                      ? translateKey(en.subscription.unlimited)
-                      : plan.includedSms.toLocaleString()
-                  }
-                />
-              </>
+            <SubRow
+              label={translateKey(en.subscription.subscriptionPeriod)}
+              value={
+                plan.expiresAt
+                  ? `${formatSubscriptionDate(plan.startedAt)} – ${formatSubscriptionDate(plan.expiresAt)}`
+                  : tr(en.subscription.cycleEndDateNotSet)
+              }
+            />
+            {isEdir ? (
+              <SubRow
+                label={translateKey(en.subscription.maximumEdirAge)}
+                value={
+                  plan.maxTenureYears === null
+                    ? tr(en.subscription.unlimited)
+                    : `${plan.maxTenureYears} years`
+                }
+              />
             ) : (
               <>
-                <InfoRow
-                  label={translateKey(en.subscription.maximumParticipants)}
-                  value={
-                    plan.participantLimit === null
-                      ? translateKey(en.subscription.unlimited)
-                      : plan.participantLimit.toLocaleString()
-                  }
-                />
-                <InfoRow
+                <SubRow
                   label={translateKey(en.subscription.cycleFrequency)}
                   value={
                     plan.cycleFrequency === "DAILY_WEEKLY"
                       ? "Daily / weekly"
                       : plan.cycleFrequency === "MONTHLY_BIWEEKLY"
                         ? "Monthly / bi-weekly"
-                        : plan.cycleFrequency ?? "-"
+                        : (plan.cycleFrequency ?? "-")
                   }
                 />
-                <InfoRow
+                <SubRow
                   label={translateKey(en.subscription.maximumCyclePool)}
-                  value={
-                    plan.maxPoolEtb === null
-                      ? translateKey(en.subscription.unlimited)
-                      : formatEtb(plan.maxPoolEtb)
-                  }
-                />
-                <InfoRow
-                  label={translateKey(en.subscription.includedSmsCycle)}
-                  value={
-                    plan.includedSms === null
-                      ? translateKey(en.subscription.unlimited)
-                      : plan.includedSms.toLocaleString()
-                  }
+                  value={limitLabel(plan.maxPoolEtb, (n) => formatEtb(n))}
                 />
               </>
             )}
-          </View>
-          {period ? (
-            <View style={styles.usage}>
-              <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-                {period.remaining}
-              </Text>
-              <View
-                style={[
-                  styles.meterTrack,
-                  { backgroundColor: colors.surfaceVariant },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.meterFill,
-                    {
-                      backgroundColor: colors.primary,
-                      width: `${period.percent}%`,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-          ) : null}
+          </SubCard>
 
-          <View style={styles.usageSection}>
-            <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>
-              {translateKey(en.subscription.planUsage)}
-            </Text>
-            {overview.product === "EDIR" ? (
+          <SubCard title={translateKey(en.subscription.planUsage)}>
+            {isEdir ? (
               <>
-                <UsageMeter
+                <SubMeter
                   label={translateKey(en.subscription.activeMembers)}
                   used={plan.usage?.activeMembers ?? 0}
                   limit={plan.memberLimit}
-                  remaining={plan.usage?.remainingMembers ?? null}
+                  unlimitedLabel={translateKey(en.subscription.unlimited)}
                 />
-                <UsageMeter
+                <SubMeter
                   label={translateKey(
                     plan.billingInterval === "YEARLY"
                       ? en.subscription.smsThisYear
@@ -453,109 +293,411 @@ function SubscriptionCard({
                   )}
                   used={plan.usage?.smsUsedThisPeriod ?? 0}
                   limit={plan.includedSms}
-                  remaining={plan.usage?.smsRemainingThisPeriod ?? null}
+                  unlimitedLabel={translateKey(en.subscription.unlimited)}
                 />
               </>
             ) : (
               <>
-                <UsageMeter
+                <SubMeter
                   label={translateKey(en.subscription.activeParticipants)}
                   used={plan.usage?.activeParticipants ?? 0}
                   limit={plan.participantLimit}
-                  remaining={plan.usage?.remainingParticipants ?? null}
+                  unlimitedLabel={translateKey(en.subscription.unlimited)}
                 />
                 {plan.includedSms !== null ? (
-                  <UsageMeter
+                  <SubMeter
                     label={translateKey(en.subscription.smsThisCycle)}
                     used={plan.usage?.smsUsedThisCycle ?? 0}
                     limit={plan.includedSms}
-                    remaining={plan.usage?.smsRemainingThisCycle ?? null}
+                    unlimitedLabel={translateKey(en.subscription.unlimited)}
                   />
                 ) : null}
               </>
             )}
-          </View>
+          </SubCard>
 
-          {overview.product === "EQUB" && plan.billingMode === "PER_ROUND" ? (
-            <View style={styles.usageSection}>
-              <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>
-                {translateKey(en.subscription.roundPayments)}
-              </Text>
+          {!isEdir && plan.billingMode === "PER_ROUND" ? (
+            <SubCard title={translateKey(en.subscription.roundPayments)}>
               {plan.installments.length ? (
-                plan.installments.map((installment) => (
+                plan.installments.map((installment, index) => (
                   <View
                     key={installment.installmentId}
                     style={[
                       styles.installment,
-                      { borderColor: colors.outlineVariant },
+                      index > 0 && {
+                        borderTopWidth: 1,
+                        borderStyle: "dashed",
+                        borderTopColor: colors.outlineVariant,
+                      },
                     ]}
                   >
-                    <View style={styles.historyHeader}>
-                      <Text style={{ color: colors.onSurface, fontSize: scale(11) }}>
-                        {`Payment ${installment.installmentNo}`}
+                    <View style={styles.installmentCopy}>
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.installmentTitle,
+                          { color: colors.onSurface },
+                        ]}
+                      >
+                        {`Payment ${installment.installmentNo} · ${formatEtb(installment.amountEtb)}`}
                       </Text>
-                      <StatusIndicator status={installment.status} />
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.smallText,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {installment.dueAt
+                          ? formatSubscriptionDate(installment.dueAt)
+                          : installment.dueAfterRound > 0
+                            ? `After draw ${installment.dueAfterRound}`
+                            : tr(en.subscription.dueAtCycleRequest)}
+                      </Text>
                     </View>
-                    <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-                      {installment.dueAt
-                        ? formatSubscriptionDate(installment.dueAt)
-                        : installment.dueAfterRound > 0
-                          ? `After draw ${installment.dueAfterRound}`
-                          : translateKey(en.subscription.dueAtCycleRequest)}
-                    </Text>
-                    <Text style={{ color: colors.onSurface, fontSize: scale(11) }}>
-                      {formatEtb(installment.amountEtb)}
-                    </Text>
+                    <StatusIndicator status={installment.status} />
                   </View>
                 ))
               ) : (
-                <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-                  {translateKey(en.subscription.installmentsWillShowWhenActivated)}
+                <Text
+                  disableTranslation
+                  style={[styles.smallText, { color: colors.onSurfaceVariant }]}
+                >
+                  {tr(en.subscription.installmentsWillShowWhenActivated)}
                 </Text>
               )}
-            </View>
-          ) : null}
-
-          <View style={styles.details}>
-            <InfoRow
-              label={translateKey(en.subscription.subscriptionPeriod)}
-              value={
-                plan.expiresAt
-                  ? formatSubscriptionDate(plan.expiresAt)
-                  : translateKey(en.subscription.cycleEndDateNotSet)
-              }
-            />
-          </View>
-          {plan.includedFeatures.length ? (
-            <View style={styles.usageSection}>
-              <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>
-                {translateKey(en.subscription.planFeatures)}
-              </Text>
-              {plan.includedFeatures.map((feature) => (
-                <Text
-                  key={feature.key}
-                  style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-                >
-                  • {feature.label}
-                </Text>
-              ))}
-            </View>
+            </SubCard>
           ) : null}
         </>
       ) : (
-        <View style={styles.emptyPlan}>
-          <Text style={[styles.planName, { color: colors.onSurface }]}>
-            {translateKey(en.subscription.noActiveSubscriptionPlan)}
+        <SubCard>
+          <Text
+            disableTranslation
+            style={[styles.emptyTitle, { color: colors.onSurface }]}
+          >
+            {tr(en.subscription.noActiveSubscriptionPlan)}
           </Text>
-          <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            {translateKey(en.subscription.contactAdministrator)}
+          <Text
+            disableTranslation
+            style={[styles.smallText, { color: colors.onSurfaceVariant }]}
+          >
+            {tr(en.subscription.contactAdministrator)}
           </Text>
-        </View>
+        </SubCard>
       )}
 
-      <RequestHistory requests={subscription.requestHistory} />
+      {latest ? (
+        <SubCard
+          title={translateKey(en.subscription.requestStatus)}
+          right={
+            <Pill
+              label={requestStatusLabel(latest.status)}
+              tone={requestTone(latest.status)}
+            />
+          }
+        >
+          <SubRow
+            first
+            label={translateKey(en.subscription.request)}
+            value={requestTypeLabel(latest)}
+          />
+          {latest.requestType === "CAPACITY_ADDON" ? (
+            <SubRow
+              label={translateKey(en.subscription.capacityIncrease)}
+              value={[
+                latest.memberCapacityAdded > 0
+                  ? `+${latest.memberCapacityAdded} ${tr(en.subscription.additionalMembers).toLocaleLowerCase()}`
+                  : null,
+                latest.participantCapacityAdded > 0
+                  ? `+${latest.participantCapacityAdded} ${tr(en.subscription.additionalParticipants).toLocaleLowerCase()}`
+                  : null,
+                latest.smsCapacityAdded > 0
+                  ? `+${latest.smsCapacityAdded} SMS`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          ) : null}
+          <SubRow
+            label={translateKey(en.subscription.paymentAmount)}
+            value={formatEtb(latest.amountEtb)}
+          />
+          <SubRow
+            label={translateKey(en.subscription.submitted)}
+            value={formatSubscriptionDate(latest.submittedAt)}
+          />
+          {latest.reviewedAt ? (
+            <SubRow
+              label={translateKey(en.subscription.reviewed)}
+              value={formatSubscriptionDate(latest.reviewedAt)}
+            />
+          ) : null}
+          {latest.reviewNote ? (
+            <SubRow
+              label={translateKey(en.subscription.reviewNote)}
+              value={latest.reviewNote}
+            />
+          ) : null}
+          {pendingRequest ? (
+            <View style={styles.bannerWrap}>
+              <Banner
+                tone="warning"
+                message={tr(en.subscription.pendingRequest)}
+              />
+            </View>
+          ) : null}
+          {earlier.length ? (
+            <View
+              style={[
+                styles.earlier,
+                { borderTopColor: colors.outlineVariant },
+              ]}
+            >
+              <Text
+                disableTranslation
+                style={[
+                  styles.earlierTitle,
+                  { color: colors.onSurfaceVariant },
+                ]}
+              >
+                {tr(en.subscription.earlierRequests).toLocaleUpperCase()}
+              </Text>
+              {earlier.map((request) => (
+                <View key={request.requestId} style={styles.earlierRow}>
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[styles.earlierText, { color: colors.onSurface }]}
+                  >
+                    {`${requestTypeLabel(request)} · ${formatEtb(request.amountEtb)}`}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[
+                      styles.smallText,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {formatSubscriptionDate(request.submittedAt)}
+                  </Text>
+                  <Pill
+                    label={requestStatusLabel(request.status)}
+                    tone={requestTone(request.status)}
+                  />
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </SubCard>
+      ) : null}
 
+      {plan?.includedFeatures.length ? (
+        <SubCard title={translateKey(en.subscription.planFeatures)}>
+          {plan.includedFeatures.map((feature) => (
+            <View key={feature.key} style={styles.feature}>
+              <CircleCheck size={17} color={successFg} />
+              <Text
+                disableTranslation
+                style={[styles.featureText, { color: colors.onSurface }]}
+              >
+                {feature.label}
+              </Text>
+            </View>
+          ))}
+        </SubCard>
+      ) : null}
+
+      {inlineActions ? (
+        <SectionActions
+          overview={overview}
+          subscription={subscription}
+          busy={busy}
+          onRenew={onRenew}
+        />
+      ) : null}
     </View>
+  );
+}
+
+/** Capacity increase, Available plans and (EDIR) Renew plan. */
+type ActionItem = {
+  key: string;
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  hint: string;
+  disabled: boolean;
+  onPress: () => void;
+};
+
+function ActionsSheet({ items }: { items: ActionItem[] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.sheetList}>
+      {items.map((item, index) => (
+        <Pressable
+          key={item.key}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: item.disabled }}
+          disabled={item.disabled}
+          onPress={item.onPress}
+          android_ripple={{ color: colors.outlineVariant }}
+          style={[
+            styles.sheetRow,
+            index > 0 && {
+              borderTopWidth: 1,
+              borderTopColor: colors.outlineVariant,
+            },
+            item.disabled && { opacity: 0.5 },
+          ]}
+        >
+          <IconTile icon={item.icon} tone={item.tone} size={38} />
+          <View style={styles.sheetCopy}>
+            <Text
+              disableTranslation
+              style={[styles.sheetTitle, { color: colors.onSurface }]}
+            >
+              {item.title}
+            </Text>
+            <Text
+              disableTranslation
+              style={[styles.smallText, { color: colors.onSurfaceVariant }]}
+            >
+              {item.hint}
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.onSurfaceVariant} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** One "More actions" button; the actions open in a bottom sheet. */
+function SectionActions({
+  overview,
+  subscription,
+  busy,
+  onRenew,
+}: {
+  overview: TenantSubscriptionOverview;
+  subscription: Subscription;
+  busy: boolean;
+  onRenew: () => void;
+}) {
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  const isEdir = overview.product === "EDIR";
+  const plan = subscription.plan;
+  const pendingRequest = subscription.requestHistory.some(
+    (request) => request.status === "PENDING",
+  );
+  const plansDisabled = busy || (!isEdir && !subscription.cycleId);
+  const goToPlans = (capacity: boolean) => {
+    closeBottomSheet();
+    router.push({
+      pathname: "/subscription/available-plans",
+      params: {
+        workspaceId: subscription.workspaceId,
+        ...(subscription.cycleId ? { cycleId: subscription.cycleId } : {}),
+        ...(capacity ? { action: "capacity" } : {}),
+      },
+    });
+  };
+  const pendingHint = tr(en.subscription.renewalDisabledPending);
+
+  const openActions = () => {
+    const items: ActionItem[] = [
+      ...(isEdir && plan
+        ? [
+            {
+              key: "renew",
+              icon: RefreshCw,
+              tone: "primary" as Tone,
+              title: tr(en.subscription.renewPlan),
+              hint: pendingRequest
+                ? pendingHint
+                : !subscription.renewal?.available ||
+                    !subscription.renewal.planId
+                  ? subscription.renewal?.reason ||
+                    tr(en.subscription.renewalUnavailable)
+                  : tr(en.subscription.renewActionHint),
+              disabled: renewDisabled(subscription, busy),
+              onPress: () => {
+                closeBottomSheet();
+                // Only one sheet is shown at a time: let this one close first.
+                setTimeout(onRenew, 300);
+              },
+            },
+          ]
+        : []),
+      ...(plan
+        ? [
+            {
+              key: "capacity",
+              icon: TrendingUp,
+              tone: "success" as Tone,
+              title: tr(en.subscription.capacityIncrease),
+              hint: pendingRequest
+                ? pendingHint
+                : tr(en.subscription.capacityActionHint),
+              disabled: plansDisabled || pendingRequest,
+              onPress: () => goToPlans(true),
+            },
+          ]
+        : []),
+      {
+        key: "plans",
+        icon: LayoutList,
+        tone: "neutral",
+        title: tr(en.subscription.availablePlans),
+        hint: tr(en.subscription.plansActionHint),
+        disabled: plansDisabled,
+        onPress: () => goToPlans(false),
+      },
+    ];
+    openBottomSheet({
+      title: (
+        <Text disableTranslation style={styles.sheetHeading}>
+          {tr(en.subscription.moreActions)}
+        </Text>
+      ),
+      snapPoints: "auto",
+      children: <ActionsSheet items={items} />,
+      containerStyle: {
+        header: { paddingHorizontal: 12 },
+        body: { paddingHorizontal: 12 },
+      },
+    });
+  };
+
+  return (
+    <Button
+      title={translateKey(en.subscription.moreActions)}
+      onPress={openActions}
+      mode={buttonMode.CONTAINED}
+      disabled={busy}
+      icon={({ color }: { color: string }) => (
+        <Ellipsis size={18} color={color} />
+      )}
+      style={{ marginBottom: 0 }}
+      contentStyle={styles.footerButton}
+      labelStyle={styles.buttonLabel}
+    />
+  );
+}
+
+function renewDisabled(subscription: Subscription, busy: boolean) {
+  return (
+    !subscription.renewal?.available ||
+    !subscription.renewal.planId ||
+    subscription.requestHistory.some(
+      (request) => request.status === "PENDING",
+    ) ||
+    busy
   );
 }
 
@@ -738,12 +880,14 @@ export function SubscriptionOverviewScreen({
   const beginRenewal = (
     subscription: TenantSubscriptionOverview["subscriptions"][number],
   ) => {
-    if (!subscription.renewal?.available || !subscription.renewal.planId || busy)
+    if (
+      !subscription.renewal?.available ||
+      !subscription.renewal.planId ||
+      busy
+    )
       return;
     openBottomSheet({
-      title: (
-        <Text>{translateKey(en.subscription.renewPlan)}</Text>
-      ),
+      title: <Text>{translateKey(en.subscription.renewPlan)}</Text>,
       snapPoints: "auto",
       fitToContents: true,
       children: (
@@ -763,6 +907,11 @@ export function SubscriptionOverviewScreen({
     });
   };
 
+  const subscriptions = query.data?.subscriptions ?? [];
+  const single = subscriptions.length === 1 ? subscriptions[0] : undefined;
+  const heroPlan = single?.plan ?? null;
+  const pinned = single;
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header title={translateKey(en.subscription.title)} />
@@ -776,7 +925,10 @@ export function SubscriptionOverviewScreen({
       ) : query.error ? (
         <View style={styles.center}>
           <Text style={{ color: colors.onSurfaceVariant, textAlign: "center" }}>
-            {getErrorMessage(query.error, translateKey(en.subscription.couldNotLoad))}
+            {getErrorMessage(
+              query.error,
+              translateKey(en.subscription.couldNotLoad),
+            )}
           </Text>
           <Button
             title={translateKey(en.subscription.retry)}
@@ -788,49 +940,86 @@ export function SubscriptionOverviewScreen({
           />
         </View>
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={query.isRefetching}
-              onRefresh={() => void query.refetch()}
-            />
-          }
-        >
-          <Text style={[styles.pageTitle, { color: colors.onSurface }]}>
-            {scope.product === "EQUB"
-              ? translateKey(en.subscription.cycleSubscriptions)
-              : translateKey(en.subscription.currentSubscription)}
-          </Text>
-          {scope.product === "EQUB" ? (
-            <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-              Each EQUB cycle has its own plan and price.
-            </Text>
-          ) : null}
-          {!query.data?.subscriptions.length ? (
+        <>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={query.isRefetching}
+                onRefresh={() => void query.refetch()}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+              />
+            }
+          >
+            {single && heroPlan ? (
+              <HeroBand style={styles.hero}>
+                <PlanHeading
+                  subscription={single}
+                  plan={heroPlan}
+                  asOf={query.data!.asOf}
+                  onHero
+                />
+              </HeroBand>
+            ) : null}
             <View
               style={[
-                styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.outline },
+                styles.content,
+                single && heroPlan ? styles.overlap : undefined,
               ]}
             >
-              <Text style={[styles.planName, { color: colors.onSurface }]}>
-                {translateKey(en.subscription.noSubscriptions)}
-              </Text>
+              {scope.product === "EQUB" && subscriptions.length > 1 ? (
+                <Text
+                  disableTranslation
+                  style={[styles.smallText, { color: colors.onSurfaceVariant }]}
+                >
+                  Each EQUB cycle has its own plan and price.
+                </Text>
+              ) : null}
+              {!subscriptions.length ? (
+                <SubCard>
+                  <Text
+                    disableTranslation
+                    style={[styles.emptyTitle, { color: colors.onSurface }]}
+                  >
+                    {tr(en.subscription.noSubscriptions)}
+                  </Text>
+                </SubCard>
+              ) : (
+                subscriptions.map((subscription) => (
+                  <SubscriptionSection
+                    key={subscription.cycleId ?? subscription.workspaceId}
+                    overview={query.data!}
+                    subscription={subscription}
+                    onHero={subscription === single && Boolean(heroPlan)}
+                    inlineActions={subscription !== pinned}
+                    onRenew={() => beginRenewal(subscription)}
+                    busy={busy}
+                  />
+                ))
+              )}
             </View>
-          ) : (
-            query.data.subscriptions.map((subscription) => (
-              <SubscriptionCard
-                key={subscription.cycleId ?? subscription.workspaceId}
+          </ScrollView>
+          {pinned ? (
+            <View
+              style={[
+                styles.footer,
+                {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.outlineVariant,
+                },
+              ]}
+            >
+              <SectionActions
                 overview={query.data!}
-                subscription={subscription}
-                onRenew={() => beginRenewal(subscription)}
+                subscription={pinned}
                 busy={busy}
+                onRenew={() => beginRenewal(pinned)}
               />
-            ))
-          )}
-        </ScrollView>
+            </View>
+          ) : null}
+        </>
       )}
     </View>
   );
@@ -838,11 +1027,10 @@ export function SubscriptionOverviewScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: {
-    padding: 16,
-    paddingBottom: 28,
-    gap: 12,
-  },
+  scroll: { flexGrow: 1, paddingBottom: 20 },
+  hero: { paddingTop: 4 },
+  overlap: { marginTop: -46 },
+  content: { paddingHorizontal: 12, paddingTop: 12, gap: 10 },
   center: {
     flex: 1,
     alignItems: "center",
@@ -850,76 +1038,73 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  pageTitle: {
-    fontSize: scale(17),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    gap: 12,
-  },
-  cardHeading: { gap: 10 },
-  cardTitleWrap: {
+  section: { gap: 10 },
+  planHeading: { gap: 2 },
+  planHeadingTop: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    flexWrap: "wrap",
+    justifyContent: "space-between",
     gap: 8,
   },
-  cardTitle: {
-    flex: 1,
-    fontSize: scale(14),
+  eyebrow: {
+    flexShrink: 1,
+    fontSize: scale(10),
+    letterSpacing: 0.6,
+    fontFamily: "PlusJakartaSansBold",
+  },
+  planName: { fontSize: scale(22), fontFamily: "PlusJakartaSansBold" },
+  planPrice: { fontSize: scale(12) },
+  installment: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 8,
+  },
+  installmentCopy: { flex: 1, minWidth: 0, gap: 1 },
+  installmentTitle: {
+    fontSize: scale(11.5),
     fontFamily: "PlusJakartaSansSemiBold",
   },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  actionButton: { flex: 1, minWidth: 140, marginBottom: 0 },
-  buttonLabel: { fontSize: scale(11) },
-  planHeading: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 12,
+  smallText: { fontSize: scale(10.5) },
+  emptyTitle: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  bannerWrap: { marginTop: 4, marginBottom: 2 },
+  earlier: { borderTopWidth: 1, marginTop: 4, paddingTop: 8, gap: 6 },
+  earlierTitle: {
+    fontSize: scale(9.5),
+    letterSpacing: 0.6,
+    fontFamily: "PlusJakartaSansBold",
   },
-  planNameWrap: { flex: 1, gap: 2 },
-  planName: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
-  price: { alignItems: "flex-end", gap: 2 },
-  priceValue: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
-  details: { gap: 0 },
-  infoRow: {
-    minHeight: 34,
+  earlierRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  earlierText: { flex: 1, minWidth: 0, fontSize: scale(11) },
+  feature: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 3,
+  },
+  featureText: { flex: 1, fontSize: scale(11.5) },
+  sheetList: { paddingBottom: 12 },
+  sheetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+  },
+  sheetCopy: { flex: 1, minWidth: 0, gap: 1 },
+  sheetTitle: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  sheetHeading: { fontSize: scale(15), fontFamily: "PlusJakartaSansBold" },
+  buttonLabel: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
-  infoValue: { flex: 1, fontSize: scale(11), textAlign: "right" },
-  usageSection: { gap: 10 },
-  sectionTitle: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  usage: { gap: 4 },
-  usageLine: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  meterTrack: { height: 6, borderRadius: 999, overflow: "hidden" },
-  meterFill: { height: "100%", borderRadius: 999 },
-  installment: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },
-  emptyPlan: { gap: 4 },
-  notice: { borderWidth: 1, borderRadius: 10, padding: 10 },
-  history: { gap: 8 },
-  historyCard: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },
-  historyHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  historyType: { flex: 1, fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
+  footerButton: { height: 44 },
   sheetForm: { gap: 12, paddingBottom: 8 },
+  priceValue: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
   formActions: { flexDirection: "row", gap: 8 },
   formButton: { flex: 1, marginBottom: 0 },
 });

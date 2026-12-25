@@ -16,16 +16,32 @@ import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { PaymentDetailsFields } from "./payment-details-fields";
+import { SubCard, SubRow } from "./subscription-ui";
+import {
+  Banner,
+  IconTile,
+  Pill,
+  toneColors,
+} from "@/src/components/ui/design-kit";
+import { CalendarCheck, Lock } from "lucide-react-native";
 import type {
   AvailableSubscriptionPlans,
   BillingMode,
@@ -64,176 +80,343 @@ function isValidUnits(value: string, maximum: number) {
   return Number.isSafeInteger(units) && units >= 0 && units <= maximum;
 }
 
+function limit(value: number | string | null, format?: (v: number) => string) {
+  if (value === null) return i18n.t(translateKey(en.subscription.unlimited));
+  const n = Number(value);
+  return format ? format(n) : n.toLocaleString();
+}
+
 function PlanCard({
   product,
   plan,
   selected,
   disabled,
+  locked,
   onSelect,
 }: {
   product: SubscriptionScope["product"];
   plan: SubscriptionPlanOption;
   selected: boolean;
   disabled: boolean;
+  /** Plan changes are closed for this cycle: the notice above explains why. */
+  locked: boolean;
   onSelect: () => void;
 }) {
   const { colors } = useTheme();
   const eligible = plan.eligible && !disabled;
+  const current = Boolean(plan.isCurrent);
+  const rows: { label: string; value: string }[] =
+    product === "EDIR"
+      ? [
+          {
+            label: translateKey(en.subscription.maximumActiveMembers),
+            value: limit(plan.memberLimit),
+          },
+          {
+            label: translateKey(
+              plan.billingInterval === "YEARLY"
+                ? en.subscription.includedSmsYear
+                : en.subscription.includedSmsMonth,
+            ),
+            value: limit(plan.includedSms),
+          },
+          {
+            label: translateKey(en.subscription.maximumEdirAge),
+            value:
+              plan.maxTenureYears === null
+                ? i18n.t(translateKey(en.subscription.unlimited))
+                : `${plan.maxTenureYears} years`,
+          },
+        ]
+      : [
+          {
+            label: translateKey(en.subscription.maximumParticipants),
+            value: limit(plan.participantLimit),
+          },
+          {
+            label: translateKey(en.subscription.maximumCyclePool),
+            value: limit(plan.maxPoolEtb, (n) => formatEtb(n)),
+          },
+          {
+            label: translateKey(en.subscription.cycleFrequency),
+            value:
+              plan.cycleFrequency === "DAILY_WEEKLY"
+                ? "Daily / weekly"
+                : plan.cycleFrequency === "MONTHLY_BIWEEKLY"
+                  ? "Monthly / bi-weekly"
+                  : (plan.cycleFrequency ?? "-"),
+          },
+          {
+            label: translateKey(en.subscription.includedSmsCycle),
+            value: limit(plan.includedSms),
+          },
+        ];
+
   return (
-    <View
-      style={[
-        styles.planCard,
-        {
-          backgroundColor: colors.surface,
-          borderColor: selected ? colors.primary : colors.outline,
-          opacity: plan.eligible ? 1 : 0.72,
-        },
-      ]}
+    <SubCard
+      highlighted={current || selected}
+      style={{ opacity: plan.eligible || current || locked ? 1 : 0.72 }}
     >
       <View style={styles.planHeading}>
         <View style={styles.planNameWrap}>
-          <Text style={[styles.planName, { color: colors.onSurface }]}>
-            {plan.tierName ?? plan.name}
-          </Text>
-          {plan.tierName && plan.tierName !== plan.name ? (
+          <View style={styles.planNameRow}>
             <Text
-              style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.planName, { color: colors.onSurface }]}
             >
-              {plan.name}
+              {plan.tierName ?? plan.name}
+            </Text>
+            {current ? (
+              <Pill
+                label={i18n.t(translateKey(en.subscription.currentPlan))}
+                tone="primary"
+              />
+            ) : null}
+          </View>
+          {plan.description ||
+          (plan.tierName && plan.tierName !== plan.name) ? (
+            <Text
+              disableTranslation
+              numberOfLines={2}
+              style={[styles.planSub, { color: colors.onSurfaceVariant }]}
+            >
+              {plan.description ?? plan.name}
             </Text>
           ) : null}
         </View>
         <View style={styles.price}>
-          <Text style={[styles.planName, { color: colors.onSurface }]}>
-            {formatEtb(plan.priceEtb)}
+          <Text
+            disableTranslation
+            style={[
+              styles.priceValue,
+              { color: current ? colors.primary : colors.onSurface },
+            ]}
+          >
+            {formatEtb(plan.priceEtb).replace(/\.00$/, "")}
           </Text>
-          <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-            {product === "EDIR"
-              ? plan.billingInterval === "YEARLY"
-                ? translateKey(en.subscription.perYear)
-                : translateKey(en.subscription.perMonth)
-              : translateKey(en.subscription.perCycle)}
+          <Text
+            disableTranslation
+            style={[styles.planSub, { color: colors.onSurfaceVariant }]}
+          >
+            {i18n.t(
+              translateKey(
+                product === "EDIR"
+                  ? plan.billingInterval === "YEARLY"
+                    ? en.subscription.perYear
+                    : en.subscription.perMonth
+                  : en.subscription.perCycle,
+              ),
+            )}
           </Text>
         </View>
       </View>
-      {plan.description ? (
-        <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-          {plan.description}
-        </Text>
-      ) : null}
-      <View style={styles.planDetails}>
-        {product === "EDIR" ? (
-          <>
-            <PlanDetail
-              label={translateKey(en.subscription.maximumActiveMembers)}
-              value={
-                plan.memberLimit === null
-                  ? translateKey(en.subscription.unlimited)
-                  : plan.memberLimit.toLocaleString()
-              }
-            />
-            {plan.maxTenureYears !== null ? (
-              <PlanDetail
-                label={translateKey(en.subscription.maximumEdirAge)}
-                value={`${plan.maxTenureYears} years`}
-              />
-            ) : null}
-            <PlanDetail
-              label={translateKey(
-                plan.billingInterval === "YEARLY"
-                  ? en.subscription.includedSmsYear
-                  : en.subscription.includedSmsMonth,
-              )}
-              value={
-                plan.includedSms === null
-                  ? translateKey(en.subscription.unlimited)
-                  : plan.includedSms.toLocaleString()
-              }
-            />
-          </>
-        ) : (
-          <>
-            <PlanDetail
-              label={translateKey(en.subscription.maximumParticipants)}
-              value={
-                plan.participantLimit === null
-                  ? translateKey(en.subscription.unlimited)
-                  : plan.participantLimit.toLocaleString()
-              }
-            />
-            <PlanDetail
-              label={translateKey(en.subscription.maximumCyclePool)}
-              value={
-                plan.maxPoolEtb === null
-                  ? translateKey(en.subscription.unlimited)
-                  : formatEtb(plan.maxPoolEtb)
-              }
-            />
-            <PlanDetail
-              label={translateKey(en.subscription.cycleFrequency)}
-              value={
-                plan.cycleFrequency === "DAILY_WEEKLY"
-                  ? "Daily / weekly"
-                  : plan.cycleFrequency === "MONTHLY_BIWEEKLY"
-                    ? "Monthly / bi-weekly"
-                    : (plan.cycleFrequency ?? "-")
-              }
-            />
-            <PlanDetail
-              label={translateKey(en.subscription.includedSmsCycle)}
-              value={
-                plan.includedSms === null
-                  ? translateKey(en.subscription.unlimited)
-                  : plan.includedSms.toLocaleString()
-              }
-            />
-          </>
-        )}
-      </View>
+      <View
+        style={[styles.planDivider, { backgroundColor: colors.outlineVariant }]}
+      />
+      {rows.map((row, index) => (
+        <SubRow
+          key={row.label}
+          first={index === 0}
+          label={row.label}
+          value={row.value}
+        />
+      ))}
       {plan.features.length ? (
-        <View style={styles.features}>
-          <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>
-            {translateKey(en.subscription.includedFeatures)}
-          </Text>
+        <View
+          style={[styles.features, { borderTopColor: colors.outlineVariant }]}
+        >
           {plan.features.map((feature) => (
-            <Text
+            <View
               key={feature.key}
-              style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
+              style={[
+                styles.featureChip,
+                { backgroundColor: colors.surfaceVariant },
+              ]}
             >
-              • {feature.label}
-            </Text>
+              <Text
+                disableTranslation
+                style={[styles.featureText, { color: colors.onSurfaceVariant }]}
+              >
+                {feature.label}
+              </Text>
+            </View>
           ))}
         </View>
       ) : null}
-      {!plan.eligible && plan.reason ? (
-        <Text style={{ color: colors.error, fontSize: scale(10) }}>
+      {!plan.eligible && plan.reason && !current && !locked ? (
+        <Text
+          disableTranslation
+          style={[styles.planSub, { color: colors.error }]}
+        >
           {plan.reason}
         </Text>
       ) : null}
-      <Button
-        title={
-          plan.isCurrent
-            ? translateKey(en.subscription.currentPlan)
-            : translateKey(en.subscription.applyForPlan)
-        }
-        onPress={onSelect}
-        disabled={!eligible}
-        style={styles.planButton}
-      />
+      {current || locked ? null : (
+        <Button
+          title={translateKey(en.subscription.applyForPlan)}
+          onPress={onSelect}
+          disabled={!eligible}
+          mode={selected ? buttonMode.CONTAINED : buttonMode.OUTLINE}
+          textColor={selected ? undefined : colors.primary}
+          style={{
+            marginBottom: 0,
+            marginTop: 6,
+            ...(selected ? {} : { borderColor: colors.outlineVariant }),
+          }}
+          contentStyle={styles.planButtonContent}
+          labelStyle={styles.planButtonLabel}
+        />
+      )}
+    </SubCard>
+  );
+}
+
+/** Why plans can't be changed, and what can still be done. */
+function PlanNotice({ finished }: { finished: boolean }) {
+  const theme = useTheme();
+  const { colors } = theme;
+  const tone = toneColors(theme, finished ? "neutral" : "primary");
+  return (
+    <View
+      accessibilityRole="summary"
+      style={[
+        styles.notice,
+        {
+          backgroundColor: colors.secondaryContainer,
+          borderColor: colors.outlineVariant,
+        },
+      ]}
+    >
+      <View style={styles.noticeHead}>
+        <IconTile
+          icon={finished ? CalendarCheck : Lock}
+          tone={finished ? "neutral" : "primary"}
+          size={36}
+        />
+        <View style={styles.noticeCopy}>
+          <Text
+            disableTranslation
+            style={[styles.noticeTitle, { color: colors.onSurface }]}
+          >
+            {i18n.t(
+              translateKey(
+                finished
+                  ? en.subscription.cycleFinishedTitle
+                  : en.subscription.planLockedTitle,
+              ),
+            )}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.noticeBody, { color: colors.onSurfaceVariant }]}
+          >
+            {i18n.t(
+              translateKey(
+                finished
+                  ? en.subscription.cycleFinishedBody
+                  : en.subscription.planLockedBody,
+              ),
+            )}
+          </Text>
+        </View>
+      </View>
+      {!finished ? (
+        <View
+          style={[styles.noticeHint, { borderTopColor: colors.outlineVariant }]}
+        >
+          <Text
+            disableTranslation
+            style={[styles.noticeBody, { color: tone.fg }]}
+          >
+            {i18n.t(translateKey(en.subscription.planLockedHint))}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function PlanDetail({ label, value }: { label: string; value: string }) {
+const CAROUSEL_GAP = 10;
+/** Screen padding on each side of the plan list. */
+const CAROUSEL_INSET = 12;
+/** How much of the next card peeks in, so the list reads as swipeable. */
+const CAROUSEL_PEEK = 28;
+
+/** Plans side by side, one card per swipe, starting on the current plan. */
+function PlanCarousel({
+  plans,
+  renderPlan,
+}: {
+  plans: SubscriptionPlanOption[];
+  renderPlan: (plan: SubscriptionPlanOption, width: number) => ReactNode;
+}) {
   const { colors } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+  const single = plans.length === 1;
+  const cardWidth = single
+    ? screenWidth - CAROUSEL_INSET * 2
+    : screenWidth - CAROUSEL_INSET * 2 - CAROUSEL_PEEK;
+  const interval = cardWidth + CAROUSEL_GAP;
+  const initialIndex = Math.max(
+    0,
+    plans.findIndex((plan) => plan.isCurrent),
+  );
+  const [index, setIndex] = useState(initialIndex);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const positioned = useRef(false);
+
   return (
-    <View style={[styles.detailRow, { borderTopColor: colors.outlineVariant }]}>
-      <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-        {label}
-      </Text>
-      <Text style={{ color: colors.onSurface, fontSize: scale(10) }}>
-        {value}
-      </Text>
+    <View style={styles.carousel}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onLayout={() => {
+          // contentOffset alone is not reliable on every Android version.
+          if (positioned.current || initialIndex === 0) return;
+          positioned.current = true;
+          scrollRef.current?.scrollTo({
+            x: initialIndex * interval,
+            animated: false,
+          });
+        }}
+        snapToInterval={interval}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+        scrollEnabled={!single}
+        contentOffset={{ x: initialIndex * interval, y: 0 }}
+        onMomentumScrollEnd={(event) =>
+          setIndex(
+            Math.min(
+              plans.length - 1,
+              Math.max(
+                0,
+                Math.round(event.nativeEvent.contentOffset.x / interval),
+              ),
+            ),
+          )
+        }
+        contentContainerStyle={styles.carouselContent}
+      >
+        {plans.map((plan) => renderPlan(plan, cardWidth))}
+      </ScrollView>
+      {plans.length > 1 ? (
+        <View style={styles.dots}>
+          {plans.map((plan, dotIndex) => (
+            <View
+              key={plan.planId}
+              style={[
+                styles.dot,
+                dotIndex === index
+                  ? { width: 18, backgroundColor: colors.primary }
+                  : { backgroundColor: colors.outlineVariant },
+              ]}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -246,32 +429,40 @@ function RequestHistory({
   const { colors } = useTheme();
   if (!requests.length) return null;
   return (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>
-        {translateKey(en.subscription.requestStatus)}
-      </Text>
-      {requests.map((request) => (
+    <SubCard title={translateKey(en.subscription.requestStatus)}>
+      {requests.map((request, index) => (
         <View
           key={request.requestId}
           style={[
-            styles.historyCard,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
+            styles.historyRow,
+            index > 0 && {
+              borderTopWidth: 1,
+              borderStyle: "dashed",
+              borderTopColor: colors.outlineVariant,
+            },
           ]}
         >
-          <View style={styles.historyHeader}>
-            <StatusIndicator status={request.status} />
-            <Text style={{ color: colors.onSurface, fontSize: scale(11) }}>
+          <View style={styles.historyCopy}>
+            <Text
+              disableTranslation
+              style={[styles.historyAmount, { color: colors.onSurface }]}
+            >
               {formatEtb(request.amountEtb)}
             </Text>
+            <Text
+              disableTranslation
+              numberOfLines={2}
+              style={[styles.planSub, { color: colors.onSurfaceVariant }]}
+            >
+              {i18n.t(translateKey(en.subscription.submitted))}{" "}
+              {formatSubscriptionDate(request.submittedAt)}
+              {request.reviewNote ? ` · ${request.reviewNote}` : ""}
+            </Text>
           </View>
-          <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}>
-            {translateKey(en.subscription.submitted)}:{" "}
-            {formatSubscriptionDate(request.submittedAt)}
-            {request.reviewNote ? ` · ${request.reviewNote}` : ""}
-          </Text>
+          <StatusIndicator status={request.status} />
         </View>
       ))}
-    </View>
+    </SubCard>
   );
 }
 
@@ -279,13 +470,13 @@ function PlanRequestForm({
   scope,
   plan,
   currentCount,
-  onCancel,
   onSubmit,
 }: {
   scope: SubscriptionScope;
   plan: SubscriptionPlanOption;
   currentCount: number;
-  onCancel: () => void;
+  /** No longer shown: the sheet closes by swipe or its close icon. */
+  onCancel?: () => void;
   onSubmit: (
     billingMode: BillingMode,
     payment: PaymentDetails,
@@ -346,14 +537,22 @@ function PlanRequestForm({
           onChangeText={(value) => setBillingMode(value as BillingMode)}
         />
       ) : null}
-      <View style={styles.amount}>
+      <View
+        style={[
+          styles.amountCard,
+          { backgroundColor: colors.secondaryContainer },
+        ]}
+      >
         <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
           {billingMode === "PER_ROUND" && scope.product === "EQUB"
             ? translateKey(en.subscription.firstPaymentDueNow)
             : translateKey(en.subscription.paymentAmount)}
         </Text>
-        <Text style={[styles.priceValue, { color: colors.onSurface }]}>
-          {amount}
+        <Text
+          disableTranslation
+          style={[styles.amountValue, { color: colors.primary }]}
+        >
+          {amount.replace(/\.00$/, "")}
         </Text>
       </View>
       <PaymentDetailsFields
@@ -370,24 +569,15 @@ function PlanRequestForm({
           {error}
         </Text>
       ) : null}
-      <View style={styles.formActions}>
-        <Button
-          title={translateKey(en.subscription.cancel)}
-          onPress={onCancel}
-          mode={buttonMode.OUTLINE}
-          tranparent
-          textColor={colors.primary}
-          disabled={submitting || paymentUploading}
-          style={styles.formButton}
-        />
-        <Button
-          title={translateKey(en.subscription.submitPayment)}
-          onPress={() => void submit()}
-          loading={submitting}
-          disabled={submitting || paymentUploading}
-          style={styles.formButton}
-        />
-      </View>
+      <Button
+        title={translateKey(en.subscription.submitPayment)}
+        onPress={() => void submit()}
+        loading={submitting}
+        disabled={submitting || paymentUploading}
+        style={{ marginBottom: 0 }}
+        contentStyle={styles.planButtonContent}
+        labelStyle={styles.planButtonLabel}
+      />
     </View>
   );
 }
@@ -396,7 +586,6 @@ function CapacityAddonForm({
   scope,
   currentSubscription,
   addonPricing,
-  onCancel,
   onSubmit,
 }: {
   scope: SubscriptionScope;
@@ -404,7 +593,8 @@ function CapacityAddonForm({
     AvailableSubscriptionPlans["currentSubscription"]
   >;
   addonPricing: AvailableSubscriptionPlans["addonPricing"];
-  onCancel: () => void;
+  /** No longer shown: the sheet closes by swipe or its close icon. */
+  onCancel?: () => void;
   onSubmit: (
     units: CapacityValues,
     payment: PaymentDetails,
@@ -542,25 +732,15 @@ function CapacityAddonForm({
           {error}
         </Text>
       ) : null}
-      <View style={styles.formActions}>
-        <Button
-          title={translateKey(en.subscription.cancel)}
-          onPress={onCancel}
-          mode={buttonMode.OUTLINE}
-          tranparent
-          textColor={colors.primary}
-          disabled={submitting || paymentUploading}
-          style={styles.formButton}
-        />
-        <Button
-          title={translateKey(en.subscription.submitCapacityPayment)}
-          onPress={() => void submit()}
-          loading={submitting}
-          disabled={submitting || paymentUploading}
-          style={styles.formButton}
-          labelStyle={styles.smallButtonLabel}
-        />
-      </View>
+      <Button
+        title={translateKey(en.subscription.submitCapacityPayment)}
+        onPress={() => void submit()}
+        loading={submitting}
+        disabled={submitting || paymentUploading}
+        style={{ marginBottom: 0 }}
+        contentStyle={styles.planButtonContent}
+        labelStyle={styles.planButtonLabel}
+      />
     </View>
   );
 }
@@ -568,9 +748,12 @@ function CapacityAddonForm({
 export function AvailablePlansScreen({
   scope,
   cycleId,
+  action,
 }: {
   scope: SubscriptionScope;
   cycleId?: string;
+  /** "capacity" opens the capacity sheet once the plans load. */
+  action?: string;
 }) {
   const { colors } = useTheme();
   const [selected, setSelected] = useState<SubscriptionPlanOption | null>(null);
@@ -580,9 +763,6 @@ export function AvailablePlansScreen({
   );
   const openModal = useModalStore((state) => state.openModal);
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const closeBottomSheet = useBottomSheetStore(
-    (state) => state.closeBottomSheet,
-  );
 
   const query = useQuery({
     queryKey: [
@@ -789,6 +969,28 @@ export function AvailablePlansScreen({
   };
 
   const pendingRequest = data?.pendingRequest;
+  const intervals = [
+    ...new Set((data?.plans ?? []).map((plan) => plan.billingInterval)),
+  ].filter((value) => value === "YEARLY" || value === "MONTHLY");
+  const showIntervalToggle = scope.product === "EDIR" && intervals.length > 1;
+  const [interval, setBillingInterval] = useState<string | null>(null);
+  const activeInterval =
+    interval ??
+    data?.plans.find((plan) => plan.isCurrent)?.billingInterval ??
+    (intervals.includes("YEARLY") ? "YEARLY" : intervals[0]) ??
+    null;
+  const visiblePlans = showIntervalToggle
+    ? (data?.plans ?? []).filter(
+        (plan) => plan.billingInterval === activeInterval,
+      )
+    : (data?.plans ?? []);
+  const canIncreaseCapacity = Boolean(
+    data?.currentSubscription &&
+    !data.finishedCycle &&
+    !data.pendingRequest &&
+    capacityOptionsAvailable &&
+    !busy,
+  );
 
   const beginPlanRequest = (plan: SubscriptionPlanOption) => {
     setSelected(plan);
@@ -810,7 +1012,6 @@ export function AvailablePlansScreen({
           scope={scope}
           plan={plan}
           currentCount={data?.currentCount ?? 0}
-          onCancel={closeBottomSheet}
           onSubmit={(requestedBillingMode, requestPayment, setFormError) =>
             submitRequest(
               "PLAN_CHANGE",
@@ -847,7 +1048,6 @@ export function AvailablePlansScreen({
           scope={scope}
           currentSubscription={currentSubscription}
           addonPricing={currentData.addonPricing}
-          onCancel={closeBottomSheet}
           onSubmit={submitCapacityRequest}
         />
       ),
@@ -857,6 +1057,15 @@ export function AvailablePlansScreen({
       },
     });
   };
+
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (action !== "capacity" || autoOpened.current || !data) return;
+    autoOpened.current = true;
+    if (canIncreaseCapacity) beginCapacityRequest();
+    // beginCapacityRequest reads the latest data on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action, data, canIncreaseCapacity]);
 
   const confirmPlanRequest = (plan: SubscriptionPlanOption) => {
     openConfirmationModal({
@@ -931,15 +1140,66 @@ export function AvailablePlansScreen({
             />
           }
         >
+          {showIntervalToggle ? (
+            <View
+              style={[
+                styles.segment,
+                { backgroundColor: colors.surfaceVariant },
+              ]}
+            >
+              {intervals.map((value) => {
+                const active = value === activeInterval;
+                return (
+                  <Pressable
+                    key={value}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setBillingInterval(value)}
+                    style={[
+                      styles.segmentItem,
+                      active && {
+                        backgroundColor: colors.surface,
+                        shadowColor: colors.shadow,
+                      },
+                      active && styles.segmentActive,
+                    ]}
+                  >
+                    <Text
+                      disableTranslation
+                      style={[
+                        styles.segmentText,
+                        {
+                          color: active
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                        },
+                      ]}
+                    >
+                      {i18n.t(
+                        translateKey(
+                          value === "YEARLY"
+                            ? en.subscription.yearly
+                            : en.subscription.monthly,
+                        ),
+                      )}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           {pendingRequest ? (
             <View style={styles.section}>
-              <Notice
-                text={translateKey(
-                  pendingRequest.requestType === "CAPACITY_ADDON"
-                    ? en.subscription.pendingCapacityPayment
-                    : pendingRequest.requestType === "RENEWAL"
-                      ? en.subscription.pendingRenewalPayment
-                      : en.subscription.pendingPlanPayment,
+              <Banner
+                tone="warning"
+                message={i18n.t(
+                  translateKey(
+                    pendingRequest.requestType === "CAPACITY_ADDON"
+                      ? en.subscription.pendingCapacityPayment
+                      : pendingRequest.requestType === "RENEWAL"
+                        ? en.subscription.pendingRenewalPayment
+                        : en.subscription.pendingPlanPayment,
+                  ),
                 )}
               />
               {pendingRequest.canCancel ? (
@@ -949,88 +1209,60 @@ export function AvailablePlansScreen({
                   loading={busy}
                   disabled={busy}
                   mode={buttonMode.OUTLINE}
-                  tranparent
                   textColor={colors.error}
+                  style={{ marginBottom: 0, borderColor: colors.error }}
+                  contentStyle={styles.planButtonContent}
+                  labelStyle={styles.planButtonLabel}
                 />
               ) : null}
             </View>
           ) : null}
-          {scope.product === "EQUB" && data.finishedCycle ? (
-            <Notice text={translateKey(en.subscription.finishedCycle)} />
-          ) : null}
           {scope.product === "EQUB" &&
-          data.roundsGenerated &&
-          !data.finishedCycle ? (
-            <Notice text={translateKey(en.subscription.roundsGenerated)} />
+          (data.finishedCycle || data.roundsGenerated) ? (
+            <PlanNotice finished={data.finishedCycle} />
           ) : null}
-          {data.currentSubscription &&
-          !data.finishedCycle &&
-          !capacityOptionsAvailable ? (
-            <Notice text={translateKey(en.subscription.noPricedAddons)} />
-          ) : null}
-          <View style={styles.sectionHeading}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.pageTitle, { color: colors.onSurface }]}>
-                {translateKey(en.subscription.availablePlans)}
-              </Text>
-              {scope.product === "EQUB" ? (
-                <Text
-                  style={{
-                    color: colors.onSurfaceVariant,
-                    fontSize: scale(11),
-                  }}
-                >
-                  {`Active participants: ${data.currentCount.toLocaleString()}`}
-                </Text>
-              ) : null}
-            </View>
-            {data.currentSubscription && !data.finishedCycle ? (
-              <Button
-                title={translateKey(en.subscription.increaseCapacity)}
-                onPress={beginCapacityRequest}
-                mode={buttonMode.OUTLINE}
-                tranparent
-                textColor={colors.primary}
-                disabled={
-                  !!data.pendingRequest || !capacityOptionsAvailable || busy
-                }
-                style={styles.capacityButton}
-                labelStyle={styles.smallButtonLabel}
-              />
-            ) : null}
-          </View>
-          {!data.plans.length ? (
-            <View
-              style={[
-                styles.planCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.outline,
-                },
-              ]}
+          {scope.product === "EQUB" ? (
+            <Text
+              disableTranslation
+              style={[styles.planSub, { color: colors.onSurfaceVariant }]}
             >
-              <Text style={[styles.planName, { color: colors.onSurface }]}>
-                {translateKey(en.subscription.noPlansAvailable)}
+              {`Active participants: ${data.currentCount.toLocaleString()}`}
+            </Text>
+          ) : null}
+          {!visiblePlans.length ? (
+            <SubCard>
+              <Text
+                disableTranslation
+                style={[styles.planName, { color: colors.onSurface }]}
+              >
+                {i18n.t(translateKey(en.subscription.noPlansAvailable))}
               </Text>
               <Text
-                style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+                disableTranslation
+                style={[styles.planSub, { color: colors.onSurfaceVariant }]}
               >
-                {translateKey(en.subscription.noActivePlans)}
+                {i18n.t(translateKey(en.subscription.noActivePlans))}
               </Text>
-            </View>
+            </SubCard>
           ) : (
-            data.plans.map((plan) => (
-              <PlanCard
-                key={plan.planId}
-                product={scope.product}
-                plan={plan}
-                selected={selected?.planId === plan.planId}
-                disabled={
-                  !!data.pendingRequest || !data.planChangeAllowed || busy
-                }
-                onSelect={() => confirmPlanRequest(plan)}
-              />
-            ))
+            <PlanCarousel
+              key={activeInterval ?? "all"}
+              plans={visiblePlans}
+              renderPlan={(plan, width) => (
+                <View key={plan.planId} style={{ width }}>
+                  <PlanCard
+                    product={scope.product}
+                    plan={plan}
+                    selected={selected?.planId === plan.planId}
+                    disabled={
+                      !!data.pendingRequest || !data.planChangeAllowed || busy
+                    }
+                    locked={!data.planChangeAllowed}
+                    onSelect={() => confirmPlanRequest(plan)}
+                  />
+                </View>
+              )}
+            />
           )}
 
           <RequestHistory requests={data.requestHistory} />
@@ -1040,28 +1272,9 @@ export function AvailablePlansScreen({
   );
 }
 
-function Notice({ text }: { text: string }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={[
-        styles.notice,
-        {
-          backgroundColor: colors.secondaryContainer,
-          borderColor: colors.outlineVariant,
-        },
-      ]}
-    >
-      <Text style={{ color: colors.onSecondaryContainer, fontSize: scale(11) }}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 16, paddingBottom: 28, gap: 12 },
+  content: { padding: 12, paddingBottom: 24, gap: 10 },
   center: {
     flex: 1,
     alignItems: "center",
@@ -1069,56 +1282,96 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  pageTitle: { fontSize: scale(16), fontFamily: "PlusJakartaSansSemiBold" },
-  sectionHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
   section: { gap: 8 },
-  sectionTitle: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
-  planCard: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
+  carousel: { marginHorizontal: -CAROUSEL_INSET, gap: 8 },
+  carouselContent: {
+    paddingHorizontal: CAROUSEL_INSET,
+    gap: CAROUSEL_GAP,
+    alignItems: "flex-start",
+  },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  notice: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 10 },
+  noticeHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  noticeCopy: { flex: 1, minWidth: 0, gap: 2 },
+  noticeTitle: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  noticeBody: { fontSize: scale(11), lineHeight: scale(16) },
+  noticeHint: {
+    borderTopWidth: 1,
+    borderStyle: "dashed",
+    paddingTop: 10,
+    gap: 8,
+  },
+  segment: { flexDirection: "row", borderRadius: 14, padding: 4, gap: 4 },
+  segmentItem: {
+    flex: 1,
+    height: 38,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segmentActive: {
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segmentText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
   planHeading: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
     gap: 12,
   },
-  planNameWrap: { flex: 1, gap: 2 },
-  planName: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
-  priceValue: { fontSize: scale(15), fontFamily: "PlusJakartaSansSemiBold" },
-  price: { alignItems: "flex-end", gap: 2 },
-  planDetails: { gap: 0 },
-  detailRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: 32,
+  planNameWrap: { flex: 1, minWidth: 0, gap: 2 },
+  planNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  planName: {
+    flexShrink: 1,
+    fontSize: scale(14),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  planSub: { fontSize: scale(10.5) },
+  price: { alignItems: "flex-end", gap: 1 },
+  priceValue: { fontSize: scale(16), fontFamily: "PlusJakartaSansBold" },
+  planDivider: { height: 1, marginTop: 6 },
+  features: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    borderTopWidth: 1,
+    borderStyle: "dashed",
+    paddingTop: 10,
+  },
+  featureChip: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
+  featureText: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansSemiBold" },
+  planButtonContent: { height: 42 },
+  planButtonLabel: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+  },
+  historyCopy: { flex: 1, minWidth: 0, gap: 1 },
+  historyAmount: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  smallButtonLabel: { fontSize: scale(10) },
+  sheetForm: { gap: 12, paddingBottom: 8 },
+  amountCard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 8,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  features: { gap: 4 },
-  planButton: { marginBottom: 0 },
-  capacityButton: { width: 145, marginBottom: 0 },
-  smallButtonLabel: { fontSize: scale(10) },
-  notice: { borderWidth: 1, borderRadius: 10, padding: 10 },
-  sheetForm: { gap: 12, paddingBottom: 8 },
+  amountValue: { fontSize: scale(17), fontFamily: "PlusJakartaSansBold" },
   amount: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 8,
     paddingVertical: 4,
-  },
-  formActions: { flexDirection: "row", gap: 8 },
-  formButton: { flex: 1, marginBottom: 0 },
-  historyCard: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },
-  historyHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
   },
   capacityField: { gap: 1 },
 });

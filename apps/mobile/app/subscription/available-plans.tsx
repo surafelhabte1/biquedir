@@ -10,14 +10,16 @@ export default function AvailableSubscriptionPlansRoute() {
   const params = useLocalSearchParams<{
     workspaceId?: string | string[];
     cycleId?: string | string[];
+    action?: string | string[];
   }>();
   const workspaceId = firstParam(params.workspaceId);
   const cycleId = firstParam(params.cycleId);
+  const action = firstParam(params.action);
 
   return (
     <SubscriptionRouteAccess requestedWorkspaceId={workspaceId}>
       {(scope) => (
-        <AvailablePlansScreen scope={scope} cycleId={cycleId} />
+        <AvailablePlansScreen scope={scope} cycleId={cycleId} action={action} />
       )}
     </SubscriptionRouteAccess>
   );
