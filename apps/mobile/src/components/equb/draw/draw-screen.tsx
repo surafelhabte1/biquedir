@@ -1,10 +1,11 @@
-import { StaticSelect } from "@/src/components/common/static-select";
+import { IconTile } from "@/src/components/ui/design-kit";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,6 +13,8 @@ import {
   View,
 } from "react-native";
 import { Portal, useTheme } from "react-native-paper";
+import { CalendarDays, Check, ChevronDown, Tag } from "lucide-react-native";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { scale } from "react-native-size-matters";
 import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
 import { DrawFinished } from "./draw-finished";
@@ -19,6 +22,7 @@ import { broadcastDraw, selectWinner } from "./draw-data";
 import { useDrawLiveEvents } from "./use-draw-live-events";
 import { EligibleList } from "./eligible-list";
 import { SettledWinnerCard } from "./settled-winner-card";
+import { LastMemberCard } from "./last-member-card";
 import { SpinConfirmationDialog } from "./spin-confirmation-dialog";
 import { SpinWheel, type HubState } from "./spin-wheel";
 import {
@@ -51,16 +55,31 @@ export function DrawScreen({
   drawMode,
   canManage,
   onGoToPayout,
+  readOnly = false,
 }: {
   scope: DrawScope;
   drawMode: DrawMode;
   canManage: boolean;
   onGoToPayout: () => void;
+  /** Historical or finished cycle: no wheel or last-member prompt. */
+  readOnly?: boolean;
 }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const wheelSize = Math.max(240, Math.min(width - 32, 380));
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  // The wheel sits inside a padded card, so leave room for its padding.
+  // The wheel fills the space left in the stage card; it is measured on layout.
+  const [wheelArea, setWheelArea] = useState<{ w: number; h: number } | null>(
+    null,
+  );
+  const wheelSize = wheelArea
+    ? Math.max(200, Math.min(wheelArea.w, wheelArea.h, 440))
+    : Math.max(240, Math.min(width - 62, 380));
   const draw = useDrawState(scope, drawMode, canManage);
+  const closed = draw.allDrawn || readOnly;
   const { rotation, spinTo, reset } = useWheelSpin();
   const [spinning, setSpinning] = useState(false);
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
@@ -71,7 +90,9 @@ export function DrawScreen({
   const [winnerSaved, setWinnerSaved] = useState(false);
   const [spinPhrase, setSpinPhrase] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
-  const [streamedCountdown, setStreamedCountdown] = useState<number | null>(null);
+  const [streamedCountdown, setStreamedCountdown] = useState<number | null>(
+    null,
+  );
   const [streamedWinner, setStreamedWinner] = useState<{
     positionNumber: number;
     name: string;
@@ -198,6 +219,8 @@ export function DrawScreen({
     if (!winner) return;
     setWinnerCandidate({ position: winner, round });
     setWinnerSaved(false);
+    // The draw is recorded as soon as the wheel stops; no separate confirm step.
+    void recordWinner(winner, round);
   };
 
   const canSpin =
@@ -220,6 +243,12 @@ export function DrawScreen({
       (winnerCandidate !== null && winnerSaved) ||
       (!winnerCandidate && !canSpin)
     ) {
+      return;
+    }
+    // One member left: nothing to draw, so skip the phrase, countdown and
+    // spin and go straight to confirming them.
+    if (!winnerCandidate && eligible.length === 1) {
+      performSpin();
       return;
     }
     setSpinPhrase(createSpinConfirmationPhrase());
@@ -284,19 +313,73 @@ export function DrawScreen({
     return () => clearTimeout(timeout);
   }, [streamedCountdown]);
 
-  const confirmWinner = async () => {
-    if (!winnerCandidate || winnerSaved || saving) return;
+  async function recordWinner(
+    position: NonNullable<typeof winnerCandidate>["position"],
+    round: number,
+  ) {
     setSaving(true);
     try {
-      await selectWinner(
-        scope,
-        winnerCandidate.position,
-        winnerCandidate.round,
-      );
+      await selectWinner(scope, position, round);
       setWinnerSaved(true);
       await draw.refresh();
     } catch {
-      // The request interceptor reports the error; keep the provisional result retryable.
+      // The request interceptor reports the error; the dialog offers a retry.
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const retryRecordWinner = () => {
+    if (!winnerCandidate || winnerSaved || saving) return;
+    void recordWinner(winnerCandidate.position, winnerCandidate.round);
+  };
+
+  // Only one member left in an undrawn round: no wheel, just confirm them.
+  // Shown even while they cannot be drawn yet (e.g. this round is unpaid).
+  const notYetWon = draw.positions.filter(
+    (position) => position.reason !== "ALREADY_WON",
+  );
+  const lastMember =
+    !closed &&
+    !draw.isDrawnRound &&
+    selectedRound !== null &&
+    !draw.eligibleQuery.isLoading &&
+    notYetWon.length === 1 &&
+    !spinning &&
+    countdown === null &&
+    !winnerCandidate
+      ? notYetWon[0]
+      : undefined;
+
+  // The last member only receives the payout once every position, including
+  // those that already won, has paid this round in full.
+  const unpaidCount = draw.positions.filter(
+    (position) => Number(position.outstandingAmount) > 0,
+  ).length;
+
+  const confirmLastMember = async () => {
+    if (
+      !lastMember?.isEligible ||
+      selectedRound === null ||
+      saving ||
+      unpaidCount > 0
+    )
+      return;
+    const round = selectedRound;
+    setSaving(true);
+    try {
+      void broadcastDraw(scope, {
+        kind: "draw-start",
+        round,
+        positionNumber: lastMember.positionNumber,
+        memberName: holders(lastMember),
+      });
+      await selectWinner(scope, lastMember, round);
+      await draw.refresh();
+      // Straight to the payout; the last member needs no winner reveal.
+      if (!draw.upfront) onGoToPayout();
+    } catch {
+      // The request interceptor reports the error; the card stays retryable.
     } finally {
       setSaving(false);
     }
@@ -332,7 +415,15 @@ export function DrawScreen({
     void broadcastDraw(scope, { kind: "round-changed", round: next });
   };
 
-  if (draw.overview.isLoading) return <LoadingWorkspace />;
+  // Wait for the overview, the round to show and its positions together, so
+  // the screen renders once instead of flicking through partial states.
+  if (
+    draw.overview.isLoading ||
+    (draw.overview.data &&
+      (!draw.roundReady ||
+        (selectedRound !== null && draw.eligibleQuery.isLoading)))
+  )
+    return <LoadingWorkspace />;
   if (draw.overview.error) {
     return (
       <WorkspaceMessage
@@ -358,13 +449,22 @@ export function DrawScreen({
     spinning || countdown !== null
       ? { kind: "spinning" }
       : canSpin
-        ? { kind: "spin", label: eligible.length === 1 ? "SELECT" : "SPIN" }
+        ? {
+            kind: "spin",
+            label: eligible.length === 1 ? "SELECT" : "SPIN",
+            round: selectedRound,
+          }
         : { kind: "round", round: selectedRound };
   const highlighted =
     winnerIndex !== null ? spunEntries.current[winnerIndex] : undefined;
+  // Only an unsaved result (the automatic record failed) is still pending.
   const pendingConfirmation =
-    Boolean(winnerCandidate && !winnerSaved) ||
+    Boolean(winnerCandidate && !winnerSaved && !saving) ||
     Boolean(streamedWinner && !streamedWinner.confirmed);
+  // Confetti plays when a winner is revealed, whether or not it is saved yet.
+  const celebrate =
+    Boolean(winnerCandidate) ||
+    Boolean(streamedWinner && !streamedWinnerDismissed);
   const dialogTitle = i18n.t(
     translateKey(
       pendingConfirmation ? en.equb.draw.spinResult : en.equb.draw.winner2,
@@ -378,6 +478,76 @@ export function DrawScreen({
         : en.equb.draw.winner2,
       "equb.draw.winner2",
     ),
+  );
+  const openRoundSheet = () => {
+    if (roundPickerDisabled) return;
+    openBottomSheet({
+      title: translateKey(en.equb.draw.roundToDraw),
+      snapPoints: "auto",
+      showCloseIcon: true,
+      containerStyle: {
+        header: { paddingHorizontal: 0 },
+        body: { paddingHorizontal: 20, paddingBottom: 24 },
+      },
+      content: (
+        <View>
+          {draw.roundOptions.map((option, index) => {
+            const selected = option.value === String(selectedRound);
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => {
+                  closeBottomSheet();
+                  changeRound(option.value);
+                }}
+                style={[
+                  styles.roundOption,
+                  {
+                    borderBottomColor: colors.outlineVariant,
+                    borderBottomWidth:
+                      index === draw.roundOptions.length - 1
+                        ? 0
+                        : StyleSheet.hairlineWidth,
+                    backgroundColor: selected
+                      ? colors.primaryContainer
+                      : "transparent",
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.roundOptionText,
+                    {
+                      color: selected ? colors.primary : colors.onSurface,
+                      fontFamily: selected
+                        ? "PlusJakartaSansBold"
+                        : "PlusJakartaSansMedium",
+                    },
+                  ]}
+                >
+                  {option.label}
+                </Text>
+                {selected ? (
+                  <Check size={16} color={colors.primary} strokeWidth={2.5} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ),
+    });
+  };
+  const showRoundPicker = !draw.upfront && canManage && draw.hasDrawableRound;
+  const roundPickerDisabled =
+    spinning ||
+    countdown !== null ||
+    Boolean(winnerCandidate) ||
+    spinPhrase !== null;
+  const selectedRoundOption = draw.roundOptions.find(
+    (option) => option.value === String(selectedRound),
   );
   const revealedWinner =
     spinPhrase !== null || countdown !== null
@@ -404,7 +574,9 @@ export function DrawScreen({
         refreshControl={
           <RefreshControl
             refreshing={
-              draw.overview.isRefetching && !spinning && visibleCountdown === null
+              draw.overview.isRefetching &&
+              !spinning &&
+              visibleCountdown === null
             }
             onRefresh={() => {
               if (!spinning && visibleCountdown === null) void draw.refresh();
@@ -412,56 +584,168 @@ export function DrawScreen({
           />
         }
       >
-        {!draw.upfront && canManage && draw.hasDrawableRound ? (
-          <StaticSelect
-            label={translateKey(en.equb.draw.roundToDraw)}
-            placeholder={translateKey(en.equb.draw.selectARound)}
-            options={draw.roundOptions}
-            value={selectedRound !== null ? String(selectedRound) : undefined}
-            onChangeText={changeRound}
-            disabled={
-              spinning ||
-              countdown !== null ||
-              Boolean(winnerCandidate) ||
-              spinPhrase !== null
-            }
+        {lastMember ? (
+          <LastMemberCard
+            name={holders(lastMember)}
+            positionNumber={lastMember.positionNumber}
+            roundLabel={draw.roundLabel(selectedRound)}
+            canConfirm={canManage}
+            saving={saving}
+            onConfirm={() => void confirmLastMember()}
+            unpaidCount={unpaidCount}
+            blocked={!lastMember.isEligible}
           />
-        ) : (
-          <Text
-            disableTranslation
-            style={[styles.head, { color: colors.onSurface }]}
+        ) : closed ? null : (
+          <View
+            style={[
+              styles.stage,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
           >
-            {spinning
-              ? `Drawing ${draw.roundLabel(selectedRound)}…`
-              : draw.headLabel}
-          </Text>
+            {showRoundPicker ? null : (
+              <Text
+                disableTranslation
+                style={[styles.head, { color: colors.onSurface }]}
+              >
+                {spinning
+                  ? `Drawing ${draw.roundLabel(selectedRound)}…`
+                  : draw.headLabel}
+              </Text>
+            )}
+            <View style={styles.topRow}>
+              {showRoundPicker ? (
+                <View style={styles.topItem}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t(
+                      translateKey(en.equb.draw.roundToDraw),
+                    )}
+                    disabled={roundPickerDisabled}
+                    onPress={openRoundSheet}
+                    style={[
+                      styles.roundPicker,
+                      {
+                        borderColor: colors.outlineVariant,
+                        backgroundColor: colors.surface,
+                        opacity: roundPickerDisabled ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <IconTile icon={CalendarDays} size={scale(26)} />
+                    <View style={styles.roundPickerText}>
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.roundPickerLabel,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {translateKey(en.equb.draw.roundToDraw)}
+                      </Text>
+                      <Text
+                        disableTranslation
+                        numberOfLines={1}
+                        style={[
+                          styles.roundPickerValue,
+                          { color: colors.onSurface },
+                        ]}
+                      >
+                        {selectedRoundOption?.label ??
+                          translateKey(en.equb.draw.selectARound)}
+                      </Text>
+                    </View>
+                    <ChevronDown size={15} color={colors.onSurfaceVariant} />
+                  </Pressable>
+                </View>
+              ) : null}
+              {!closed ? (
+                <EligibleList
+                  entries={eligible}
+                  highlightedId={
+                    canManage ? highlighted?.cycleParticipationId : undefined
+                  }
+                  loading={draw.eligibleQuery.isLoading}
+                  emptyMessage={draw.emptyMessage}
+                />
+              ) : null}
+            </View>
+
+            <View
+              style={styles.wheel}
+              onLayout={(event) => {
+                const { width: w, height: h } = event.nativeEvent.layout;
+                setWheelArea((current) =>
+                  current &&
+                  Math.abs(current.w - w) < 1 &&
+                  Math.abs(current.h - h) < 1
+                    ? current
+                    : { w, h },
+                );
+              }}
+            >
+              {wheelArea ? (
+                <SpinWheel
+                  entries={
+                    spinning || winnerIndex !== null
+                      ? spunEntries.current
+                      : eligible
+                  }
+                  winnerIndex={winnerIndex}
+                  rotation={rotation}
+                  hub={hub}
+                  onPressHub={requestSpin}
+                  size={wheelSize}
+                />
+              ) : null}
+            </View>
+            {!closed &&
+            eligible.length === 0 &&
+            !draw.eligibleQuery.isLoading &&
+            draw.emptyMessage ? (
+              <Text
+                disableTranslation
+                style={[styles.empty, { color: colors.onSurfaceVariant }]}
+              >
+                {draw.emptyMessage}
+              </Text>
+            ) : null}
+            {canManage &&
+            !draw.upfront &&
+            selectedRound !== null &&
+            !draw.isDrawnRound &&
+            eligible.length > 1 ? (
+              <View style={styles.actions}>
+                <Button
+                  title={translateKey(en.equb.draw.sellThisRound)}
+                  onPress={() =>
+                    router.push(
+                      `/equb/sell-round?round=${selectedRound}` as Href,
+                    )
+                  }
+                  disabled={
+                    spinning || countdown !== null || Boolean(winnerCandidate)
+                  }
+                  mode={buttonMode.OUTLINE}
+                  tranparent
+                  textColor={colors.primary}
+                  style={styles.actionButton}
+                  contentStyle={styles.actionContent}
+                  labelStyle={styles.actionLabel}
+                  icon={({ color }: { color: string }) => (
+                    <Tag size={15} color={color} />
+                  )}
+                  iconPosition="leading"
+                />
+              </View>
+            ) : null}
+          </View>
         )}
 
-        <View style={styles.wheel}>
-          <SpinWheel
-            entries={
-              spinning || winnerIndex !== null ? spunEntries.current : eligible
-            }
-            winnerIndex={winnerIndex}
-            rotation={rotation}
-            hub={hub}
-            onPressHub={requestSpin}
-            size={wheelSize}
-          />
-          {canSpin ? (
-            <Text
-              disableTranslation
-              style={[styles.hint, { color: colors.onSurfaceVariant }]}
-            >
-              {translateKey(en.equb.draw.tap, "equb.draw.tap")}{" "}
-              {eligible.length === 1 ? "SELECT" : "SPIN"}{" "}
-              {translateKey(en.equb.draw.toDraw)}{" "}
-              {draw.roundLabel(selectedRound)}.
-            </Text>
-          ) : null}
-        </View>
-
-        {draw.isDrawnRound &&
+        {!closed &&
+        draw.isDrawnRound &&
         draw.settledWinner &&
         !winnerCandidate &&
         !streamedWinner &&
@@ -472,34 +756,15 @@ export function DrawScreen({
           />
         ) : null}
 
-        {draw.allDrawn ? (
-          <DrawFinished />
-        ) : (
-          <EligibleList
-            entries={eligible}
-            highlightedId={
-              canManage ? highlighted?.cycleParticipationId : undefined
-            }
-            loading={draw.eligibleQuery.isLoading}
-            emptyMessage={draw.emptyMessage}
-          />
-        )}
-
-        {canManage &&
-        !draw.upfront &&
-        selectedRound !== null &&
-        !draw.isDrawnRound ? (
-          <Button
-            title={translateKey(en.equb.draw.sellThisRound)}
-            onPress={() =>
-              router.push(`/equb/sell-round?round=${selectedRound}` as Href)
-            }
-            disabled={
-              spinning || countdown !== null || Boolean(winnerCandidate)
-            }
-            mode={buttonMode.OUTLINE}
-            tranparent
-            textColor={colors.primary}
+        {closed ? (
+          <DrawFinished
+            style={styles.fill}
+            {...(draw.allDrawn
+              ? {}
+              : {
+                  title: translateKey(en.equb.draw.drawClosed),
+                  body: translateKey(en.equb.draw.cycleFinishedNoMoreDraws),
+                })}
           />
         ) : null}
       </ScrollView>
@@ -507,6 +772,7 @@ export function DrawScreen({
       <WinnerDialog
         title={dialogTitle}
         badge={dialogBadge}
+        badgeTone={pendingConfirmation ? "warning" : "success"}
         winner={revealedWinner}
         onDismiss={
           canManage &&
@@ -522,69 +788,50 @@ export function DrawScreen({
         actions={
           canManage && winnerCandidate ? (
             winnerSaved ? (
-              <>
-                <Button
-                  title={translateKey(en.common.close, "common.close")}
-                  onPress={dismissWinner}
-                  disabled={saving}
-                  mode={buttonMode.OUTLINE}
-                  tranparent
-                  textColor={colors.primary}
-                />
-                {!draw.upfront ? (
-                  <Button
-                    title={
-                      saving
-                        ? i18n.t(
-                            translateKey(
-                              en.equb.members.saving,
-                              "common.saving",
-                            ),
-                          )
-                        : i18n.t(
-                            translateKey(
-                              en.equb.draw.goToPayout,
-                              "equb.draw.goToPayout",
-                            ),
-                          )
-                    }
-                    loading={saving}
-                    disabled={saving}
-                    onPress={() => {
-                      dismissWinner();
-                      onGoToPayout();
-                    }}
-                  />
-                ) : null}
-              </>
-            ) : (
-              <>
-                <Button
-                  title={translateKey(en.equb.draw.spinAgain)}
-                  onPress={requestSpin}
-                  disabled={saving}
-                  mode={buttonMode.OUTLINE}
-                  tranparent
-                  textColor={colors.primary}
-                />
+              !draw.upfront ? (
                 <Button
                   title={
                     saving
                       ? i18n.t(
                           translateKey(en.equb.members.saving, "common.saving"),
                         )
-                      : translateKey(en.equb.draw.confirmWinner)
+                      : i18n.t(
+                          translateKey(
+                            en.equb.draw.goToPayout,
+                            "equb.draw.goToPayout",
+                          ),
+                        )
                   }
-                  onPress={() => void confirmWinner()}
                   loading={saving}
                   disabled={saving}
+                  onPress={() => {
+                    dismissWinner();
+                    onGoToPayout();
+                  }}
+                  style={styles.dialogButton}
+                />
+              ) : undefined
+            ) : (
+              <>
+                <Button
+                  title={
+                    saving
+                      ? i18n.t(
+                          translateKey(en.equb.members.saving, "common.saving"),
+                        )
+                      : translateKey(en.common.tryAgain)
+                  }
+                  onPress={retryRecordWinner}
+                  loading={saving}
+                  disabled={saving}
+                  style={styles.dialogButton}
                 />
               </>
             )
           ) : undefined
         }
       />
-      {pendingConfirmation ? (
+      {celebrate ? (
         <Portal>
           <View pointerEvents="none" style={styles.confettiOverlay}>
             <Confetti
@@ -633,9 +880,11 @@ export function DrawScreen({
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1, justifyContent: "center" },
   content: {
+    flexGrow: 1,
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 16,
     gap: 14,
   },
   head: {
@@ -643,13 +892,79 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSansBold",
     textAlign: "center",
   },
+  stage: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: 12,
+    gap: 12,
+  },
   wheel: {
+    flex: 1,
+    minHeight: 200,
     alignItems: "center",
+    justifyContent: "center",
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  action: {
+    flex: 1,
+  },
+  actionButton: {
+    marginBottom: 0,
+  },
+  actionContent: {
+    height: 42,
+  },
+  actionLabel: {
+    fontSize: scale(12.5),
+    marginVertical: 0,
+  },
+  dialogButton: {
+    marginBottom: 0,
+  },
+  roundOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  roundOptionText: { fontSize: scale(13) },
+  topRow: {
+    flexDirection: "row",
     gap: 8,
   },
-  hint: {
-    fontSize: scale(11),
+  topItem: { flex: 1, minWidth: 0 },
+  empty: {
+    fontSize: scale(11.5),
     textAlign: "center",
+    paddingHorizontal: 12,
+  },
+  roundPicker: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+  },
+  roundPickerText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  roundPickerLabel: {
+    fontSize: scale(9),
+    fontFamily: "PlusJakartaSansMedium",
+  },
+  roundPickerValue: {
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansBold",
   },
   confettiOverlay: {
     ...StyleSheet.absoluteFill,

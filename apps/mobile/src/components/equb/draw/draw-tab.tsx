@@ -13,12 +13,15 @@ export function DrawTab({
   cycle,
   actions,
   onGoToPayout,
+  readOnly = false,
 }: {
   tenantId: string;
   workspaceId: string;
   cycle: EqubCycle | null;
   actions: EqubAvailableActions;
   onGoToPayout: () => void;
+  /** Viewing a historical or finished cycle. */
+  readOnly?: boolean;
 }) {
   if (!actions.readCycles) {
     return (
@@ -50,6 +53,7 @@ export function DrawTab({
       // A finished cycle is read-only, as on the web.
       canManage={actions.activateCycles && !isFinishedCycle(cycle)}
       onGoToPayout={onGoToPayout}
+      readOnly={readOnly || isFinishedCycle(cycle)}
     />
   );
 }

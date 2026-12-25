@@ -1,5 +1,7 @@
 import i18n from "@/i18n";
-import { StaticSelect } from "@/src/components/common/static-select";
+import { Banner } from "@/src/components/ui/design-kit";
+import { PenaltyMemberSelectionScreen } from "@/src/components/edir/contributions/penalty-member-selection-screen";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
@@ -18,21 +20,30 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  Dimensions,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { ChevronDown } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { isPositiveMoney } from "../../setup/types";
 import {
   drawQueryKey,
+  cancelBuyRequest,
   registerBuyRequest,
   sellRoundForIncome,
 } from "../draw-data";
-import { holders, type DrawScope, type EligiblePosition } from "../types";
+import {
+  holders,
+  type BuyRequest,
+  type DrawScope,
+  type EligiblePosition,
+} from "../types";
 import { BuyerSpinDialog } from "./buyer-spin-dialog";
 import { RegisteredBuyers } from "./registered-buyers";
 import { useSellRound } from "./use-sell-round";
@@ -50,10 +61,117 @@ const methods: { value: Method; label: string }[] = [
   { value: "order", label: translateKey(en.equb.draw.registrationOrder) },
   {
     value: "spin",
-    label: translateKey(en.equb.draw.spinAmongRegisteredBuyers),
+    label: translateKey(en.equb.draw.spin),
   },
   { value: "manual", label: translateKey(en.equb.draw.manualPick) },
 ];
+
+const initials = (name: string) =>
+  name
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "?";
+
+function MethodSegment({
+  value,
+  onChange,
+}: {
+  value: Method;
+  onChange: (value: Method) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={[
+        styles.segment,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      {methods.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option.value)}
+            style={[
+              styles.segmentItem,
+              selected ? { backgroundColor: colors.primaryContainer } : null,
+            ]}
+          >
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[
+                styles.segmentText,
+                {
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
+                  fontFamily: selected
+                    ? "PlusJakartaSansBold"
+                    : "PlusJakartaSansMedium",
+                },
+              ]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function BuyerCard({
+  buyer,
+  placeholder,
+  chevron,
+}: {
+  buyer?: EligiblePosition;
+  placeholder: string;
+  chevron?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.buyerCard,
+        { backgroundColor: colors.surface, borderColor: colors.outline },
+      ]}
+    >
+      {buyer ? (
+        <View
+          style={[styles.avatar, { backgroundColor: colors.primaryContainer }]}
+        >
+          <Text
+            disableTranslation
+            style={[styles.avatarText, { color: colors.primary }]}
+          >
+            {initials(holders(buyer))}
+          </Text>
+        </View>
+      ) : null}
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={[
+          styles.buyerText,
+          { color: buyer ? colors.onSurface : colors.onSurfaceVariant },
+        ]}
+      >
+        {buyer
+          ? `${i18n.t(translateKey(en.common.position))} #${buyer.positionNumber} · ${holders(buyer)}`
+          : placeholder}
+      </Text>
+      {chevron ? (
+        <ChevronDown size={18} color={colors.onSurfaceVariant} />
+      ) : null}
+    </View>
+  );
+}
 
 // Sells a round to a member for equb income instead of drawing it.
 export function SellRoundScreen({
@@ -94,11 +212,19 @@ export function SellRoundScreen({
             (p) => String(p.positionNumber) === manualPosition,
           );
 
-  async function register(position: EligiblePosition) {
+  async function saveBuyers(changes: {
+    register: EligiblePosition[];
+    cancel: BuyRequest[];
+  }) {
     setError("");
     try {
-      await registerBuyRequest(scope, round, position);
-      await sell.reload();
+      for (const request of changes.cancel) {
+        await cancelBuyRequest(scope, request.buyRequestId);
+      }
+      // One at a time, so the registration order matches the order picked.
+      for (const position of changes.register) {
+        await registerBuyRequest(scope, round, position);
+      }
     } catch (requestError) {
       setError(
         getErrorMessage(
@@ -106,6 +232,8 @@ export function SellRoundScreen({
           translateKey(en.common.unknownErrorOccured),
         ),
       );
+    } finally {
+      await sell.reload();
     }
   }
 
@@ -173,33 +301,52 @@ export function SellRoundScreen({
     });
   }
 
-  const info = (text: string) => (
-    <Text
-      disableTranslation
-      className="rounded-xl p-3 text-sm"
-      style={{
-        backgroundColor: colors.surfaceVariant,
-        color: colors.onSurfaceVariant,
-      }}
-    >
-      {text}
-    </Text>
-  );
+  // Only render the Buyer section when it has something in it, so an empty
+  // block does not add a gap.
+  const showBuyerSection =
+    (method === "order" && (buyer || !loading)) ||
+    (method === "manual" &&
+      (sell.eligible.length > 0 || (!loading && !sell.query.error))) ||
+    (method === "spin" && (buyer || (!loading && sell.ready.length < 2)));
 
-  const errorInfo = (text: string) => (
-    <View
-      accessibilityRole="alert"
-      style={[styles.errorBanner, { backgroundColor: colors.errorContainer }]}
-    >
-      <Text disableTranslation style={{ color: colors.onErrorContainer }}>
-        {text}
-      </Text>
-    </View>
-  );
+  function openBuyerSheet() {
+    useBottomSheetStore.getState().openBottomSheet({
+      title: translateKey(en.equb.draw.buyer),
+      snapPoints: "auto",
+      scrollableContent: false,
+      showCloseIcon: true,
+      containerStyle: {
+        header: { paddingHorizontal: 10 },
+        body: { paddingHorizontal: 10 },
+      },
+      children: (
+        <PenaltyMemberSelectionScreen
+          embedded
+          singleSelect
+          listMaxHeight={Dimensions.get("window").height * 0.5}
+          members={sell.eligible.map((p) => ({
+            membershipId: String(p.positionNumber),
+            memberNumber: String(p.positionNumber),
+            memberName: holders(p),
+          }))}
+          selectedMembershipIds={manualPosition ? [manualPosition] : []}
+          confirmButtonLabel={translateKey(en.common.select)}
+          onConfirm={(ids) => {
+            useBottomSheetStore.getState().closeBottomSheet();
+            if (ids[0]) setManualPosition(ids[0]);
+          }}
+        />
+      ),
+    });
+  }
+
+  const info = (text: string) => <Banner message={text} />;
+
+  const errorInfo = (text: string) => <Banner tone="danger" message={text} />;
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: colors.surface }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
@@ -236,88 +383,128 @@ export function SellRoundScreen({
           </View>
         ) : null}
 
+        <View style={styles.field}>
+          <Text
+            disableTranslation
+            style={[styles.label, { color: colors.onSurfaceVariant }]}
+          >
+            {translateKey(en.equb.draw.buyerChosenBy)}
+          </Text>
+          <MethodSegment
+            value={method}
+            onChange={(value) => {
+              setMethod(value);
+              setError("");
+            }}
+          />
+        </View>
+
         <RegisteredBuyers
           registered={sell.registered}
           canRegister={sell.canRegister}
           loading={loading}
-          onRegister={register}
+          onSave={saveBuyers}
+          selectedPosition={
+            method === "manual" ? undefined : buyer?.positionNumber
+          }
         />
 
-        <StaticSelect
-          label={translateKey(en.equb.draw.buyerChosenBy)}
-          placeholder={translateKey(en.equb.draw.selectAMethod)}
-          options={methods}
-          value={method}
-          onChangeText={(value) => {
-            setMethod(value as Method);
-            setError("");
-          }}
-        />
-
-        {method === "manual" && sell.eligible.length > 0 ? (
-          <StaticSelect
-            label={translateKey(en.common.position)}
-            placeholder={translateKey(en.equb.members.selectAPosition)}
-            options={sell.eligible.map((p) => ({
-              value: String(p.positionNumber),
-              label: `#${p.positionNumber} · ${holders(p)}`,
-            }))}
-            value={manualPosition || undefined}
-            onChangeText={setManualPosition}
-          />
+        {showBuyerSection ? (
+          <View style={styles.field}>
+            {(method === "order" && buyer) ||
+            (method === "manual" && sell.eligible.length > 0) ? (
+              <Text
+                disableTranslation
+                style={[styles.label, { color: colors.onSurfaceVariant }]}
+              >
+                {translateKey(en.equb.draw.buyer)}
+              </Text>
+            ) : null}
+            {method === "manual" && sell.eligible.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t(translateKey(en.equb.draw.buyer))}
+                onPress={openBuyerSheet}
+                style={styles.buyerPressable}
+              >
+                <View pointerEvents="none">
+                  <BuyerCard
+                    buyer={buyer}
+                    placeholder={i18n.t(
+                      translateKey(en.equb.members.selectAPosition),
+                    )}
+                    chevron
+                  />
+                </View>
+              </Pressable>
+            ) : method === "order" && buyer ? (
+              <BuyerCard buyer={buyer} placeholder="" />
+            ) : null}
+            {method === "manual" &&
+            sell.eligible.length === 0 &&
+            !loading &&
+            !sell.query.error
+              ? errorInfo(
+                  i18n.t(
+                    translateKey(en.equb.draw.noEligiblePositionsForThisRound),
+                  ),
+                )
+              : null}
+            {method === "order" && !loading && !buyer
+              ? errorInfo(
+                  i18n.t(
+                    translateKey(
+                      en.equb.draw.noRegisteredBuyerHasPaidThisRoundYet,
+                    ),
+                  ),
+                )
+              : null}
+            {method === "spin" && !loading && !buyer && sell.ready.length < 2
+              ? errorInfo(
+                  i18n.t(
+                    translateKey(
+                      en.equb.draw
+                        .aSpinNeedsAtLeastTwoRegisteredBuyersWhoHavePaidThisRound,
+                    ),
+                  ),
+                )
+              : null}
+            {method === "spin" && buyer ? (
+              <Button
+                title={translateKey(en.equb.draw.spinAgain)}
+                onPress={() => setSpinOpen(true)}
+                disabled={saving || sell.ready.length < 2}
+                mode={buttonMode.OUTLINE}
+                tranparent
+                textColor={colors.primary}
+                style={{ marginBottom: 0 }}
+              />
+            ) : null}
+          </View>
         ) : null}
-        {method === "manual" &&
-        sell.eligible.length === 0 &&
-        !loading &&
-        !sell.query.error
-          ? errorInfo(
-              i18n.t(
-                translateKey(en.equb.draw.noEligiblePositionsForThisRound),
-              ),
-            )
-          : null}
-
-        {method !== "manual" && buyer
-          ? info(
-              `${i18n.t(translateKey(en.equb.draw.buyer))}: #${buyer.positionNumber} · ${holders(buyer)}`,
-            )
-          : null}
-        {method === "order" && !loading && !buyer
-          ? errorInfo(
-              i18n.t(
-                translateKey(en.equb.draw.noRegisteredBuyerHasPaidThisRoundYet),
-              ),
-            )
-          : null}
-        {method === "spin" && !loading && !buyer && sell.ready.length < 2
-          ? errorInfo(
-              i18n.t(
-                translateKey(
-                  en.equb.draw
-                    .aSpinNeedsAtLeastTwoRegisteredBuyersWhoHavePaidThisRound,
-                ),
-              ),
-            )
-          : null}
 
         {price ? (
           info(
             `${i18n.t(translateKey(en.equb.draw.salePrice))}: ${formatCurrency(price, currency)}`,
           )
         ) : (
-          <TextInput
-            label={i18n.t(translateKey(en.equb.draw.salePriceCurrency), {
-              currency,
-            })}
-            mode={textInputMode.OUTLINE}
-            keyboardType="decimal-pad"
-            value={amount}
-            onChangeText={setAmount}
-          />
+          <View style={styles.priceInput}>
+            <TextInput
+              label={i18n.t(translateKey(en.equb.draw.salePriceCurrency), {
+                currency,
+              })}
+              mode={textInputMode.OUTLINE}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+            />
+          </View>
         )}
+        {info(i18n.t(translateKey(en.equb.draw.salePriceHint)))}
         <TextArea
           label={translateKey(en.equb.draw.notesOptional)}
           mode={textInputMode.OUTLINE}
+          minRows={3}
           maxLength={1000}
           value={notes}
           onChangeText={setNotes}
@@ -331,21 +518,25 @@ export function SellRoundScreen({
             {error}
           </Text>
         ) : null}
+      </ScrollView>
 
-        {method === "spin" ? (
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        {method === "spin" && !buyer ? (
           <Button
-            title={
-              buyer
-                ? translateKey(en.equb.draw.spinAgain)
-                : translateKey(en.equb.draw.spinForBuyer)
-            }
+            title={translateKey(en.equb.draw.spinForBuyer)}
             onPress={() => setSpinOpen(true)}
             disabled={saving || sell.ready.length < 2}
-            mode={buttonMode.OUTLINE}
-            textColor={colors.primary}
+            style={{ marginBottom: 0 }}
           />
-        ) : null}
-        {method !== "spin" || buyer ? (
+        ) : (
           <Button
             title={
               saving
@@ -355,9 +546,10 @@ export function SellRoundScreen({
             onPress={requestSaleConfirmation}
             loading={saving}
             disabled={saving || !buyer}
+            style={{ marginBottom: 0 }}
           />
-        ) : null}
-      </ScrollView>
+        )}
+      </View>
 
       <BuyerSpinDialog
         visible={spinOpen}
@@ -376,11 +568,64 @@ export function SellRoundScreen({
 const styles = StyleSheet.create({
   content: {
     padding: 16,
-    paddingBottom: 32,
-    gap: 12,
+    paddingBottom: 20,
+    gap: 10,
+  },
+  field: { gap: 4 },
+  buyerPressable: { width: "100%" },
+  priceInput: { marginTop: -6 },
+  label: {
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  segment: {
+    flexDirection: "row",
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 3,
+    gap: 3,
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+  },
+  segmentText: { fontSize: scale(11.5) },
+  buyerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  buyerText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   error: { fontSize: scale(12) },
   errorBanner: { borderRadius: 12, padding: 12 },
-  loadError: { borderRadius: 12, padding: 12, gap: 8 },
+  loadError: { borderRadius: 14, padding: 14, gap: 8 },
   errorTitle: { fontFamily: "PlusJakartaSansSemiBold" },
 });

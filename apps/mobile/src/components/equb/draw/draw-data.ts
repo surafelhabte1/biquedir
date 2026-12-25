@@ -56,6 +56,13 @@ export const registerBuyRequest = (
     data: { roundNo: round, positionNumber: position.positionNumber, memberId: position.memberId },
   });
 
+export const cancelBuyRequest = (scope: DrawScope, requestId: string) =>
+  apiRequest(`${cyclePath(scope)}/payouts/buy-requests/${requestId}/cancel`, {
+    method: "POST",
+    // The API rejects a POST without a JSON content type, so send an empty body.
+    data: {},
+  });
+
 export const sellRoundForIncome = (
   scope: DrawScope,
   round: number,

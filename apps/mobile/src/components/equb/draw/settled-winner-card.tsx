@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { formatEtb } from "../setup/types";
+import { toneColors } from "@/src/components/ui/design-kit";
 import type { RoundWinner } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -16,29 +17,44 @@ export function SettledWinnerCard({
   winner: RoundWinner;
   roundLabel: string;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const gold = toneColors(theme, "warning");
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
+        { backgroundColor: colors.primary, borderColor: colors.primary },
       ]}
     >
-      <View style={[styles.position, { backgroundColor: colors.primary }]}>
-        <Text disableTranslation style={[styles.positionText, { color: colors.onPrimary }]}>
-          {winner.positionNumber}
+      <View
+        style={[styles.position, { backgroundColor: "rgba(255,255,255,0.18)" }]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.positionText, { color: colors.onPrimary }]}
+        >
+          #{winner.positionNumber}
         </Text>
       </View>
       <View style={styles.copy}>
-        <Text disableTranslation style={[styles.name, { color: colors.onSurface }]}>
+        <Text
+          disableTranslation
+          style={[styles.name, { color: colors.onPrimary }]}
+        >
           {winner.memberName}
         </Text>
-        <Text disableTranslation style={[styles.meta, { color: colors.onSurfaceVariant }]}>
+        <Text
+          disableTranslation
+          style={[styles.meta, { color: colors.onPrimary, opacity: 0.85 }]}
+        >
           {translateKey(en.equb.draw.winner)} {roundLabel}
           {winner.amount ? ` · ${formatEtb(winner.amount)}` : ""}
         </Text>
       </View>
-      <Trophy size={20} color={colors.primary} />
+      <View style={[styles.trophy, { backgroundColor: gold.bg }]}>
+        <Trophy size={20} color={gold.fg} />
+      </View>
     </View>
   );
 }
@@ -49,8 +65,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 18,
+    padding: 14,
   },
   position: {
     width: 44,
@@ -64,6 +80,13 @@ const styles = StyleSheet.create({
     fontFamily: "PlusJakartaSansBold",
   },
   copy: { flex: 1, gap: 2 },
+  trophy: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   name: {
     fontSize: scale(13),
     fontFamily: "PlusJakartaSansBold",

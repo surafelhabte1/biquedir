@@ -24,7 +24,10 @@ type DrawOverview = {
   winners: Map<number, RoundWinner>;
 };
 
-async function loadOverview(scope: DrawScope, upfront: boolean): Promise<DrawOverview> {
+async function loadOverview(
+  scope: DrawScope,
+  upfront: boolean,
+): Promise<DrawOverview> {
   const history = await fetchPayoutHistory(scope);
   let rounds: DrawRound[];
   let positionCount: number;
@@ -32,11 +35,17 @@ async function loadOverview(scope: DrawScope, upfront: boolean): Promise<DrawOve
   if (upfront) {
     // UPFRONT draws one turn per position, not per savings round.
     const positions = await fetchEligiblePositions(scope, 1);
-    rounds = positions.map((_, i) => ({ roundNo: i + 1, label: `Turn ${i + 1}` }));
+    rounds = positions.map((_, i) => ({
+      roundNo: i + 1,
+      label: `Turn ${i + 1}`,
+    }));
     positionCount = positions.length;
   } else {
     const collection = await fetchCollectionRounds(scope);
-    rounds = collection.rounds.map((r) => ({ roundNo: r.roundNo, label: r.label }));
+    rounds = collection.rounds.map((r) => ({
+      roundNo: r.roundNo,
+      label: `Round ${r.roundNo}`,
+    }));
     currentRound = collection.rounds.find((r) => r.isCurrent)?.roundNo;
     positionCount = collection.positionCount;
   }
@@ -57,7 +66,11 @@ async function loadOverview(scope: DrawScope, upfront: boolean): Promise<DrawOve
   return { rounds, positionCount, currentRound, winners };
 }
 
-export function useDrawState(scope: DrawScope, drawMode: DrawMode, canManage: boolean) {
+export function useDrawState(
+  scope: DrawScope,
+  drawMode: DrawMode,
+  canManage: boolean,
+) {
   const upfront = drawMode === "UPFRONT";
   const queryClient = useQueryClient();
   const poll = canManage ? false : MEMBER_POLL_MS;
@@ -76,6 +89,9 @@ export function useDrawState(scope: DrawScope, drawMode: DrawMode, canManage: bo
   );
   const positionCount = overview.data?.positionCount ?? 0;
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  // False until the round to show has been picked from the loaded overview,
+  // so the screen does not flash a "no round" view first.
+  const [roundReady, setRoundReady] = useState(false);
 
   // Pick the round to show. PER_ROUND stays on the round in view (even once
   // drawn) and otherwise opens the current or first undrawn round; UPFRONT
@@ -83,6 +99,7 @@ export function useDrawState(scope: DrawScope, drawMode: DrawMode, canManage: bo
   useEffect(() => {
     if (!overview.data) return;
     const undrawn = rounds.filter((r) => !winners.has(r.roundNo));
+    setRoundReady(true);
     if (upfront) {
       setSelectedRound(undrawn[0]?.roundNo ?? null);
       return;
@@ -107,19 +124,27 @@ export function useDrawState(scope: DrawScope, drawMode: DrawMode, canManage: bo
     () => (selectedRound === null ? [] : (eligibleQuery.data ?? [])),
     [eligibleQuery.data, selectedRound],
   );
-  const eligible = useMemo(() => positions.filter((p) => p.isEligible), [positions]);
+  const eligible = useMemo(
+    () => positions.filter((p) => p.isEligible),
+    [positions],
+  );
 
   const isDrawnRound = selectedRound !== null && winners.has(selectedRound);
-  const settledWinner = selectedRound !== null ? winners.get(selectedRound) : undefined;
+  const settledWinner =
+    selectedRound !== null ? winners.get(selectedRound) : undefined;
   const drawnCount = rounds.filter((r) => winners.has(r.roundNo)).length;
   // Finished means every active position has won, not just every round opened so far.
   const allDrawn = upfront
     ? rounds.length > 0 && drawnCount >= rounds.length
     : positionCount > 0 && winners.size >= positionCount;
   const noRoundOpen = !upfront && rounds.length === 0;
-  const hasDrawableRound = !upfront && rounds.some((r) => !winners.has(r.roundNo));
+  const hasDrawableRound =
+    !upfront && rounds.some((r) => !winners.has(r.roundNo));
   const nobodyPaidYet =
-    selectedRound !== null && !isDrawnRound && eligible.length === 0 && positions.length > 0;
+    selectedRound !== null &&
+    !isDrawnRound &&
+    eligible.length === 0 &&
+    positions.length > 0;
 
   const roundLabel = (no: number | null) =>
     no === null
@@ -163,7 +188,8 @@ export function useDrawState(scope: DrawScope, drawMode: DrawMode, canManage: bo
       label: `${r.label}${winners.has(r.roundNo) ? " — drawn" : ""}`,
     }));
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: drawQueryKey(scope) });
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: drawQueryKey(scope) });
 
   return {
     upfront,
@@ -171,6 +197,7 @@ export function useDrawState(scope: DrawScope, drawMode: DrawMode, canManage: bo
     eligibleQuery,
     selectedRound,
     setSelectedRound,
+    roundReady,
     positions,
     eligible,
     isDrawnRound,

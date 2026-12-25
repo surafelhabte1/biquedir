@@ -12,13 +12,23 @@ import Svg, {
   Polygon,
   Text as SvgText,
 } from "react-native-svg";
-import { segmentColor, type EligiblePosition } from "./types";
+import { type EligiblePosition } from "./types";
 import { scale } from "react-native-size-matters";
 
 export type HubState =
-  | { kind: "spin"; label: string }
+  | { kind: "spin"; label: string; round: number | null }
   | { kind: "spinning" }
   | { kind: "round"; round: number | null };
+
+// Alternating primary shades, so neighbouring slices always read apart.
+const SEGMENT_SHADES = ["#087EA4", "#3FA6C8", "#06607E", "#7CC4DD"];
+const HUB_NAVY = "#17324D";
+
+function segmentShade(index: number, count: number) {
+  // An odd count would put two equal shades side by side where the ring closes.
+  if (count % 2 === 1 && index === count - 1) return SEGMENT_SHADES[1]!;
+  return SEGMENT_SHADES[index % 2 === 0 ? 0 : 1]!;
+}
 
 function slicePath(index: number, count: number, radius: number) {
   const seg = (2 * Math.PI) / count;
@@ -65,7 +75,7 @@ const WheelFace = memo(function WheelFace({
         ) : count === 1 ? (
           <Circle
             r={radius}
-            fill={segmentColor(0, 1)}
+            fill={SEGMENT_SHADES[0]}
             stroke="#ffffff"
             strokeWidth={winnerIndex === 0 ? 4 : 1}
           />
@@ -74,9 +84,13 @@ const WheelFace = memo(function WheelFace({
             <Path
               key={entry.cycleParticipationId}
               d={slicePath(i, count, radius)}
-              fill={segmentColor(i, count)}
-              stroke={winnerIndex === i ? "#ffffff" : "rgba(255,255,255,0.15)"}
-              strokeWidth={winnerIndex === i ? 4 : 1}
+              fill={
+                winnerIndex !== null && winnerIndex !== i
+                  ? SEGMENT_SHADES[3]
+                  : segmentShade(i, count)
+              }
+              stroke="#ffffff"
+              strokeWidth={winnerIndex === i ? 4 : 1.5}
             />
           ))
         )}
@@ -93,7 +107,7 @@ const WheelFace = memo(function WheelFace({
                 fontWeight={isWinner ? "700" : "600"}
                 textAnchor="middle"
               >
-                {String(entry.positionNumber)}
+                {`#${entry.positionNumber}`}
               </SvgText>
             </G>
           );
@@ -119,7 +133,7 @@ export function SpinWheel({
   size: number;
 }) {
   const { colors } = useTheme();
-  const hubSize = Math.max(72, size * 0.22);
+  const hubSize = Math.max(84, size * 0.27);
   const pointer = size * 0.035;
   const spin = rotation.interpolate({
     inputRange: [0, 360],
@@ -143,17 +157,17 @@ export function SpinWheel({
         <Circle
           cx={size / 2}
           cy={size / 2}
-          r={size / 2 - 12}
+          r={size / 2 - 17}
           fill="none"
-          stroke={colors.primary}
-          strokeOpacity={0.12}
+          stroke={colors.primaryContainer}
           strokeWidth={6}
         />
         <Polygon
-          points={`${size / 2},${20 + pointer} ${size / 2 - pointer},8 ${size / 2 + pointer},8`}
-          fill={entries.length === 0 ? "#9ca3af" : colors.primary}
+          points={`${size / 2},${24 + pointer} ${size / 2 - pointer},4 ${size / 2 + pointer},4`}
+          fill={entries.length === 0 ? "#9ca3af" : HUB_NAVY}
           stroke="#ffffff"
-          strokeWidth={2}
+          strokeWidth={2.5}
+          strokeLinejoin="round"
         />
       </Svg>
 
@@ -172,42 +186,30 @@ export function SpinWheel({
               width: hubSize,
               height: hubSize,
               borderRadius: hubSize / 2,
-              borderColor: colors.primary,
-              backgroundColor: colors.surface,
+              borderColor: "#ffffff",
+              backgroundColor: HUB_NAVY,
             },
           ]}
         >
           {hub.kind === "spin" ? (
-            <Text
-              disableTranslation
-              style={[styles.hubAction, { color: colors.primary }]}
-            >
-              {hub.label}
-            </Text>
+            <>
+              <Text disableTranslation style={styles.hubAction}>
+                {translateKey(en.equb.draw.tap, "equb.draw.tap")}
+              </Text>
+              <Text disableTranslation style={styles.hubSub}>
+                {translateKey(en.equb.draw.toDraw)}
+              </Text>
+            </>
           ) : hub.kind === "spinning" ? (
-            <Text
-              disableTranslation
-              style={[styles.hubAction, { color: colors.primary }]}
-            >
+            <Text disableTranslation style={styles.hubAction}>
               ···
             </Text>
           ) : (
             <>
-              <Text
-                disableTranslation
-                style={[styles.hubCaption, { color: colors.onSurfaceVariant }]}
-              >
+              <Text disableTranslation style={styles.hubCaption}>
                 {translateKey(en.equb.round)}
               </Text>
-              <Text
-                disableTranslation
-                style={[
-                  styles.hubRound,
-                  {
-                    color: hub.round ? colors.primary : colors.onSurfaceVariant,
-                  },
-                ]}
-              >
+              <Text disableTranslation style={styles.hubRound}>
                 {hub.round ? String(hub.round) : "—"}
               </Text>
             </>
@@ -226,20 +228,30 @@ const styles = StyleSheet.create({
   hub: {
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
+    borderWidth: 4,
     borderStyle: "solid",
-    elevation: 3,
+    elevation: 5,
   },
   hubAction: {
-    fontSize: scale(18),
+    color: "#ffffff",
+    fontSize: scale(19),
+    lineHeight: scale(24),
     fontFamily: "PlusJakartaSansBold",
-    letterSpacing: 1,
   },
   hubCaption: {
+    color: "rgba(255,255,255,0.72)",
+    fontSize: scale(9),
+    fontFamily: "PlusJakartaSansBold",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  hubSub: {
+    color: "rgba(255,255,255,0.72)",
     fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
+    fontFamily: "PlusJakartaSansMedium",
   },
   hubRound: {
+    color: "#ffffff",
     fontSize: scale(24),
     fontFamily: "PlusJakartaSansBold",
   },
