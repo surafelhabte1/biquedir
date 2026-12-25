@@ -511,6 +511,16 @@ export class EqubWorkspaceController {
   ) {
     return this.service.closeout(fromNodeHeaders(r.headers), t, w, c);
   }
+  @Post(":workspaceId/cycles/:cycleId/finish/code")
+  @Header("Cache-Control", "no-store")
+  requestFinishCode(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.requestFinishCode(fromNodeHeaders(r.headers), t, w, c);
+  }
   @Post(":workspaceId/cycles/:cycleId/finish")
   @Header("Cache-Control", "no-store")
   finish(
@@ -518,8 +528,9 @@ export class EqubWorkspaceController {
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
+    @Body() body: unknown,
   ) {
-    return this.service.finish(fromNodeHeaders(r.headers), t, w, c);
+    return this.service.finish(fromNodeHeaders(r.headers), t, w, c, body);
   }
   @Get(":workspaceId/cycles/:cycleId/reconciliation")
   @Header("Cache-Control", "no-store")

@@ -1,3 +1,4 @@
+import { consumeFinishOtp, requestFinishOtp, verifyFinishOtp } from "./finish-otp.js";
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import { addisCalendarDate } from "../../bootstrap/time.js";
@@ -1498,13 +1499,34 @@ export class EqubWorkspaceService {
       },
     );
   }
-  finish(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+  /** Sends the officer finishing the cycle a six-digit code to confirm the close. */
+  requestFinishCode(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(
       headers,
       tenantId,
       "EQUB_CYCLE_ACTIVATE",
       workspaceId,
       async (tx, tenant, actor) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        if (cycle.lifecycleStatus !== "ACTIVE")
+          throw new ConflictException("Only an active cycle can be finished.");
+        const state = await this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
+        if (!state.canFinish)
+          throw new ConflictException("Every round must be drawn and paid out, all contributions settled, the money check recorded, and any positive net income distributed before closing.");
+        const user = await tx.platformUserAccount.findUnique({ where: { userId: actor }, select: { phone: true } });
+        return requestFinishOtp(cycleId, actor, user?.phone ?? null);
+      },
+    );
+  }
+  async finish(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input?: unknown) {
+    let otpId: string | undefined;
+    const result = await this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_ACTIVATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        otpId = await verifyFinishOtp(cycleId, actor, (input as { code?: unknown } | undefined)?.code);
         // Serialize against draws, payouts and payments racing the close.
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
@@ -1534,6 +1556,8 @@ export class EqubWorkspaceService {
         return this.cycle(tx, tenant, workspaceId, cycleId);
       },
     );
+    if (otpId) await consumeFinishOtp(otpId);
+    return result;
   }
   /** An officer asks the platform administrator to open the next cycle. Allowed only
    *  once the current cycle is finished and no earlier request is still pending. */
