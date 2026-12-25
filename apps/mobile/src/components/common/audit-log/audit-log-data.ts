@@ -12,7 +12,9 @@ export function useAuditEvents(scope: AuditScope, enabled = true) {
   return useQuery({
     queryKey: auditEventsQueryKey(scope),
     queryFn: async () => {
-      const events = await apiRequest<AuditLogEntry[] | null>(auditEventsPath(scope));
+      const events = await apiRequest<AuditLogEntry[] | null>(
+        auditEventsPath(scope),
+      );
       return [...(events ?? [])].sort((left, right) =>
         right.occurredAt.localeCompare(left.occurredAt),
       );

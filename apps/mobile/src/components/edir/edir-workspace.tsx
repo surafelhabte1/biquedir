@@ -134,9 +134,9 @@ export function EdirWorkspaceRoute({
     memberCapacity.activeCount >= memberCapacity.maximum;
   const canRegisterMember = Boolean(
     data?.workspace?.status === "ACTIVE" &&
-      data.actions?.register &&
-      (data.actions.findPerson || data.actions.createPerson) &&
-      !memberLimitReached,
+    data.actions?.register &&
+    (data.actions.findPerson || data.actions.createPerson) &&
+    !memberLimitReached,
   );
   const headerActions = getWorkspaceHeaderActions({
     selectedTab,
@@ -152,6 +152,14 @@ export function EdirWorkspaceRoute({
       ? recordMemberEventAction
       : undefined,
     onRecordFinancialEntry: recordFinancialEntryAction,
+    onAddBylaw:
+      data?.workspace?.workspaceId && data.actions?.configure
+        ? () =>
+            router.push({
+              pathname: "/edir/bylaw-form",
+              params: { mode: "add" },
+            })
+        : undefined,
   });
 
   return (
@@ -161,6 +169,11 @@ export function EdirWorkspaceRoute({
           title={title ?? tenant?.name ?? "EDIR"}
           showBackIcon={showBackIcon}
           actions={headerActions}
+          workspace={
+            !showBackIcon && !title
+              ? { name: tenant?.name ?? "EDIR", role: tenant?.role }
+              : undefined
+          }
         />
       )}
       {isLoading ? (

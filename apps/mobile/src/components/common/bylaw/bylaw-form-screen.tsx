@@ -4,29 +4,35 @@ import {
   WorkspaceLoading,
   WorkspaceMessage,
 } from "@/src/components/common/workspace-components";
-import { DateField } from "@/src/components/edir/date-field";
 import {
-  FormWrapper,
-  type FieldConfig,
-} from "@/src/components/forms/form-wrapper";
-import Button, { buttonMode } from "@/src/components/ui/button";
-import {
-  TextArea,
-  TextInput,
-  textInputMode,
-} from "@/src/components/ui/text-inputs";
+  BoxDate,
+  BoxInput,
+  FormField,
+} from "@/src/components/equb/setup/setup-ui";
+import Button from "@/src/components/ui/button";
+import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import {
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
+import { useTenantStore } from "@/src/store/tenant.store";
 import Toast from "@/src/utils/toast";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { View } from "react-native";
+import { Trash2, X } from "lucide-react-native";
+import { useState, type ReactNode } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useTheme } from "react-native-paper";
-import { z } from "zod";
-import { ArticlesField, SubArticlesField } from "./bylaw-article-fields";
+import { scale } from "react-native-size-matters";
+import { AddArticleButton, ArticleEditor } from "./bylaw-article-fields";
+import { DeleteBylawsDialog, randomPhrase } from "./delete-bylaws-dialog";
 import {
   useCurrentBylaw,
   useInvalidateBylaw,
@@ -37,57 +43,23 @@ import {
   bylawBasePath,
   draftSubsToBody,
   emptyDraftArticle,
+  renumberSubs,
   todayDate,
+  parsePreamble,
   type BylawArticle,
+  type BylawDocument,
   type DraftArticle,
-  type DraftSub,
 } from "./types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import i18n from "@/i18n";
 
-export type BylawFormMode = "create" | "add" | "edit";
+export type BylawFormMode = "create" | "add" | "edit" | "document";
 
-type CreateValues = {
-  title: string;
-  effectiveFrom: string;
-  preamble: string;
-  articles: DraftArticle[];
-};
+const tr = (key: string, options?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), options);
 
-type ArticleValues = {
-  title: string;
-  subs: DraftSub[];
-};
-
-const createSchema = z.object({
-  title: z.string().trim().min(1, translateKey(en.bylaws.enterADocumentTitle)),
-  effectiveFrom: z.string(),
-  preamble: z.string(),
-  articles: z
-    .array(z.custom<DraftArticle>())
-    .min(1, translateKey(en.bylaws.addAtLeastOneArticle))
-    .refine(
-      (articles) => articles.every((article) => article.title.trim()),
-      translateKey(en.bylaws.everyArticleNeedsATitle),
-    ),
-});
-
-const articleSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, translateKey(en.bylaws.articleTitleIsRequired)),
-  subs: z.array(z.custom<DraftSub>()),
-});
-
-function Shell({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function Shell({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -97,6 +69,70 @@ function Shell({
   );
 }
 
+/** Close (X) header, scrollable body and a pinned primary button. */
+function FormLayout({
+  title,
+  buttonTitle,
+  saving,
+  onSubmit,
+  footerExtra,
+  children,
+}: {
+  title: string;
+  buttonTitle: string;
+  saving: boolean;
+  onSubmit: () => void;
+  footerExtra?: ReactNode;
+  children: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Header
+        title={title}
+        showBackIcon
+        backIcon={() => <X size={22} color={colors.onPrimary} />}
+      />
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          <Button
+            title={buttonTitle}
+            onPress={onSubmit}
+            loading={saving}
+            disabled={saving}
+            style={{ marginBottom: 0 }}
+          />
+          {footerExtra}
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const renumberArticles = (articles: DraftArticle[]) =>
+  articles.map((item, index) => {
+    const number = String(index + 1);
+    return { ...item, number, subs: renumberSubs(number, item.subs) };
+  });
+
 function CreateBylawForm({
   scope,
   onDone,
@@ -104,45 +140,30 @@ function CreateBylawForm({
   scope: BylawScope;
   onDone: () => Promise<void>;
 }) {
-  const [saving, setSaving] = useState(false);
   const isEdir = scope.product === "edir";
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [title, setTitle] = useState("");
+  const [effectiveFrom, setEffectiveFrom] = useState(todayDate());
+  const [preamble, setPreamble] = useState("");
+  const [articles, setArticles] = useState<DraftArticle[]>([
+    emptyDraftArticle("1"),
+  ]);
 
-  const fields: FieldConfig<CreateValues>[] = [
-    {
-      name: "title",
-      element: TextInput,
-      props: {
-        label: translateKey(en.bylaws.documentTitle),
-        placeholder: isEdir
-          ? translateKey(en.bylaws.bylawsOfEdir)
-          : translateKey(en.bylaws.bylawsOfEqub),
-        mode: textInputMode.OUTLINE,
-        maxLength: 300,
-      },
-    },
-    {
-      name: "effectiveFrom",
-      element: DateField,
-      props: { label: translateKey(en.bylaws.effectiveDate) },
-    },
-    ...(isEdir
-      ? [
-          {
-            name: "preamble" as const,
-            element: TextArea,
-            props: {
-              label: translateKey(en.bylaws.preamble),
-              placeholder: translateKey(en.bylaws.preamblePlaceholder),
-              mode: textInputMode.OUTLINE,
-              numberOfLines: 3,
-            },
-          },
-        ]
-      : []),
-    { name: "articles", element: ArticlesField },
-  ];
+  const titleError =
+    submitted && !title.trim()
+      ? translateKey(en.bylaws.enterADocumentTitle)
+      : undefined;
+  const articleTitleError = (article: DraftArticle) =>
+    submitted && !article.title.trim()
+      ? translateKey(en.bylaws.articleTitleIsRequired)
+      : undefined;
 
-  async function publish(values: CreateValues) {
+  async function publish() {
+    setSubmitted(true);
+    if (!title.trim() || articles.some((article) => !article.title.trim())) {
+      return;
+    }
     setSaving(true);
     try {
       await apiRequest(
@@ -150,12 +171,12 @@ function CreateBylawForm({
         {
           method: "POST",
           data: {
-            title: values.title.trim(),
-            effectiveFrom: values.effectiveFrom || undefined,
-            preamble: values.preamble.trim()
-              ? { plainText: values.preamble.trim() }
+            title: title.trim(),
+            effectiveFrom: effectiveFrom || undefined,
+            preamble: preamble.trim()
+              ? { plainText: preamble.trim() }
               : undefined,
-            articles: values.articles.map((article) => ({
+            articles: articles.map((article) => ({
               articleNumber: article.number,
               title: article.title.trim(),
               body: draftSubsToBody(article.subs),
@@ -176,23 +197,219 @@ function CreateBylawForm({
   }
 
   return (
-    <FormWrapper<CreateValues>
-      headerTitle={i18n.t(translateKey(en.bylaws.addBylaws))}
-      defaultValues={{
-        title: "",
-        effectiveFrom: todayDate(),
-        preamble: "",
-        articles: [emptyDraftArticle("1")],
-      }}
-      schema={createSchema}
-      fields={fields}
-      buttonTitle={i18n.t(translateKey(en.bylaws.publish))}
-      loading={saving}
-      disabled={saving}
-      onSubmit={(values) => void publish(values)}
-      onSuccess={() => {}}
-      onError={() => {}}
-    />
+    <FormLayout
+      title={tr(en.bylaws.addBylaws)}
+      buttonTitle={tr(en.bylaws.publish)}
+      saving={saving}
+      onSubmit={() => void publish()}
+    >
+      <FormField label={tr(en.bylaws.documentTitle)} error={titleError}>
+        <BoxInput
+          value={title}
+          onChangeText={setTitle}
+          maxLength={300}
+          error={Boolean(titleError)}
+          placeholder={
+            isEdir ? tr(en.bylaws.bylawsOfEdir) : tr(en.bylaws.bylawsOfEqub)
+          }
+        />
+      </FormField>
+      <FormField label={tr(en.bylaws.effectiveDate)}>
+        <BoxDate
+          label={tr(en.bylaws.effectiveDate)}
+          value={effectiveFrom}
+          onChange={setEffectiveFrom}
+        />
+      </FormField>
+      {isEdir ? (
+        <FormField label={tr(en.bylaws.preamble)}>
+          <BoxInput
+            multiline
+            value={preamble}
+            onChangeText={setPreamble}
+            placeholder={tr(en.bylaws.preamblePlaceholder)}
+          />
+        </FormField>
+      ) : null}
+
+      {articles.map((article) => (
+        <ArticleEditor
+          key={article.id}
+          article={article}
+          titleError={articleTitleError(article)}
+          onChange={(next) =>
+            setArticles((current) =>
+              current.map((item) => (item.id === article.id ? next : item)),
+            )
+          }
+          onRemove={
+            articles.length > 1
+              ? () =>
+                  setArticles((current) =>
+                    renumberArticles(
+                      current.filter((item) => item.id !== article.id),
+                    ),
+                  )
+              : undefined
+          }
+        />
+      ))}
+      <AddArticleButton
+        onPress={() =>
+          setArticles((current) => [
+            ...current,
+            emptyDraftArticle(String(current.length + 1)),
+          ])
+        }
+      />
+    </FormLayout>
+  );
+}
+
+function DocumentForm({
+  scope,
+  document,
+  onDone,
+}: {
+  scope: BylawScope;
+  document: BylawDocument;
+  onDone: () => Promise<void>;
+}) {
+  const isEdir = scope.product === "edir";
+  const initialPreamble = parsePreamble(document.preamble);
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [title, setTitle] = useState(document.title);
+  const [preamble, setPreamble] = useState(initialPreamble);
+  const [deleting, setDeleting] = useState(false);
+  const [phrase, setPhrase] = useState<string | null>(null);
+  const { colors } = useTheme();
+  const isChairperson =
+    useTenantStore((state) => state.tenant?.role)?.toUpperCase() ===
+    "CHAIRPERSON";
+  const titleError =
+    submitted && title.trim().length < 2
+      ? translateKey(en.bylaws.enterADocumentTitle)
+      : undefined;
+
+  async function deleteDocument() {
+    setDeleting(true);
+    try {
+      await apiRequest(
+        bylawBasePath(scope.product, scope.tenantId, scope.workspaceId),
+        { method: "DELETE" },
+      );
+      setPhrase(null);
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.bylaws.bylawsDeleted),
+      });
+      await onDone();
+    } catch {
+      // apiRequest's interceptor already surfaces the error toast.
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function save() {
+    setSubmitted(true);
+    if (title.trim().length < 2) return;
+    const preambleChanged =
+      isEdir && preamble.trim() !== initialPreamble.trim();
+    setSaving(true);
+    try {
+      await apiRequest(
+        `${bylawBasePath(scope.product, scope.tenantId, scope.workspaceId)}/preamble`,
+        {
+          method: "PATCH",
+          data: {
+            title: title.trim(),
+            ...(preambleChanged
+              ? {
+                  preamble: preamble.trim()
+                    ? { plainText: preamble.trim() }
+                    : null,
+                }
+              : {}),
+          },
+        },
+      );
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.bylaws.documentUpdated),
+        text2: preambleChanged
+          ? translateKey(en.bylaws.aNewBylawVersionWasCreated)
+          : undefined,
+      });
+      await onDone();
+    } catch {
+      // apiRequest's interceptor already surfaces the error toast.
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <FormLayout
+      title={tr(en.bylaws.editDocument)}
+      buttonTitle={tr(en.common.save)}
+      saving={saving || deleting}
+      onSubmit={() => void save()}
+      footerExtra={
+        isChairperson ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={saving || deleting}
+            onPress={() => setPhrase(randomPhrase())}
+            style={[
+              styles.deleteButton,
+              {
+                borderColor: colors.error,
+                opacity: saving || deleting ? 0.5 : 1,
+              },
+            ]}
+          >
+            <Trash2 size={15} color={colors.error} />
+            <Text
+              disableTranslation
+              style={[styles.deleteText, { color: colors.error }]}
+            >
+              {tr(en.bylaws.deleteBylaws)}
+            </Text>
+          </Pressable>
+        ) : undefined
+      }
+    >
+      <FormField label={tr(en.bylaws.documentTitle)} error={titleError}>
+        <BoxInput
+          value={title}
+          onChangeText={setTitle}
+          maxLength={200}
+          error={Boolean(titleError)}
+        />
+      </FormField>
+      {isEdir ? (
+        <FormField
+          label={tr(en.bylaws.preamble)}
+          hint={tr(en.bylaws.preambleChangeCreatesVersion)}
+        >
+          <BoxInput
+            multiline
+            value={preamble}
+            onChangeText={setPreamble}
+            placeholder={tr(en.bylaws.preamblePlaceholder)}
+          />
+        </FormField>
+      ) : null}
+      <DeleteBylawsDialog
+        visible={phrase !== null}
+        phrase={phrase ?? ""}
+        loading={deleting}
+        onCancel={() => setPhrase(null)}
+        onConfirm={() => void deleteDocument()}
+      />
+    </FormLayout>
   );
 }
 
@@ -209,37 +426,25 @@ function ArticleForm({
   canRemove: boolean;
   onDone: () => Promise<void>;
 }) {
-  const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [draft, setDraft] = useState<DraftArticle>(() =>
+    article ? articleToDraft(article) : emptyDraftArticle(nextNumber),
+  );
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
   );
   const openModal = useModalStore((state) => state.openModal);
   const base = bylawBasePath(scope.product, scope.tenantId, scope.workspaceId);
-  const draft = useMemo(
-    () => (article ? articleToDraft(article) : emptyDraftArticle(nextNumber)),
-    [article, nextNumber],
-  );
   const isEdit = Boolean(article);
+  const titleError =
+    submitted && !draft.title.trim()
+      ? translateKey(en.bylaws.articleTitleIsRequired)
+      : undefined;
 
-  const fields: FieldConfig<ArticleValues>[] = [
-    {
-      name: "title",
-      element: TextInput,
-      props: {
-        label: i18n.t(translateKey(en.bylaws.articleTitle)),
-        mode: textInputMode.OUTLINE,
-        maxLength: 300,
-      },
-    },
-    {
-      name: "subs",
-      element: SubArticlesField,
-      props: { articleNumber: draft.number },
-    },
-  ];
-
-  async function save(values: ArticleValues) {
+  async function save() {
+    setSubmitted(true);
+    if (!draft.title.trim()) return;
     setSaving(true);
     try {
       if (article) {
@@ -248,8 +453,8 @@ function ArticleForm({
           {
             method: "PATCH",
             data: {
-              title: values.title.trim(),
-              body: draftSubsToBody(values.subs),
+              title: draft.title.trim(),
+              body: draftSubsToBody(draft.subs),
             },
           },
         );
@@ -258,8 +463,8 @@ function ArticleForm({
           method: "POST",
           data: {
             articleNumber: draft.number,
-            title: values.title.trim(),
-            body: draftSubsToBody(values.subs),
+            title: draft.title.trim(),
+            body: draftSubsToBody(draft.subs),
           },
         });
       }
@@ -317,35 +522,21 @@ function ArticleForm({
   }
 
   return (
-    <FormWrapper<ArticleValues>
-      headerTitle={`${isEdit ? i18n.t(translateKey(en.common.edit)) : i18n.t(translateKey(en.common.add))} ${i18n.t(translateKey(en.bylaws.article))} ${draft.number}`}
-      defaultValues={{ title: draft.title, subs: draft.subs }}
-      schema={articleSchema}
-      fields={fields}
-      buttonTitle={
-        isEdit
-          ? i18n.t(translateKey(en.common.save))
-          : i18n.t(translateKey(en.bylaws.addArticle))
-      }
-      loading={saving}
-      disabled={saving}
-      onSubmit={(values) => void save(values)}
-      onSuccess={() => {}}
-      onError={() => {}}
-      bottomElement={
-        isEdit && canRemove ? (
-          <Button
-            title={i18n.t(translateKey(en.bylaws.removeArticle))}
-            onPress={confirmRemove}
-            mode={buttonMode.OUTLINE}
-            tranparent
-            disabled={saving}
-            textColor={colors.error}
-            style={{ borderColor: colors.error }}
-          />
-        ) : undefined
-      }
-    />
+    <FormLayout
+      title={tr(isEdit ? en.bylaws.editArticleN : en.bylaws.addArticleN, {
+        number: draft.number,
+      })}
+      buttonTitle={isEdit ? tr(en.common.save) : tr(en.bylaws.addArticle)}
+      saving={saving}
+      onSubmit={() => void save()}
+    >
+      <ArticleEditor
+        article={draft}
+        onChange={setDraft}
+        titleError={titleError}
+        onRemove={isEdit && canRemove && !saving ? confirmRemove : undefined}
+      />
+    </FormLayout>
   );
 }
 
@@ -391,7 +582,7 @@ export function BylawFormScreen({
 
   const document = current.data ?? null;
 
-  if (mode === "create") {
+  if (mode === "create" || (mode === "add" && !document)) {
     if (document) {
       return (
         <Shell title={translateKey(en.common.bylaw)}>
@@ -405,6 +596,10 @@ export function BylawFormScreen({
       );
     }
     return <CreateBylawForm scope={scope} onDone={done} />;
+  }
+
+  if (mode === "document" && document) {
+    return <DocumentForm scope={scope} document={document} onDone={done} />;
   }
 
   const articles = document?.articles ?? [];
@@ -437,3 +632,25 @@ export function BylawFormScreen({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  deleteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    height: 42,
+  },
+  deleteText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  content: { padding: 12, paddingBottom: 16, gap: 8 },
+  footer: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 10,
+    borderTopWidth: 1,
+    gap: 8,
+  },
+});

@@ -6,68 +6,186 @@ import { comparisonFieldLabel, displayBeforeValue } from "./audit-format";
 import type { AuditComparison } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
-// Before / after values, stacked per field (a table is too wide on phones).
-export function AuditComparisonList({
+const tr = (key: string) => i18n.t(translateKey(key));
+
+function SectionCard({
   title,
-  rows,
-  emptyMessage,
+  children,
 }: {
   title: string;
-  rows: AuditComparison[];
-  emptyMessage?: string;
+  children: React.ReactNode;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.section}>
-      <Text disableTranslation style={[styles.title, { color: colors.onSurface }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <Text
+        disableTranslation
+        style={[styles.title, { color: colors.onSurface }]}
+      >
         {title}
       </Text>
-      {rows.length === 0 && emptyMessage ? (
-        <Text disableTranslation style={[styles.caption, { color: colors.onSurfaceVariant }]}>
-          {emptyMessage}
-        </Text>
-      ) : null}
-      {rows.map((row) => (
-        <View
-          key={row.field}
-          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}
-        >
-          <Text disableTranslation style={[styles.field, { color: colors.onSurface }]}>
-            {comparisonFieldLabel(row.field)}
-          </Text>
-          <View style={styles.values}>
-            <View style={[styles.value, { backgroundColor: colors.errorContainer }]}>
-              <Text disableTranslation style={[styles.label, { color: colors.onErrorContainer }]}>
-                {translateKey(en.common.before)}
-              </Text>
-              <Text disableTranslation style={[styles.text, { color: colors.onErrorContainer }]}>
-                {displayBeforeValue(row.before)}
-              </Text>
-            </View>
-            <View style={[styles.value, { backgroundColor: colors.secondaryContainer }]}>
-              <Text disableTranslation style={[styles.label, { color: colors.onSecondaryContainer }]}>
-                {translateKey(en.common.after)}
-              </Text>
-              <Text disableTranslation style={[styles.text, { color: colors.onSecondaryContainer }]}>
-                {row.after}
-              </Text>
-            </View>
-          </View>
-        </View>
-      ))}
+      {children}
     </View>
   );
 }
 
+/**
+ * Before / after values. "pairs" stacks a field label over a red (before) and
+ * green (after) pill; "table" lays short values out as Field | Before | After.
+ */
+export function AuditComparisonList({
+  title,
+  rows,
+  emptyMessage,
+  variant = "pairs",
+}: {
+  title: string;
+  rows: AuditComparison[];
+  emptyMessage?: string;
+  variant?: "pairs" | "table";
+}) {
+  const { colors } = useTheme();
+  const success = "#15803D";
+
+  return (
+    <SectionCard title={title}>
+      {rows.length === 0 && emptyMessage ? (
+        <Text
+          disableTranslation
+          style={[styles.caption, { color: colors.onSurfaceVariant }]}
+        >
+          {emptyMessage}
+        </Text>
+      ) : null}
+
+      {variant === "table" && rows.length > 0 ? (
+        <View style={styles.table}>
+          <View style={styles.tableRow}>
+            <View style={styles.fieldCol} />
+            <Text
+              disableTranslation
+              style={[
+                styles.head,
+                styles.valueCol,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {tr(en.common.before)}
+            </Text>
+            <Text
+              disableTranslation
+              style={[
+                styles.head,
+                styles.valueCol,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {tr(en.common.after)}
+            </Text>
+          </View>
+          {rows.map((row) => (
+            <View key={row.field} style={styles.tableRow}>
+              <Text
+                disableTranslation
+                style={[
+                  styles.fieldCol,
+                  styles.text,
+                  { color: colors.onSurface },
+                ]}
+              >
+                {comparisonFieldLabel(row.field)}
+              </Text>
+              <Text
+                disableTranslation
+                style={[
+                  styles.valueCol,
+                  styles.text,
+                  styles.strike,
+                  { color: colors.error },
+                ]}
+              >
+                {displayBeforeValue(row.before)}
+              </Text>
+              <Text
+                disableTranslation
+                style={[
+                  styles.valueCol,
+                  styles.text,
+                  styles.bold,
+                  { color: success },
+                ]}
+              >
+                {row.after}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {variant === "pairs"
+        ? rows.map((row) => (
+            <View key={row.field} style={styles.pair}>
+              <Text
+                disableTranslation
+                style={[styles.eyebrow, { color: colors.onSurfaceVariant }]}
+              >
+                {comparisonFieldLabel(row.field).toUpperCase()}
+              </Text>
+              <View style={styles.pills}>
+                <View style={[styles.pill, { backgroundColor: "#FEF2F2" }]}>
+                  <Text
+                    disableTranslation
+                    style={[styles.text, { color: colors.error }]}
+                  >
+                    {displayBeforeValue(row.before)}
+                  </Text>
+                </View>
+                <View style={[styles.pill, { backgroundColor: "#DCFCE7" }]}>
+                  <Text
+                    disableTranslation
+                    style={[styles.text, { color: success }]}
+                  >
+                    {row.after}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ))
+        : null}
+    </SectionCard>
+  );
+}
+
 const styles = StyleSheet.create({
-  section: { gap: 8 },
-  title: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
+  card: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
+  title: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
   caption: { fontSize: scale(11) },
-  card: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 8 },
-  field: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
-  values: { gap: 6 },
-  value: { borderRadius: 8, padding: 8, gap: 2 },
-  label: { fontSize: scale(10), fontFamily: "PlusJakartaSansSemiBold", textTransform: "uppercase" },
-  text: { fontSize: scale(12), lineHeight: scale(18) },
+  table: { gap: 6 },
+  tableRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  fieldCol: { flex: 1.2 },
+  valueCol: { flex: 1 },
+  head: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansBold" },
+  text: { fontSize: scale(11.5), lineHeight: scale(17) },
+  strike: { textDecorationLine: "line-through" },
+  bold: { fontFamily: "PlusJakartaSansBold" },
+  pair: { gap: 4 },
+  eyebrow: {
+    fontSize: scale(9.5),
+    letterSpacing: 1,
+    fontFamily: "PlusJakartaSansBold",
+  },
+  pills: { flexDirection: "row", gap: 8 },
+  pill: {
+    flex: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
 });

@@ -1,9 +1,5 @@
 import { router } from "expo-router";
-import {
-  CalendarPlus,
-  HandCoins,
-  PlusCircle,
-} from "lucide-react-native";
+import { CalendarPlus, HandCoins, Plus, PlusCircle } from "lucide-react-native";
 import type { ReactElement } from "react";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -24,6 +20,7 @@ export function getWorkspaceHeaderActions({
   onCollection,
   onRecordMemberEvent,
   onRecordFinancialEntry,
+  onAddBylaw,
   tenantId,
 }: {
   selectedTab: string;
@@ -34,11 +31,12 @@ export function getWorkspaceHeaderActions({
   onCollection?: () => void;
   onRecordMemberEvent?: () => void;
   onRecordFinancialEntry?: () => void;
+  onAddBylaw?: () => void;
 }): WorkspaceHeaderAction[] {
   if (selectedTab === "overview" && tenantId) {
     return [
       {
-        icon: <NotificationBellIcon tenantId={tenantId}  color={color} />,
+        icon: <NotificationBellIcon tenantId={tenantId} color={color} />,
         onPress: () => router.push("/notifications"),
         animated: false,
         accessibilityLabel: translateKey(en.notifications.title),
@@ -97,6 +95,17 @@ export function getWorkspaceHeaderActions({
         accessibilityLabel: translateKey(
           en.edir.financialregister.recordIncomeOrExpense,
         ),
+      },
+    ];
+  }
+
+  if (selectedTab === "bylaw" && onAddBylaw) {
+    return [
+      {
+        icon: <Plus size={24} color={color} />,
+        onPress: onAddBylaw,
+        animated: false,
+        accessibilityLabel: translateKey(en.bylaws.addArticle),
       },
     ];
   }

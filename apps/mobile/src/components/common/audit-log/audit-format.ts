@@ -393,7 +393,9 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
           : isDelete
             ? comparisonValue(key, value)
             : i18n.t(translateKey(en.common.notCaptured)),
-        after: isDelete ? i18n.t(translateKey(en.common.deleted)) : comparisonValue(key, value),
+        after: isDelete
+          ? i18n.t(translateKey(en.common.deleted))
+          : comparisonValue(key, value),
       }));
     return rows.length
       ? rows
@@ -403,7 +405,9 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
             before: isCreate
               ? i18n.t(translateKey(en.common.notPresent))
               : i18n.t(translateKey(en.common.notCaptured)),
-            after: isDelete ? i18n.t(translateKey(en.common.deleted)) : readableTarget(event),
+            after: isDelete
+              ? i18n.t(translateKey(en.common.deleted))
+              : readableTarget(event),
           },
         ];
   })();
@@ -457,4 +461,150 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
     entries,
     noDetails: entries.length === 0 && !event.resourceId,
   };
+}
+
+// ---------------------------------------------------------------------------
+// List presentation: sentence-case titles, categories, icons and day groups.
+
+export type AuditCategory = "payments" | "members" | "settings" | "other";
+
+const PRODUCT_PREFIX = /^(EDIR|EQUB|PLATFORM)_/;
+
+/** "EQUB_SAVING_RECORDED" → "Saving recorded". */
+export function auditTitle(action: string) {
+  const label = actionLabels[action];
+  if (label) return i18n.t(label);
+  const words = action.replace(PRODUCT_PREFIX, "").replaceAll("_", " ");
+  const lower = words.toLocaleLowerCase();
+  return lower.charAt(0).toLocaleUpperCase() + lower.slice(1);
+}
+
+const has = (action: string, parts: string[]) =>
+  parts.some((part) => action.includes(part));
+
+export function auditCategory(action: string): AuditCategory {
+  if (
+    has(action, [
+      "PAYMENT",
+      "PAYOUT",
+      "SAVING",
+      "INCOME",
+      "EXPENSE",
+      "PENALTY",
+      "CASH_SUPPORT",
+      "OBLIGATION",
+      "CONTRIBUTION",
+      "ROUND_SOLD",
+      "BUY_REQUEST",
+    ])
+  )
+    return "payments";
+  if (
+    has(action, [
+      "MEMBER",
+      "PARTICIPA",
+      "PERSON",
+      "FAMILY",
+      "HOUSEHOLD",
+      "COMMITTEE",
+      "OFFICE",
+      "OWNERSHIP",
+    ])
+  )
+    return "members";
+  if (
+    has(action, [
+      "SETTING",
+      "PROFILE",
+      "RENAMED",
+      "BYLAW",
+      "SUBSCRIPTION",
+      "CYCLE",
+      "TEMPLATE",
+      "WORKSPACE",
+    ])
+  )
+    return "settings";
+  return "other";
+}
+
+export type AuditVisualKind =
+  | "payment"
+  | "penalty"
+  | "member"
+  | "memberRemoved"
+  | "setting"
+  | "bylaw"
+  | "meeting"
+  | "event"
+  | "draw"
+  | "other";
+
+/** Icon family for an action; the screen maps it to an icon and tone. */
+export function auditVisualKind(action: string): AuditVisualKind {
+  if (action.includes("BYLAW")) return "bylaw";
+  if (action.includes("PENALTY")) return "penalty";
+  if (has(action, ["WINNER", "DRAW"])) return "draw";
+  if (has(action, ["MEETING", "GOVERNANCE"])) return "meeting";
+  if (has(action, ["DEATH", "DECEASED", "BENEFIT", "EVENT_"])) return "event";
+  const category = auditCategory(action);
+  if (category === "payments") return "payment";
+  if (category === "members")
+    return has(action, ["REMOVED", "DELETED", "WITHDRAWN"])
+      ? "memberRemoved"
+      : "member";
+  if (category === "settings") return "setting";
+  return "other";
+}
+
+const ADDIS = "Africa/Addis_Ababa";
+
+/** Calendar day in Addis Ababa, as YYYY-MM-DD. */
+export function auditDayKey(value: string | Date) {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: ADDIS,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function auditTime(value: string) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: ADDIS,
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(date)
+    : "";
+}
+
+/** "Today", "Yesterday" or a medium date for older events. */
+export function auditDayLabel(value: string) {
+  const key = auditDayKey(value);
+  const now = new Date();
+  if (key === auditDayKey(now)) return i18n.t(translateKey(en.audit.today));
+  if (key === auditDayKey(new Date(now.getTime() - 86_400_000)))
+    return i18n.t(translateKey(en.audit.yesterday));
+  const date = new Date(value);
+  return new Intl.DateTimeFormat("en-ET", {
+    timeZone: ADDIS,
+    dateStyle: "medium",
+  }).format(date);
+}
+
+/** "Dec 24, 2026 · 09:02". */
+export function auditDateTimeShort(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  const day = new Intl.DateTimeFormat("en-US", {
+    timeZone: ADDIS,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+  return `${day} · ${auditTime(value)}`;
 }

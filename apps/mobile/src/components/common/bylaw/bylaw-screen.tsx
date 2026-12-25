@@ -1,4 +1,3 @@
-import { StaticSelect } from "@/src/components/common/static-select";
 import {
   WorkspaceLoading,
   WorkspaceMessage,
@@ -6,10 +5,24 @@ import {
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { router, type Href } from "expo-router";
-import { BookOpen, Pencil, Plus } from "lucide-react-native";
+import { Pill, type Tone } from "@/src/components/ui/design-kit";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  Pencil,
+  ScrollText,
+} from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Button as PaperButton, useTheme } from "react-native-paper";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import {
   useBylawVersionComparison,
@@ -25,6 +38,7 @@ import {
   parsePreamble,
   type BylawArticle,
   type BylawChangeKind,
+  type BylawDocument,
   type BylawVersionItem,
 } from "./types";
 import en from "@/i18n/locales/en.json";
@@ -38,34 +52,17 @@ function openForm(scope: BylawScope, mode: BylawFormMode, articleId?: string) {
   } as Href);
 }
 
-function ChangeTag({ kind }: { kind: BylawChangeKind | "new" }) {
-  const { colors } = useTheme();
-  const tone =
-    kind === "removed"
-      ? {
-          bg: colors.errorContainer,
-          fg: colors.onErrorContainer,
-          label: translateKey(en.common.removed),
-        }
-      : kind === "modified"
-        ? {
-            bg: colors.tertiaryContainer,
-            fg: colors.onTertiaryContainer,
-            label: translateKey(en.common.amended),
-          }
-        : {
-            bg: colors.secondaryContainer,
-            fg: colors.onSecondaryContainer,
-            label: translateKey(en.common.new),
-          };
-  return (
-    <View style={[styles.tag, { backgroundColor: tone.bg }]}>
-      <Text disableTranslation style={[styles.tagText, { color: tone.fg }]}>
-        {tone.label}
-      </Text>
-    </View>
-  );
-}
+const tr = (key: string, options?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), options);
+
+const CHANGE_TAG: Record<
+  "removed" | "modified" | "new",
+  { tone: Tone; label: string }
+> = {
+  removed: { tone: "danger", label: en.common.removed },
+  modified: { tone: "warning", label: en.common.amended },
+  new: { tone: "success", label: en.common.new },
+};
 
 function ArticleCard({
   article,
@@ -79,77 +76,104 @@ function ArticleCard({
   const { colors } = useTheme();
   const subs = parseArticleBody(article.body);
   const removed = change === "removed";
-  const borderColor =
-    change === "removed"
-      ? colors.error
-      : change === "modified"
-        ? colors.tertiary
-        : change === "new"
-          ? colors.primary
-          : colors.outline;
+  const tag =
+    change === "removed" || change === "modified" || change === "new"
+      ? CHANGE_TAG[change]
+      : null;
 
   return (
     <View
       style={[
         styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor,
-          opacity: removed ? 0.7 : 1,
-          borderStyle: change === "new" ? "dashed" : "solid",
-        },
+        removed
+          ? {
+              backgroundColor: colors.background,
+              borderColor: colors.outline,
+              borderStyle: "dashed",
+            }
+          : {
+              backgroundColor: colors.surface,
+              borderColor: colors.outlineVariant,
+            },
       ]}
     >
       <View style={styles.articleHead}>
-        <Text
-          disableTranslation
+        <View
           style={[
-            styles.articleTitle,
-            { color: colors.onSurface },
-            removed && styles.strike,
+            styles.artPill,
+            {
+              backgroundColor: removed
+                ? colors.surfaceVariant
+                : colors.primaryContainer,
+            },
           ]}
         >
           <Text
             disableTranslation
-            style={[styles.articleTitle, { color: colors.primary }]}
+            style={[
+              styles.artPillText,
+              { color: removed ? colors.onSurfaceVariant : colors.primary },
+            ]}
           >
-            {translateKey(en.bylaws.article)} {article.articleNumber}፡{" "}
+            {tr(en.bylaws.artShort, { number: article.articleNumber })}
           </Text>
+        </View>
+        <Text
+          disableTranslation
+          style={[
+            styles.articleTitle,
+            { color: removed ? colors.onSurfaceVariant : colors.onSurface },
+            removed && styles.strike,
+          ]}
+        >
           {article.title}
         </Text>
-        {change && change !== "unchanged" && change !== "added" ? (
-          <ChangeTag kind={change} />
-        ) : null}
+        {tag ? <Pill label={tr(tag.label)} tone={tag.tone} /> : null}
+        <View style={styles.grow} />
         {onEdit ? (
-          <PaperButton
-            mode="text"
-            compact
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
             onPress={onEdit}
-            textColor={colors.primary}
-            icon={({ size }) => <Pencil size={size} color={colors.primary} />}
+            style={styles.editLink}
           >
-            {i18n.t(translateKey(en.common.edit, "common.edit"))}
-          </PaperButton>
+            <Pencil size={14} color={colors.primary} />
+            <Text
+              disableTranslation
+              style={[styles.editText, { color: colors.primary }]}
+            >
+              {tr(en.common.edit)}
+            </Text>
+          </Pressable>
         ) : null}
       </View>
 
-      {subs.length === 0 && change !== "new" ? (
+      {removed ? (
+        <Text
+          disableTranslation
+          style={[styles.caption, { color: colors.onSurfaceVariant }]}
+        >
+          {tr(en.bylaws.removedInNextVersion)}
+        </Text>
+      ) : null}
+
+      {subs.length === 0 && change !== "new" && !removed ? (
         <Text
           disableTranslation
           style={[styles.body, { color: colors.onSurfaceVariant }]}
         >
-          {translateKey(en.bylaws.noSubArticles)}
+          {tr(en.bylaws.noSubArticles)}
         </Text>
       ) : null}
 
       {subs.map((sub) => (
-        <View key={sub.number} style={styles.sub}>
+        <View key={sub.number} style={[styles.sub, removed && styles.faded]}>
           <Text
             disableTranslation
             style={[styles.body, { color: colors.onSurface }]}
           >
             <Text disableTranslation style={styles.bold}>
-              {sub.number}.{" "}
+              {sub.number}{" "}
             </Text>
             {sub.text}
           </Text>
@@ -163,10 +187,7 @@ function ArticleCard({
                 { color: colors.onSurfaceVariant },
               ]}
             >
-              <Text disableTranslation style={styles.bold}>
-                {point.letter}){" "}
-              </Text>
-              {point.text}
+              {point.letter}. {point.text}
             </Text>
           ))}
         </View>
@@ -175,19 +196,118 @@ function ArticleCard({
   );
 }
 
-function versionLabel(
-  versions: BylawVersionItem[],
-  version: BylawVersionItem,
-  index: number,
-  currentVersionId: string,
-) {
-  const from = formatBylawDate(version.effectiveFrom);
-  const to =
-    index === 0
-      ? "present"
-      : formatBylawDate(versions[index - 1]?.effectiveFrom ?? null);
-  const tag = version.versionId === currentVersionId ? " (Current)" : "";
-  return `Version ${version.versionNumber}${tag} — ${from} – ${to}`;
+function versionTitle(version: BylawVersionItem | BylawDocument) {
+  return tr(en.bylaws.versionN, { number: version.versionNumber });
+}
+
+function VersionSheet({
+  versions,
+  currentVersionId,
+  selectedVersionId,
+  onSelect,
+}: {
+  versions: BylawVersionItem[];
+  currentVersionId: string;
+  selectedVersionId: string;
+  onSelect: (versionId: string) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.sheet}>
+      {versions.map((version, index) => {
+        const selected = version.versionId === selectedVersionId;
+        const to =
+          index === 0
+            ? tr(en.bylaws.present)
+            : formatBylawDate(versions[index - 1]?.effectiveFrom ?? null);
+        return (
+          <Pressable
+            key={version.versionId}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => onSelect(version.versionId)}
+            style={[
+              styles.sheetRow,
+              {
+                borderColor: selected ? colors.primary : colors.outlineVariant,
+                backgroundColor: selected
+                  ? colors.secondaryContainer
+                  : colors.surface,
+              },
+            ]}
+          >
+            <View style={styles.grow}>
+              <View style={styles.sheetTitleRow}>
+                <Text
+                  disableTranslation
+                  style={[styles.sheetTitle, { color: colors.onSurface }]}
+                >
+                  {versionTitle(version)}
+                </Text>
+                {version.versionId === currentVersionId ? (
+                  <Pill label={tr(en.bylaws.currentVersion)} tone="success" />
+                ) : null}
+              </View>
+              <Text
+                disableTranslation
+                style={[styles.caption, { color: colors.onSurfaceVariant }]}
+              >
+                {tr(en.bylaws.versionRange, {
+                  from: formatBylawDate(version.effectiveFrom),
+                  to,
+                })}
+              </Text>
+            </View>
+            {selected ? <Check size={18} color={colors.primary} /> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function VersionSelector({
+  version,
+  canChoose,
+  onPress,
+}: {
+  version: BylawVersionItem | BylawDocument;
+  canChoose: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole={canChoose ? "button" : undefined}
+      accessibilityLabel={tr(en.bylaws.chooseVersion)}
+      disabled={!canChoose}
+      onPress={onPress}
+      style={[
+        styles.versionBox,
+        { backgroundColor: colors.surface, borderColor: colors.outline },
+      ]}
+    >
+      <ScrollText size={18} color={colors.primary} />
+      <Text
+        disableTranslation
+        style={[styles.versionTitle, { color: colors.onSurface }]}
+      >
+        {versionTitle(version)}
+      </Text>
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={[styles.versionMeta, { color: colors.onSurfaceVariant }]}
+      >
+        {tr(en.bylaws.effectiveShort, {
+          date: formatBylawDate(version.effectiveFrom),
+        })}
+      </Text>
+      {canChoose ? (
+        <ChevronDown size={18} color={colors.onSurfaceVariant} />
+      ) : null}
+    </Pressable>
+  );
 }
 
 // Shared bylaw document screen for the Edir and Equb workspaces.
@@ -201,6 +321,10 @@ export function BylawScreen({
   canManage: boolean;
 }) {
   const { colors } = useTheme();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
   const current = useCurrentBylaw(scope, canRead);
   const document = current.data ?? null;
   const versionsQuery = useBylawVersions(scope, canRead && Boolean(document));
@@ -331,11 +455,31 @@ export function BylawScreen({
     );
   }
 
-  const versionOptions = versions.map((version, index) => ({
-    value: version.versionId,
-    label: versionLabel(versions, version, index, document.versionId),
-  }));
   const preamble = parsePreamble(display?.preamble);
+  const shownVersion =
+    versions.find(
+      (version) =>
+        version.versionId === (selectedVersionId ?? document.versionId),
+    ) ?? document;
+  const chooseVersion = () =>
+    openBottomSheet({
+      title: tr(en.bylaws.chooseVersion),
+      snapPoints: "auto",
+      containerStyle: { header: { paddingHorizontal: 16 } },
+      children: (
+        <VersionSheet
+          versions={versions}
+          currentVersionId={document.versionId}
+          selectedVersionId={selectedVersionId ?? document.versionId}
+          onSelect={(versionId) => {
+            setSelectedVersionId(
+              versionId === document.versionId ? null : versionId,
+            );
+            closeBottomSheet();
+          }}
+        />
+      ),
+    });
 
   return (
     <ScrollView
@@ -345,50 +489,11 @@ export function BylawScreen({
         <RefreshControl refreshing={refreshing} onRefresh={refresh} />
       }
     >
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}
-      >
-        <Text
-          disableTranslation
-          style={[styles.documentTitle, { color: colors.onSurface }]}
-        >
-          {display?.title ?? document.title}
-        </Text>
-        {versions.length > 1 ? (
-          <StaticSelect
-            label={translateKey(en.common.version)}
-            placeholder={translateKey(en.bylaws.selectAVersion)}
-            options={versionOptions}
-            value={selectedVersionId ?? document.versionId}
-            onChangeText={(versionId) =>
-              setSelectedVersionId(
-                versionId === document.versionId ? null : versionId,
-              )
-            }
-          />
-        ) : (
-          <Text
-            disableTranslation
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(en.common.version)} {document.versionNumber}{" "}
-            {"— Effective"} {formatBylawDate(document.effectiveFrom)}
-          </Text>
-        )}
-        {editable ? (
-          <PaperButton
-            mode="contained-tonal"
-            onPress={() => openForm(scope, "add")}
-            icon={({ size, color }) => <Plus size={size} color={color} />}
-            style={styles.addArticle}
-          >
-            {i18n.t(translateKey(en.bylaws.addArticle))}
-          </PaperButton>
-        ) : null}
-      </View>
+      <VersionSelector
+        version={shownVersion}
+        canChoose={versions.length > 1}
+        onPress={chooseVersion}
+      />
 
       {!viewingCurrent && comparison.isLoading ? (
         <WorkspaceLoading label={translateKey(en.bylaws.loadingVersion)} />
@@ -409,30 +514,55 @@ export function BylawScreen({
         />
       ) : (
         <>
-          {preamble ? (
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.secondaryContainer,
-                  borderColor: colors.secondaryContainer,
-                },
-              ]}
-            >
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <View style={styles.documentHead}>
               <Text
                 disableTranslation
-                style={[styles.articleTitle, { color: colors.onSurface }]}
+                style={[styles.eyebrow, { color: colors.onSurfaceVariant }]}
               >
-                {translateKey(en.bylaws.preamble)}
+                {tr(en.bylaws.document).toUpperCase()}
               </Text>
+              {editable ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={tr(en.bylaws.editDocument)}
+                  hitSlop={8}
+                  onPress={() => openForm(scope, "document")}
+                  style={styles.editLink}
+                >
+                  <Pencil size={14} color={colors.primary} />
+                  <Text
+                    disableTranslation
+                    style={[styles.editText, { color: colors.primary }]}
+                  >
+                    {tr(en.common.edit)}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text
+              disableTranslation
+              style={[styles.documentTitle, { color: colors.onSurface }]}
+            >
+              {display?.title ?? document.title}
+            </Text>
+            {preamble ? (
               <Text
                 disableTranslation
-                style={[styles.body, { color: colors.onSurface }]}
+                style={[styles.preamble, { color: colors.onSurfaceVariant }]}
               >
                 {preamble}
               </Text>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
 
           {(display?.articles ?? []).map((article) => (
             <ArticleCard
@@ -471,9 +601,9 @@ export function BylawScreen({
 
 const styles = StyleSheet.create({
   content: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 12,
+    padding: 12,
+    paddingBottom: 24,
+    gap: 8,
   },
   emptyContent: {
     flexGrow: 1,
@@ -488,57 +618,94 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 0,
   },
-  card: {
+  versionBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     borderWidth: 1,
     borderRadius: 14,
-    padding: 14,
-    gap: 8,
+    paddingHorizontal: 12,
+    height: 42,
+  },
+  versionTitle: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  versionMeta: { flex: 1, fontSize: scale(10.5) },
+  card: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    gap: 6,
+  },
+  documentHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  eyebrow: {
+    fontSize: scale(9.5),
+    letterSpacing: 1,
+    fontFamily: "PlusJakartaSansBold",
   },
   documentTitle: {
-    fontSize: scale(16),
-    lineHeight: scale(24),
+    fontSize: scale(13),
+    lineHeight: scale(18),
     fontFamily: "PlusJakartaSansBold",
+  },
+  preamble: {
+    fontSize: scale(11),
+    lineHeight: scale(17),
   },
   articleHead: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: 8,
   },
-  articleTitle: {
-    flex: 1,
-    fontSize: scale(13),
-    lineHeight: scale(20),
-    fontFamily: "PlusJakartaSansSemiBold",
+  artPill: {
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
+  artPillText: { fontSize: scale(10), fontFamily: "PlusJakartaSansBold" },
+  articleTitle: {
+    flexShrink: 1,
+    fontSize: scale(12.5),
+    lineHeight: scale(18),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  grow: { flex: 1 },
+  editLink: { flexDirection: "row", alignItems: "center", gap: 4 },
+  editText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
   strike: {
     textDecorationLine: "line-through",
   },
+  faded: { opacity: 0.6 },
   sub: {
-    gap: 4,
+    gap: 2,
   },
   point: {
-    paddingLeft: 18,
+    paddingLeft: 14,
   },
   body: {
-    fontSize: scale(12),
-    lineHeight: scale(20),
+    fontSize: scale(11.5),
+    lineHeight: scale(18),
   },
+  caption: { fontSize: scale(10.5) },
   bold: {
-    fontFamily: "PlusJakartaSansSemiBold",
+    fontFamily: "PlusJakartaSansBold",
   },
   centered: {
     textAlign: "center",
   },
-  tag: {
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+  sheet: { gap: 8, paddingHorizontal: 16, paddingBottom: 24 },
+  sheetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  tagText: {
-    fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  addArticle: {
-    alignSelf: "flex-start",
-  },
+  sheetTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  sheetTitle: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
 });

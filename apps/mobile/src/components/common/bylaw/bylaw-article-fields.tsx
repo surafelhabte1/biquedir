@@ -1,16 +1,14 @@
 import {
-  TextArea,
-  TextInput,
-  textInputMode,
-} from "@/src/components/ui/text-inputs";
+  BoxInput,
+  FormField,
+  SectionLabel,
+} from "@/src/components/equb/setup/setup-ui";
 import { Text } from "@/src/components/ui/text";
-import { Plus, Trash2, X } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
-import { Button, IconButton, useTheme } from "react-native-paper";
+import { CircleMinus, Plus, Trash2 } from "lucide-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import {
-  amLetter,
-  emptyDraftArticle,
   newDraftPoint,
   newDraftSub,
   renumberPoints,
@@ -22,33 +20,92 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
 
-// Custom FormWrapper field elements. FormWrapper's Controller hands every
-// element `value`, `onChangeText`, `error` and `errorMessage`, so these
-// nested editors plug in the same way a TextInput does.
+const tr = (key: string, options?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), options);
 
-function FieldError({ message }: { message?: string }) {
+function NumberPill({ label }: { label: string }) {
   const { colors } = useTheme();
-  if (!message) return null;
   return (
-    <Text disableTranslation style={[styles.error, { color: colors.error }]}>
-      {message}
-    </Text>
+    <View style={[styles.pill, { backgroundColor: colors.primaryContainer }]}>
+      <Text
+        disableTranslation
+        style={[styles.pillText, { color: colors.primary }]}
+      >
+        {label}
+      </Text>
+    </View>
   );
 }
 
-function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+function RemoveIcon({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
   const { colors } = useTheme();
   return (
-    <Button
-      mode="text"
-      compact
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
       onPress={onPress}
-      icon={({ size }) => <Plus size={size} color={colors.primary} />}
-      textColor={colors.primary}
-      style={styles.addButton}
+      style={styles.removeIcon}
     >
-      {label}
-    </Button>
+      <CircleMinus size={20} color={colors.error} />
+    </Pressable>
+  );
+}
+
+function OutlineAction({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[
+        styles.outlineAction,
+        { borderColor: colors.outline, backgroundColor: colors.surface },
+      ]}
+    >
+      <Plus size={15} color={colors.onSurface} />
+      <Text
+        disableTranslation
+        style={[styles.outlineActionText, { color: colors.onSurface }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Dashed full-width "+ Add article" button. */
+export function AddArticleButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[
+        styles.addArticle,
+        { borderColor: colors.outline, backgroundColor: colors.surface },
+      ]}
+    >
+      <Plus size={17} color={colors.primary} />
+      <Text
+        disableTranslation
+        style={[styles.addArticleText, { color: colors.primary }]}
+      >
+        {tr(en.bylaws.addArticle)}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -63,49 +120,45 @@ function SubArticleEditor({
 }) {
   const { colors } = useTheme();
   return (
-    <View
-      style={[
-        styles.subCard,
-        { borderColor: colors.outlineVariant, backgroundColor: colors.surface },
-      ]}
-    >
-      <View style={styles.row}>
-        <Text
-          disableTranslation
-          style={[styles.number, { color: colors.onSurfaceVariant }]}
+    <View style={styles.sub}>
+      <View style={styles.subRow}>
+        <View
+          style={[styles.subNumber, { backgroundColor: colors.background }]}
         >
-          {sub.number}.
-        </Text>
+          <Text
+            disableTranslation
+            style={[styles.subNumberText, { color: colors.onSurfaceVariant }]}
+          >
+            {sub.number}
+          </Text>
+        </View>
         <View style={styles.grow}>
-          <TextArea
-            label={translateKey(en.bylaws.subArticleText)}
-            mode={textInputMode.OUTLINE}
+          <BoxInput
+            multiline
             value={sub.text}
-            onChangeText={(text: string) => onChange({ ...sub, text })}
+            placeholder={tr(en.bylaws.subArticlePlaceholder)}
+            onChangeText={(text) => onChange({ ...sub, text })}
           />
         </View>
-        <IconButton
-          accessibilityLabel={`${i18n.t(translateKey(en.bylaws.removeSubArticle))} ${sub.number}`}
-          icon={({ size }) => <Trash2 size={size} color={colors.error} />}
-          size={18}
+        <RemoveIcon
+          label={`${tr(en.bylaws.removeSubArticle)} ${sub.number}`}
           onPress={onRemove}
         />
       </View>
 
       {sub.points.map((point) => (
-        <View key={point.id} style={[styles.row, styles.pointRow]}>
+        <View key={point.id} style={[styles.subRow, styles.pointRow]}>
           <Text
             disableTranslation
-            style={[styles.number, { color: colors.onSurfaceVariant }]}
+            style={[styles.pointLetter, { color: colors.onSurfaceVariant }]}
           >
-            {point.letter})
+            {point.letter}.
           </Text>
           <View style={styles.grow}>
-            <TextInput
-              label={translateKey(en.bylaws.pointText)}
-              mode={textInputMode.OUTLINE}
+            <BoxInput
               value={point.text}
-              onChangeText={(text: string) =>
+              placeholder={tr(en.bylaws.pointText)}
+              onChangeText={(text) =>
                 onChange({
                   ...sub,
                   points: sub.points.map((item) =>
@@ -115,12 +168,8 @@ function SubArticleEditor({
               }
             />
           </View>
-          <IconButton
-            accessibilityLabel={`${i18n.t(translateKey(en.bylaws.removePoint))} ${point.letter}`}
-            icon={({ size }) => (
-              <X size={size} color={colors.onSurfaceVariant} />
-            )}
-            size={18}
+          <RemoveIcon
+            label={`${tr(en.bylaws.removePoint)} ${point.letter}`}
             onPress={() =>
               onChange({
                 ...sub,
@@ -132,219 +181,185 @@ function SubArticleEditor({
           />
         </View>
       ))}
-
-      <AddButton
-        label={`${i18n.t(translateKey(en.bylaws.addPoint))} (${amLetter(sub.points.length)})`}
-        onPress={() =>
-          onChange({
-            ...sub,
-            points: [...sub.points, newDraftPoint(sub.points.length)],
-          })
-        }
-      />
     </View>
   );
 }
 
-// Editable list of sub-articles (each with lettered points) for one article.
-export function SubArticlesField({
-  articleNumber,
-  value = [],
-  onChangeText,
-  errorMessage,
+/**
+ * One article card: number pill, optional Remove link, title input and its
+ * sub-articles with lettered points. "Add point" adds to the last sub-article.
+ */
+export function ArticleEditor({
+  article,
+  onChange,
+  onRemove,
+  titleError,
 }: {
-  articleNumber: string;
-  value?: DraftSub[];
-  onChangeText?: (value: DraftSub[]) => void;
-  error?: boolean;
-  errorMessage?: string;
+  article: DraftArticle;
+  onChange: (article: DraftArticle) => void;
+  onRemove?: () => void;
+  titleError?: string;
 }) {
   const { colors } = useTheme();
-  const update = (next: DraftSub[]) => onChangeText?.(next);
+  const subs = article.subs;
+  const lastSub = subs[subs.length - 1];
+  const setSubs = (next: DraftSub[]) => onChange({ ...article, subs: next });
 
   return (
-    <View style={styles.section}>
-      <Text
-        disableTranslation
-        style={[styles.sectionTitle, { color: colors.onSurface }]}
-      >
-        {`${i18n.t(translateKey(en.bylaws.subArticles))} (${value.length})`}
-      </Text>
-      {value.map((sub) => (
-        <SubArticleEditor
-          key={sub.id}
-          sub={sub}
-          onChange={(next) =>
-            update(value.map((item) => (item.id === sub.id ? next : item)))
-          }
-          onRemove={() =>
-            update(
-              renumberSubs(
-                articleNumber,
-                value.filter((item) => item.id !== sub.id),
-              ),
-            )
-          }
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <View style={styles.cardHead}>
+        <NumberPill
+          label={tr(en.bylaws.articleN, { number: article.number })}
         />
-      ))}
-      <AddButton
-        label={i18n.t(translateKey(en.bylaws.addSubArticleValueValue), {
-          value0: articleNumber,
-          value1: value.length + 1,
-        })}
-        onPress={() =>
-          update([...value, newDraftSub(articleNumber, value.length)])
-        }
-      />
-      <FieldError message={errorMessage} />
-    </View>
-  );
-}
-
-// Editable list of whole articles - used when publishing the first version.
-export function ArticlesField({
-  value = [],
-  onChangeText,
-  errorMessage,
-}: {
-  value?: DraftArticle[];
-  onChangeText?: (value: DraftArticle[]) => void;
-  error?: boolean;
-  errorMessage?: string;
-}) {
-  const { colors } = useTheme();
-  const update = (next: DraftArticle[]) => onChangeText?.(next);
-
-  return (
-    <View style={styles.section}>
-      {value.map((article) => (
-        <View
-          key={article.id}
-          style={[
-            styles.articleCard,
-            {
-              borderColor: colors.outline,
-              backgroundColor: colors.background,
-            },
-          ]}
-        >
-          <View style={styles.articleHead}>
+        {onRemove ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={onRemove}
+            style={styles.removeLink}
+          >
+            <Trash2 size={15} color={colors.error} />
             <Text
               disableTranslation
-              style={[styles.articleNumber, { color: colors.primary }]}
+              style={[styles.removeLinkText, { color: colors.error }]}
             >
-              {translateKey(en.bylaws.article)} {article.number}
+              {tr(en.bylaws.removeArticleShort)}
             </Text>
-            {value.length > 1 ? (
-              <Button
-                mode="text"
-                compact
-                textColor={colors.error}
-                onPress={() =>
-                  update(
-                    value
-                      .filter((item) => item.id !== article.id)
-                      .map((item, index) => {
-                        const number = String(index + 1);
-                        return {
-                          ...item,
-                          number,
-                          subs: renumberSubs(number, item.subs),
-                        };
-                      }),
-                  )
-                }
-              >
-                {i18n.t(translateKey(en.common.remove))}
-              </Button>
-            ) : null}
-          </View>
-          <TextInput
-            label={translateKey(en.bylaws.articleTitle)}
-            mode={textInputMode.OUTLINE}
-            value={article.title}
-            onChangeText={(title: string) =>
-              update(
-                value.map((item) =>
-                  item.id === article.id ? { ...item, title } : item,
+          </Pressable>
+        ) : null}
+      </View>
+
+      <FormField label={tr(en.bylaws.articleTitle)} error={titleError}>
+        <BoxInput
+          value={article.title}
+          maxLength={300}
+          error={Boolean(titleError)}
+          placeholder={tr(en.bylaws.articleTitlePlaceholder)}
+          onChangeText={(title) => onChange({ ...article, title })}
+        />
+      </FormField>
+
+      <View style={styles.subsSection}>
+        <SectionLabel>{tr(en.bylaws.subArticles)}</SectionLabel>
+        {subs.map((sub) => (
+          <SubArticleEditor
+            key={sub.id}
+            sub={sub}
+            onChange={(next) =>
+              setSubs(subs.map((item) => (item.id === sub.id ? next : item)))
+            }
+            onRemove={() =>
+              setSubs(
+                renumberSubs(
+                  article.number,
+                  subs.filter((item) => item.id !== sub.id),
                 ),
               )
             }
           />
-          <SubArticlesField
-            articleNumber={article.number}
-            value={article.subs}
-            onChangeText={(subs) =>
-              update(
-                value.map((item) =>
-                  item.id === article.id ? { ...item, subs } : item,
+        ))}
+      </View>
+
+      <View style={styles.actions}>
+        {lastSub ? (
+          <OutlineAction
+            label={tr(en.bylaws.addPoint)}
+            onPress={() =>
+              setSubs(
+                subs.map((item) =>
+                  item.id === lastSub.id
+                    ? {
+                        ...item,
+                        points: [
+                          ...item.points,
+                          newDraftPoint(item.points.length),
+                        ],
+                      }
+                    : item,
                 ),
               )
             }
           />
-        </View>
-      ))}
-      <AddButton
-        label={i18n.t(translateKey(en.bylaws.addArticle))}
-        onPress={() =>
-          update([...value, emptyDraftArticle(String(value.length + 1))])
-        }
-      />
-      <FieldError message={errorMessage} />
+        ) : null}
+        <OutlineAction
+          label={tr(en.bylaws.addSubArticleN, {
+            number: `${article.number}.${subs.length + 1}`,
+          })}
+          onPress={() =>
+            setSubs([...subs, newDraftSub(article.number, subs.length)])
+          }
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: 8,
-    marginTop: 8,
-  },
-  sectionTitle: {
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  articleCard: {
+  card: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 12,
-    gap: 4,
+    gap: 8,
   },
-  articleHead: {
+  cardHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  articleNumber: {
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansBold",
+  pill: {
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
-  subCard: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 4,
-    paddingLeft: 10,
+  pillText: { fontSize: scale(10), fontFamily: "PlusJakartaSansBold" },
+  removeLink: { flexDirection: "row", alignItems: "center", gap: 4 },
+  removeLinkText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  subsSection: { gap: 6 },
+  sub: { gap: 6 },
+  subRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  subNumber: {
+    alignSelf: "flex-start",
+    marginTop: 10,
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  row: {
+  subNumberText: { fontSize: scale(9.5), fontFamily: "PlusJakartaSansBold" },
+  pointRow: { paddingLeft: scale(30) },
+  pointLetter: {
+    minWidth: scale(14),
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansMedium",
+  },
+  grow: { flex: 1, minWidth: 0 },
+  removeIcon: { padding: 2 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  outlineAction: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    height: 30,
   },
-  pointRow: {
-    paddingLeft: 16,
+  outlineActionText: {
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansBold",
   },
-  number: {
-    minWidth: scale(28),
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
+  addArticle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 14,
+    height: 42,
   },
-  grow: {
-    flex: 1,
-  },
-  addButton: {
-    alignSelf: "flex-start",
-  },
-  error: {
-    fontSize: scale(11),
-  },
+  addArticleText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
 });

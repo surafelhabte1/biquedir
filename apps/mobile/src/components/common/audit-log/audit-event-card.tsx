@@ -1,96 +1,120 @@
+import { IconTile, type Tone } from "@/src/components/ui/design-kit";
 import { Text } from "@/src/components/ui/text";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
-import { ChevronRight } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import {
+  Activity,
+  Banknote,
+  CalendarDays,
+  Gavel,
+  HeartHandshake,
+  ScrollText,
+  SlidersHorizontal,
+  Trophy,
+  UserMinus,
+  UserPlus,
+  type LucideIcon,
+} from "lucide-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import {
-  displayAction,
-  formatAuditDateTime,
+  auditTime,
+  auditTitle,
+  auditVisualKind,
   readableTarget,
+  type AuditVisualKind,
 } from "./audit-format";
 import type { AuditLogEntry } from "./types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
+
+const VISUALS: Record<AuditVisualKind, { icon: LucideIcon; tone: Tone }> = {
+  payment: { icon: Banknote, tone: "success" },
+  penalty: { icon: Gavel, tone: "danger" },
+  member: { icon: UserPlus, tone: "neutral" },
+  memberRemoved: { icon: UserMinus, tone: "danger" },
+  setting: { icon: SlidersHorizontal, tone: "primary" },
+  bylaw: { icon: ScrollText, tone: "warning" },
+  meeting: { icon: CalendarDays, tone: "primary" },
+  event: { icon: HeartHandshake, tone: "warning" },
+  draw: { icon: Trophy, tone: "warning" },
+  other: { icon: Activity, tone: "neutral" },
+};
+
+export function auditVisual(action: string) {
+  return VISUALS[auditVisualKind(action)];
+}
+
+/** One row inside a day group: icon, title, "who · role · what", time. */
 export function AuditEventCard({
   event,
+  first,
   onPress,
 }: {
   event: AuditLogEntry;
+  first?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const action = displayAction(event.action);
+  const title = auditTitle(event.action);
+  const visual = auditVisual(event.action);
+  const meta = [
+    event.performedByName,
+    event.performedByRole,
+    readableTarget(event),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${translateKey(en.audit.showDetailsFor)} ${action}`}
+      accessibilityLabel={`${i18n.t(translateKey(en.audit.showDetailsFor))} ${title}`}
       onPress={onPress}
       style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        styles.row,
+        !first && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.outline,
+        },
       ]}
     >
+      <IconTile icon={visual.icon} tone={visual.tone} size={36} />
       <View style={styles.copy}>
         <Text
           disableTranslation
+          numberOfLines={1}
+          style={[styles.title, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+        <Text
+          disableTranslation
           numberOfLines={2}
-          style={[styles.action, { color: colors.onSurface }]}
+          style={[styles.meta, { color: colors.onSurfaceVariant }]}
         >
-          {action}
-        </Text>
-        <Text
-          disableTranslation
-          numberOfLines={1}
-          style={[styles.target, { color: colors.primary }]}
-        >
-          {readableTarget(event)}
-        </Text>
-        <Text
-          disableTranslation
-          numberOfLines={1}
-          style={[styles.caption, { color: colors.onSurfaceVariant }]}
-        >
-          {[event.performedByName, event.performedByRole]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-        <Text
-          disableTranslation
-          style={[styles.caption, { color: colors.onSurfaceVariant }]}
-        >
-          {formatAuditDateTime(event.occurredAt)}
+          {meta}
         </Text>
       </View>
-      <ChevronRight size={18} color={colors.onSurfaceVariant} />
-    </TouchableOpacity>
+      <Text
+        disableTranslation
+        style={[styles.time, { color: colors.onSurfaceVariant }]}
+      >
+        {auditTime(event.occurredAt)}
+      </Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 8,
+    paddingVertical: 10,
   },
-  copy: {
-    flex: 1,
-    gap: 3,
-  },
-  action: {
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
-    textTransform: "capitalize",
-  },
-  target: {
-    fontSize: scale(12),
-  },
-  caption: {
-    fontSize: scale(11),
-  },
+  copy: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  meta: { fontSize: scale(11), lineHeight: scale(16) },
+  time: { fontSize: scale(11), fontFamily: "PlusJakartaSansMedium" },
 });

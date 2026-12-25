@@ -40,11 +40,20 @@ export type AuditEventDetail = {
   noDetails: boolean;
 };
 
-export const auditEventsPath = ({ product, tenantId, workspaceId }: AuditScope) =>
+export const auditEventsPath = ({
+  product,
+  tenantId,
+  workspaceId,
+}: AuditScope) =>
   `/api/${product}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/audit-events`;
 
-export const auditEventsQueryKey = ({ product, tenantId, workspaceId }: AuditScope) =>
-  ["audit-events", product, tenantId, workspaceId] as const;
+export const auditEventsQueryKey = ({
+  product,
+  tenantId,
+  workspaceId,
+}: AuditScope) => ["audit-events", product, tenantId, workspaceId] as const;
 
 export const auditEventRoute = (product: AuditProduct): string =>
-  product === "edir" ? "/edir/audit-event/[eventId]" : "/equb/audit-event/[eventId]";
+  product === "edir"
+    ? "/edir/audit-event/[eventId]"
+    : "/equb/audit-event/[eventId]";
