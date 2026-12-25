@@ -162,6 +162,13 @@ export class BylawController {
     return this.auth(r, t, w, PERM_WRITE[prod], (tx, tenant, actor) => this.svc.publish(tx, tenant, prod, w, actor, b));
   }
 
+  @Delete()
+  @Header("Cache-Control", "no-store")
+  deleteDocument(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    const prod = this.resolveProduct(r);
+    return this.auth(r, t, w, PERM_WRITE[prod], (tx, tenant, actor) => this.svc.deleteDocument(tx, tenant, prod, w, actor));
+  }
+
   @Post("import")
   @Header("Cache-Control", "no-store")
   importRules(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {

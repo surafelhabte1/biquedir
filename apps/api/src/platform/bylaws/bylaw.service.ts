@@ -309,10 +309,74 @@ export class BylawService {
     actor: string,
     body: unknown,
   ) {
-    const input = body as Record<string, unknown>;
+    const input = (body ?? {}) as Record<string, unknown>;
     const { doc, active, articles } = await this.requireActive(tx, tenantId, product, workspaceId);
 
-    return this.createNewVersion(tx, tenantId, product, workspaceId, doc, active, articles, input.preamble ?? null, actor, "BYLAW_PREAMBLE_UPDATED", {});
+    // Optional document title change. The title lives on the document (not a
+    // version), so renaming alone does not create a new version.
+    if (input.title !== undefined) {
+      const title = String(input.title ?? "").trim();
+      if (title.length < 2 || title.length > MAX_TITLE_LENGTH)
+        throw new BadRequestException("Title must be 2–200 characters.");
+      if (title !== doc.title) {
+        await tx.platformBylawDocument.update({
+          where: { bylawDocumentId: doc.bylawDocumentId },
+          data: { title, updatedAt: new Date() },
+        });
+        await this.audit(tx, tenantId, actor, product, workspaceId, doc.bylawDocumentId, "BYLAW_TITLE_UPDATED", {
+          fromTitle: doc.title, toTitle: title,
+        });
+      }
+    }
+
+    if (!("preamble" in input)) return this.current(tx, tenantId, product, workspaceId);
+
+    const nextPreamble = input.preamble ?? null;
+    if (JSON.stringify(nextPreamble) === JSON.stringify(active.preamble ?? null))
+      return this.current(tx, tenantId, product, workspaceId);
+
+    return this.createNewVersion(tx, tenantId, product, workspaceId, doc, active, articles, nextPreamble, actor, "BYLAW_PREAMBLE_UPDATED", {});
+  }
+
+  /** Removes the whole bylaw document with every version and article. */
+  async deleteDocument(
+    tx: TenantTransaction,
+    tenantId: string,
+    product: Product,
+    workspaceId: string,
+    actor: string,
+  ) {
+    const doc = await tx.platformBylawDocument.findUnique({
+      where: { tenantId_product_workspaceId: { tenantId, product, workspaceId } },
+    });
+    if (!doc) throw new NotFoundException("No rules published yet.");
+
+    const versions = await tx.platformBylawVersion.findMany({
+      where: { bylawDocumentId: doc.bylawDocumentId },
+      select: { bylawVersionId: true, versionNumber: true },
+    });
+    const versionIds = versions.map((version) => version.bylawVersionId);
+
+    // Drop the active-version pointer first; nothing cascades on these FKs.
+    await tx.platformBylawDocument.update({
+      where: { bylawDocumentId: doc.bylawDocumentId },
+      data: { activeVersionId: null },
+    });
+    await tx.platformBylawArticle.deleteMany({
+      where: { tenantId, bylawVersionId: { in: versionIds } },
+    });
+    await tx.platformBylawVersion.deleteMany({
+      where: { tenantId, bylawDocumentId: doc.bylawDocumentId },
+    });
+    await tx.platformBylawDocument.delete({
+      where: { bylawDocumentId: doc.bylawDocumentId },
+    });
+
+    await this.audit(tx, tenantId, actor, product, workspaceId, doc.bylawDocumentId, "BYLAW_DOCUMENT_DELETED", {
+      title: doc.title, versionCount: versions.length,
+    });
+
+    return { deleted: true };
   }
 
   async compare(
