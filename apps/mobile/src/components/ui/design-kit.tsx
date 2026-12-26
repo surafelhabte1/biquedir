@@ -234,15 +234,20 @@ export function Pill({
   label,
   tone = "primary",
   onHero = false,
+  solid = false,
 }: {
   label: string;
   tone?: Tone;
   onHero?: boolean;
+  /** Fill with the tone's strong color (like ProgressBar) and white text. */
+  solid?: boolean;
 }) {
   const theme = useTheme();
   const { bg, fg } = onHero
     ? { bg: "rgba(255,255,255,0.18)", fg: theme.colors.onPrimary }
-    : toneColors(theme, tone);
+    : solid
+      ? { bg: toneColors(theme, tone).fg, fg: "#FFFFFF" }
+      : toneColors(theme, tone);
   return (
     <View style={[kit.pill, { backgroundColor: bg }]}>
       <Text disableTranslation style={[kit.pillText, { color: fg }]}>

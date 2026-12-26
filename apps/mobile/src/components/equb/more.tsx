@@ -38,6 +38,8 @@ type MoreItem = {
   requiresCycle?: boolean;
   /** Icon colour on the menu row. */
   tone?: Tone;
+  /** Show the description under the title on the menu row. */
+  showDescription?: boolean;
 };
 
 const items: MoreItem[] = [
@@ -87,6 +89,7 @@ const items: MoreItem[] = [
     description: translateKey(en.equb.reviewImportantActivityInYourEqub),
     icon: ClipboardList,
     path: "/equb/audit-log" as Href,
+    showDescription: true,
     tone: "neutral",
   },
   {
@@ -94,6 +97,7 @@ const items: MoreItem[] = [
     description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
+    showDescription: true,
     tone: "neutral",
   },
 ];
@@ -141,6 +145,7 @@ const memberItems: MoreItem[] = [
     description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
+    showDescription: true,
     tone: "neutral",
   },
 ];
@@ -221,11 +226,15 @@ export function More({
               ]}
             >
               {group.items.map(
-                ({ title, description, icon, path, tone }, index) => (
+                (
+                  { title, description, icon, path, tone, showDescription },
+                  index,
+                ) => (
                   <TouchableOpacity
                     key={title}
                     accessibilityRole="button"
                     accessibilityLabel={title}
+                    accessibilityHint={description}
                     onPress={() => router.push(path)}
                     style={[
                       styles.row,
@@ -246,16 +255,18 @@ export function More({
                       >
                         {title}
                       </Text>
-                      <Text
-                        disableTranslation
-                        numberOfLines={2}
-                        style={[
-                          styles.description,
-                          { color: colors.onSurfaceVariant },
-                        ]}
-                      >
-                        {description}
-                      </Text>
+                      {showDescription ? (
+                        <Text
+                          disableTranslation
+                          numberOfLines={2}
+                          style={[
+                            styles.description,
+                            { color: colors.onSurfaceVariant },
+                          ]}
+                        >
+                          {description}
+                        </Text>
+                      ) : null}
                     </View>
                     <ChevronRight size={18} color={colors.onSurfaceVariant} />
                   </TouchableOpacity>

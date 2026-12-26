@@ -1,6 +1,6 @@
 import { FinancialRegisterList } from "@/src/components/common/financial-register/financial-register-list";
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { Plus, TrendingDown, TrendingUp } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { TabScreen, Tabs, TabsProvider } from "react-native-paper-tabs";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
@@ -275,21 +275,14 @@ export function EqubFinancialRegisterScreen({
             letterSpacing: 0,
           }}
           mode="fixed"
-          iconPosition="leading"
         >
           <TabScreen
             label={i18n.t(translateKey(en.edir.financialregister.income))}
-            icon={({ color }: { color: string }) => (
-              <TrendingUp size={16} color={color} />
-            )}
           >
             <RegisterTab {...tabProps} direction="INCOME" />
           </TabScreen>
           <TabScreen
             label={i18n.t(translateKey(en.edir.financialregister.expenses))}
-            icon={({ color }: { color: string }) => (
-              <TrendingDown size={16} color={color} />
-            )}
           >
             <RegisterTab {...tabProps} direction="EXPENSE" />
           </TabScreen>

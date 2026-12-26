@@ -159,9 +159,8 @@ export function CollectionRoundDetails({
                       { color: colors.onSurfaceVariant },
                     ]}
                   >
-                    {i18n.t(translateKey(en.equb.positionValueValue), {
-                      value0: member.positions.length === 1 ? "" : "s",
-                      value1: member.positions.join(", "),
+                    {i18n.t(translateKey(en.equb.collection.numberValue), {
+                      value: member.positions.join(", "),
                     })}
                     {member.coMemberNames.length
                       ? ` · ${`${i18n.t(translateKey(en.equb.collection.sharedWith))} ${member.coMemberNames.join(", ")}`}`

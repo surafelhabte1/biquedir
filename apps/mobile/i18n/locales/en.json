@@ -2404,7 +2404,8 @@
       "reportAPayment": "Report a payment",
       "memberPaidOn": "Paid {{date}}",
       "memberPaidOf": "Paid {{paid}} of {{total}}",
-      "memberPaymentInReview": "Payment awaiting approval"
+      "memberPaymentInReview": "Payment awaiting approval",
+      "numberValue": "Number {{value}}"
     },
     "reconciliationandclosetsx": {
       "memberDetails": "Member details",

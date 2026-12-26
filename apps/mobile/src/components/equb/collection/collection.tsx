@@ -468,7 +468,8 @@ export function Collection({
           : collectingNow
             ? "primary"
             : "neutral";
-        const toneFg = toneColors(theme, tone).fg;
+        // Solid fill in the progress bar's color, with white text.
+        const tileBg = toneColors(theme, tone).fg;
         return (
           <View
             style={[
@@ -503,18 +504,22 @@ export function Collection({
                 <View
                   style={[
                     componentStyles.roundNumber,
-                    { backgroundColor: toneColors(theme, tone).bg },
+                    { backgroundColor: tileBg },
                   ]}
                 >
                   <Text
                     disableTranslation
-                    style={[componentStyles.roundNumberText, { color: toneFg }]}
+                    style={[
+                      componentStyles.roundNumberText,
+                      { color: "#FFFFFF" },
+                    ]}
                   >
                     {round.roundNo}
                   </Text>
                 </View>
                 <View style={componentStyles.pillWrap}>
                   <Pill
+                    solid
                     label={
                       settled
                         ? translateKey(en.edir.contributions.paid3)
