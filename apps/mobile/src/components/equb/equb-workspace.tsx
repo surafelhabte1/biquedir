@@ -10,22 +10,28 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays,
+  Banknote,
   HandCoins,
-  Landmark,
+  Ellipsis,
   LayoutGridCircles,
   PlusCircle,
-  Shuffle,
+  LoaderPinwheel,
 } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Easing, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import {
   Collection,
   type CollectionAddRoundAction,
 } from "./collection/collection";
 import { DrawTab } from "./draw/draw-tab";
-import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
+import {
+  NotchedTabBarBackground,
+  RaisedTabButton,
+  RaisedTabPlaceholder,
+  TAB_BAR_HEIGHT,
+} from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
 import { EqubMemberOverview } from "./member-overview";
 import { More } from "./more";
@@ -45,6 +51,7 @@ type EqubTab = {
 
 function EqubWorkspace() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const tenant = useTenantStore((state) => state.tenant);
   const userId = useUserStore((state) => state.userData.id);
@@ -163,8 +170,8 @@ function EqubWorkspace() {
     {
       key: "collection",
       title: t(translateKey(en.common.collection, "common.collection")),
-      focusedIcon: () => <CalendarDays color={colors.primary} />,
-      unfocusedIcon: () => <CalendarDays color={colors.primary} />,
+      focusedIcon: () => <Banknote color={colors.primary} />,
+      unfocusedIcon: () => <Banknote color={colors.primary} />,
     },
     {
       key: "draw",
@@ -182,8 +189,8 @@ function EqubWorkspace() {
     {
       key: "more",
       title: t(translateKey(en.tabs.more)),
-      focusedIcon: () => <Landmark color={colors.primary} />,
-      unfocusedIcon: () => <Landmark color={colors.primary} />,
+      focusedIcon: () => <Ellipsis color={colors.primary} />,
+      unfocusedIcon: () => <Ellipsis color={colors.primary} />,
     },
   ];
   const memberRoutes: EqubTab[] = [
@@ -196,24 +203,24 @@ function EqubWorkspace() {
     {
       key: "collection",
       title: t(translateKey(en.common.collection, "common.collection")),
-      focusedIcon: () => <CalendarDays color={colors.primary} />,
-      unfocusedIcon: () => <CalendarDays color={colors.primary} />,
+      focusedIcon: () => <Banknote color={colors.primary} />,
+      unfocusedIcon: () => <Banknote color={colors.primary} />,
     },
     ...(data?.cycle
       ? [
           {
             key: "draw",
             title: t(translateKey(en.common.draw, "common.draw")),
-            focusedIcon: () => <Shuffle color={colors.primary} />,
-            unfocusedIcon: () => <Shuffle color={colors.primary} />,
+            focusedIcon: () => <LoaderPinwheel color={colors.primary} />,
+            unfocusedIcon: () => <LoaderPinwheel color={colors.primary} />,
           },
         ]
       : []),
     {
       key: "more",
       title: t(translateKey(en.tabs.more)),
-      focusedIcon: () => <Landmark color={colors.primary} />,
-      unfocusedIcon: () => <Landmark color={colors.primary} />,
+      focusedIcon: () => <Ellipsis color={colors.primary} />,
+      unfocusedIcon: () => <Ellipsis color={colors.primary} />,
     },
   ];
   const routes = isMemberView ? memberRoutes : adminRoutes;
@@ -320,6 +327,17 @@ function EqubWorkspace() {
         />
       ) : data && workspaceActions ? (
         <View style={{ flex: 1 }}>
+          {!isMemberView && (
+            <View
+              pointerEvents="none"
+              style={[
+                barStyles.notchedBarBackdrop,
+                { height: TAB_BAR_HEIGHT + insets.bottom },
+              ]}
+            >
+              <NotchedTabBarBackground />
+            </View>
+          )}
           <BottomNavigation
             sceneAnimationEnabled
             sceneAnimationType="opacity"
@@ -413,18 +431,29 @@ function EqubWorkspace() {
             }}
             activeColor={colors.primary}
             inactiveColor={colors.onSurfaceVariant}
-            barStyle={{
-              backgroundColor: colors.surface,
-              borderTopColor: colors.outline,
-              borderTopWidth: StyleSheet.hairlineWidth,
+            barStyle={
+              isMemberView
+                ? {
+                    backgroundColor: colors.surface,
+                    borderTopColor: colors.outline,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                  }
+                : // The notched background behind the bar draws its fill and edge.
+                  { backgroundColor: "transparent" }
+            }
+            activeIndicatorStyle={{
+              // The raised Draw button shows its own selection; no pill behind it.
+              backgroundColor:
+                selectedTab === "draw" && !isMemberView
+                  ? "transparent"
+                  : colors.primaryContainer,
             }}
-            activeIndicatorStyle={{ backgroundColor: colors.primaryContainer }}
             labeled
             shifting={false}
           />
           {!isMemberView && (
             <RaisedTabButton
-              icon={Shuffle}
+              icon={LoaderPinwheel}
               label={t(translateKey(en.common.draw, "common.draw"))}
               focused={selectedTab === "draw"}
               onPress={() => setActiveTab("draw")}
@@ -444,3 +473,13 @@ function EqubWorkspace() {
 }
 
 export default EqubWorkspace;
+
+const barStyles = StyleSheet.create({
+  // Sits behind the transparent tab bar and draws its notched background.
+  notchedBarBackdrop: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+});
