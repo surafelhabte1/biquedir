@@ -344,49 +344,32 @@ export default function Contexts() {
                       >
                         {product}
                       </Text>
-                      <Text
-                        disableTranslation
-                        style={[
-                          styles.productDescription,
-                          { color: colors.onSurfaceVariant },
-                        ]}
-                      >
-                        {translateKey(
-                          isEdir
-                            ? en.app.edirProductDescription
-                            : en.app.equbProductDescription,
-                        )}
-                      </Text>
+                      <View style={styles.productMeta}>
+                        <Pill
+                          label={i18n.t(
+                            translateKey(en.app.workspaceAccessCount),
+                            { count },
+                          )}
+                          tone="primary"
+                        />
+                        {names.length ? (
+                          <Text
+                            disableTranslation
+                            numberOfLines={1}
+                            style={[
+                              styles.productNames,
+                              { color: colors.onSurfaceVariant },
+                            ]}
+                          >
+                            {names.join(" · ")}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
                     <ChevronRight
                       size={scale(20)}
                       color={colors.onSurfaceVariant}
                     />
-                  </View>
-                  <View
-                    style={[
-                      styles.productFooter,
-                      { borderTopColor: colors.outlineVariant },
-                    ]}
-                  >
-                    <Pill
-                      label={i18n.t(translateKey(en.app.workspaceAccessCount), {
-                        count,
-                      })}
-                      tone="primary"
-                    />
-                    {names.length ? (
-                      <Text
-                        disableTranslation
-                        numberOfLines={1}
-                        style={[
-                          styles.productNames,
-                          { color: colors.onSurfaceVariant },
-                        ]}
-                      >
-                        {names.join(" · ")}
-                      </Text>
-                    ) : null}
                   </View>
                 </Card>
               );
@@ -500,21 +483,15 @@ const styles = StyleSheet.create({
     fontSize: scale(18),
     fontFamily: "PlusJakartaSansBold",
   },
-  productDescription: {
-    fontSize: scale(12),
-    lineHeight: scale(17),
-  },
-  productFooter: {
+  productMeta: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    borderTopWidth: 1,
-    marginTop: 16,
-    paddingTop: 14,
+    gap: 8,
+    marginTop: 6,
   },
   productNames: {
     flex: 1,
-    textAlign: "right",
+    minWidth: 0,
     fontSize: scale(12),
   },
   statusCard: {
