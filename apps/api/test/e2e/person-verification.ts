@@ -439,19 +439,11 @@ async function main() {
         0,
       );
     });
-    await assert.rejects(
-      withTenantTransaction(tb, (tx) =>
-        tx.platformUserAccount.create({
-          data: { tenantId: ta, givenName: "Forbidden" },
-        }),
-      ),
-    );
     // Direct writes cannot bypass normalized uniqueness, even with padded legacy values.
     await assert.rejects(
       withTenantTransaction(ta, (tx) =>
         tx.platformUserAccount.create({
           data: {
-            tenantId: ta,
             givenName: "Duplicate",
             identityType: " Document ",
             identityValue: " AbC-123 ",

@@ -12,6 +12,7 @@ import { addisCalendarDate, addisDayStart, addisInstantDayStart } from "../../bo
 import {
   edirOperation,
   ownedWorkspace,
+  requireEdirChairperson,
   requireEdirOfficer,
   audit,
 } from "../workspace/edir-operation.js";

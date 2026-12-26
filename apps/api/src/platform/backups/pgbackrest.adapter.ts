@@ -130,10 +130,12 @@ export class PgBackRestAdapter {
     if (!stanza) throw new ServiceUnavailableException(`pgBackRest stanza '${this.stanza}' is missing.`);
     return (Array.isArray(stanza.backup) ? stanza.backup : []).map((backup) => {
       const rawType = String(backup.type ?? "full").toUpperCase();
+      const type: PgBackup["type"] =
+        rawType === "DIFF" ? "DIFFERENTIAL" : rawType === "INCR" ? "INCREMENTAL" : "FULL";
       const repo = backup.info?.repository;
       return {
         label: String(backup.label ?? ""),
-        type: rawType === "DIFF" ? "DIFFERENTIAL" : rawType === "INCR" ? "INCREMENTAL" : "FULL",
+        type,
         sizeBytes: this.number(repo?.size ?? repo?.delta),
         clusterSizeBytes: this.number(backup.info?.size),
         startedAt: this.iso(backup.timestamp?.start),

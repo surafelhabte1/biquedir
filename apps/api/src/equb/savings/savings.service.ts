@@ -4247,12 +4247,6 @@ export class EqubSavingsService {
         // SMS: notify the member who submitted the request that it was approved.
         await this.notifyMember(tx, tenant, request.submittedByUserId, {
           eventType: "EQUB_PAYMENT_REQUEST_APPROVED",
-          templateCode: "EQUB_PAYMENT_REQUEST_APPROVED",
-          templateVariables: {
-            amount: result.amount,
-            currency: rules.currency,
-            rounds: String(result.rounds),
-          },
           subject: "EQUB payment approved",
           message: "Your EQUB payment request has been approved and recorded.",
           sourceEntityType: "EQUB_PAYMENT",

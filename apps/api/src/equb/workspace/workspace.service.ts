@@ -1610,6 +1610,47 @@ export class EqubWorkspaceService {
       },
     );
   }
+  cancelCycleRequest(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    requestId: string,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CREATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        if (!SharedValidation.UuidSchema.safeParse(requestId).success) {
+          throw new NotFoundException("Pending cycle request not found.");
+        }
+        const result = await tx.equbCycleRequest.updateMany({
+          where: {
+            equbCycleRequestId: requestId,
+            tenantId: tenant,
+            equbWorkspaceId: workspaceId,
+            requestedByUserId: actor,
+            status: "PENDING",
+          },
+          data: { status: "CANCELLED" },
+        });
+        if (!result.count) {
+          throw new NotFoundException("Pending cycle request not found.");
+        }
+        await this.audit(
+          tx,
+          tenant,
+          actor,
+          "EQUB_CYCLE_REQUEST",
+          requestId,
+          "EQUB_CYCLE_REQUEST_CANCELLED",
+          { workspaceId },
+        );
+        return { ok: true };
+      },
+    );
+  }
   private cycleRequestContract(row: {
     equbCycleRequestId: string; status: string; predecessorCycleId: string | null;
     createdCycleId: string | null; reviewNote: string | null; requestedAt: Date; reviewedAt: Date | null;

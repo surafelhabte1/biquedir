@@ -2,13 +2,13 @@ export {
   getEqubRoundMemberStatus,
   getEqubRoundMemberTotals,
   type EqubRoundMemberStatus,
-} from "./collection";
+} from "./collection.js";
 
 export {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
   type EqubOverviewStepKey,
-} from "./overview";
+} from "./overview.js";
 
 export interface EqubRules {
   contributionAmount: string;

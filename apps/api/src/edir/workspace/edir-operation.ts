@@ -152,11 +152,12 @@ export async function ownedWorkspace(
 // its view-only/view-and-edit level is still enforced by the permission checks, and the
 // actions support may never take are blocked separately by assertNotSupportAccess.
 const EDIR_OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
-export async function isEdirOfficer(
+async function hasEdirRole(
   tx: TenantTransaction,
   context: TenantContext.AuthenticatedTenantContext,
   workspaceId: string,
   now: Date,
+  roleCodes: string[],
 ) {
   const assignments = await tx.platformRoleAssignment.findMany({
     where: {
@@ -165,7 +166,7 @@ export async function isEdirOfficer(
       tenantAccessId: context.tenantAccessId,
       effectiveFrom: { lte: now },
       OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-      roleRef: { status: "ACTIVE", roleCode: { in: EDIR_OFFICER_ROLES } },
+      roleRef: { status: "ACTIVE", roleCode: { in: roleCodes } },
     },
     select: {
       domainScope: true,
@@ -189,7 +190,18 @@ export async function isEdirOfficer(
       resourceMatches
     );
   });
-  return officer || !!(await activeSupportGrant(tx, context.tenantId, context.userId, now));
+  return officer;
+}
+export async function isEdirOfficer(
+  tx: TenantTransaction,
+  context: TenantContext.AuthenticatedTenantContext,
+  workspaceId: string,
+  now: Date,
+) {
+  return (
+    (await hasEdirRole(tx, context, workspaceId, now, EDIR_OFFICER_ROLES)) ||
+    !!(await activeSupportGrant(tx, context.tenantId, context.userId, now))
+  );
 }
 export async function requireEdirOfficer(
   tx: TenantTransaction,
@@ -200,6 +212,21 @@ export async function requireEdirOfficer(
   if (!(await isEdirOfficer(tx, context, workspaceId, now))) {
     throw new ForbiddenException(
       "Only the EDIR chairperson, secretary or collector can perform this operation.",
+    );
+  }
+}
+export async function requireEdirChairperson(
+  tx: TenantTransaction,
+  context: TenantContext.AuthenticatedTenantContext,
+  workspaceId: string,
+  now: Date,
+) {
+  if (
+    !(await hasEdirRole(tx, context, workspaceId, now, ["CHAIRPERSON"])) &&
+    !(await activeSupportGrant(tx, context.tenantId, context.userId, now))
+  ) {
+    throw new ForbiddenException(
+      "Only the EDIR chairperson can perform this operation.",
     );
   }
 }

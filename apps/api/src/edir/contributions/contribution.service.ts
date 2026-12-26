@@ -710,11 +710,17 @@ export class EdirContributionService {
           obligationIdentityId: row.identityId, obligationType: original.obligationType, reason: original.reason,
           dueDate: original.dueDate, amount: original.amount, currency: original.currency, status: "OPEN",
         })) });
-        if (original.obligationType === "PENALTY") await tx.edirPenalty.createMany({ data: chunk.map((row) => ({
-          tenantId, edirMembershipId: row.membershipId, edirObligationId: row.obligationId,
-          edirRuleVersionId: original.edirRuleVersionId, amount: original.amount,
-          currency: original.currency, reason: original.reason, status: "OPEN",
-        })) });
+        if (original.obligationType === "PENALTY") {
+          const penaltyReason = original.reason;
+          if (penaltyReason === null) {
+            throw new ConflictException("This Penalty Fee is missing its reason. Refresh and try again.");
+          }
+          await tx.edirPenalty.createMany({ data: chunk.map((row) => ({
+            tenantId, edirMembershipId: row.membershipId, edirObligationId: row.obligationId,
+            edirRuleVersionId: original.edirRuleVersionId, amount: original.amount,
+            currency: original.currency, reason: penaltyReason, status: "OPEN",
+          })) });
+        }
       }
 
       const addedMembers = memberships.map((member) => ({

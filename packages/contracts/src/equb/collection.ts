@@ -1,4 +1,4 @@
-import type { EqubRoundMemberRow } from "./index";
+import type { EqubRoundMemberRow } from "./index.js";
 
 export type EqubRoundMemberStatus = {
   status: "IN_REVIEW" | "PAID" | "UNPAID";

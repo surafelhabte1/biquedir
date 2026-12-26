@@ -1,11 +1,21 @@
-import type { NextFunction, Request, Response } from "express";
+import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 import { prisma } from "@biquedir/database";
 import { requirePlatformAdmin } from "../platform-admin.js";
+
+type MaintenanceRequest = {
+  originalUrl: string;
+  url: string;
+  headers: IncomingHttpHeaders;
+};
+type MaintenanceResponse = Pick<ServerResponse, "setHeader"> & {
+  status(code: number): MaintenanceResponse;
+  json(body: unknown): unknown;
+};
 
 type MaintenanceStatusRow = { enabled: boolean; scheduled_at: Date | null; enabled_at: Date | null; duration_minutes: number | null; reason: string | null };
 
 /** Global API lock. Better Auth is mounted before this middleware and remains available. */
-export async function enforceMaintenanceMode(request: Request, response: Response, next: NextFunction) {
+export async function enforceMaintenanceMode(request: MaintenanceRequest, response: MaintenanceResponse, next: () => void) {
   const path = new URL(request.originalUrl || request.url, "http://localhost").pathname;
   if (!path.startsWith("/api/") || path === "/api/maintenance/status" || path === "/api/health" || path === "/api/health/live" || path === "/api/health/ready") {
     next();

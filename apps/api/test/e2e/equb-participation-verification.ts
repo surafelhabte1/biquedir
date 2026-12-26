@@ -409,14 +409,14 @@ async function main() {
     await withTenantTransaction(ta, (tx) =>
       tx.platformUserAccount.update({
         where: { userId: pa.userId },
-        data: { status: "INACTIVE" },
+        data: { accountStatus: "INACTIVE" },
       }),
     );
     await http(`${invalid.path}/activate`, "POST", {}, 409);
     await withTenantTransaction(ta, (tx) =>
       tx.platformUserAccount.update({
         where: { userId: pa.userId },
-        data: { status: "ACTIVE" },
+        data: { accountStatus: "ACTIVE" },
       }),
     );
     // Corrupt/legacy configuration must not be accepted as activation-ready.
