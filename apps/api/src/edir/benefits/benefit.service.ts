@@ -624,8 +624,10 @@ export class EdirBenefitService {
       if (event.subjectMembershipId && memberIds.includes(event.subjectMembershipId)) throw new BadRequestException("The affected household cannot be assigned to support itself.");
       const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: memberIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true } });
       if (members.length !== memberIds.length) throw new NotFoundException("One or more selected EDIR members are unavailable or inactive.");
-      const existing = await tx.edirEventAssistanceAssignment.findFirst({ where: { tenantId, deathEventId: eventId, activityType: data.activityType as string, edirMembershipId: { in: memberIds } }, select: { assignmentId: true } });
+      const existing = await tx.edirEventAssistanceAssignment.findFirst({ where: { tenantId, deathEventId: eventId, activityType: data.activityType as string, edirMembershipId: { in: memberIds }, status: { not: "CANCELLED" } }, select: { assignmentId: true } });
       if (existing) throw new ConflictException("One or more selected members already have this activity assigned for the event.");
+      // A removed (cancelled) assignment would block the unique slot; clear it so the member can be assigned again.
+      await tx.edirEventAssistanceAssignment.deleteMany({ where: { tenantId, deathEventId: eventId, activityType: data.activityType as string, edirMembershipId: { in: memberIds }, status: "CANCELLED" } });
       const created = await tx.edirEventAssistanceAssignment.createMany({ data: assignmentRows.map((assignment) => ({ tenantId, edirWorkspaceId: workspace, deathEventId: eventId, edirMembershipId: assignment.membershipId, assignmentRole: assignment.role, coordinatorMembershipId: null, activityType: data.activityType as string, scheduledDate, note: typeof data.note === "string" ? data.note.trim() || null : null, status: "ASSIGNED", assignedByUserId: actor, createdAt: now })) });
       await audit(tx, tenantId, actor, "EDIR_DEATH_EVENT", eventId, "EDIR_EVENT_ASSISTANCE_ASSIGNED");
       const eventName = await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: eventId }, select: { subjectNameSnapshot: true } });
@@ -677,6 +679,15 @@ export class EdirBenefitService {
         : new Date(data.scheduledDate as string);
       if (scheduledDate && scheduledDate < now) {
         throw new BadRequestException("Activity date and time must be now or later.");
+      }
+      // Same rule as assigning: one active row per event, member and activity; a removed (cancelled) row is cleared.
+      if (data.activityType !== undefined && data.activityType !== assignment.activityType) {
+        const duplicate = await tx.edirEventAssistanceAssignment.findFirst({
+          where: { tenantId, deathEventId: assignment.deathEventId, edirMembershipId: assignment.edirMembershipId, activityType: data.activityType as string, assignmentId: { not: assignmentId } },
+          select: { assignmentId: true, status: true },
+        });
+        if (duplicate && duplicate.status !== "CANCELLED") throw new ConflictException("This member already has this activity assigned for the event.");
+        if (duplicate) await tx.edirEventAssistanceAssignment.delete({ where: { assignmentId: duplicate.assignmentId } });
       }
       await tx.edirEventAssistanceAssignment.update({
         where: { assignmentId },
