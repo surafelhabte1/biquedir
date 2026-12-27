@@ -5,7 +5,10 @@ import {
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import { Text } from "@/src/components/ui/text";
-import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+import { IconTile } from "@/src/components/ui/design-kit";
+import { StyleSheet, TextInput as RNTextInput, View } from "react-native";
+import { scale } from "react-native-size-matters";
+import { sectionVisual } from "./amount-section-card";
 import {
   useConfirmationModalStore,
   useModalStore,
@@ -93,6 +96,154 @@ function sectionPayload(section: AmountSection, values: SectionValues) {
   return { section, penaltyAmounts: amounts };
 }
 
+// One grouped card: each fixed amount as "label ........ [ 50 ] ETB".
+function StandardAmountsField({
+  fields,
+  value = {},
+  onChangeText,
+  error,
+}: {
+  fields: { key: string; label: string }[];
+  value?: Record<string, string>;
+  onChangeText?: (value: Record<string, string>) => void;
+  error?: boolean;
+  errorMessage?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text
+        disableTranslation
+        style={[formStyles.groupTitle, { color: colors.onSurfaceVariant }]}
+      >
+        {i18n.t(translateKey(en.edir.amountsettings.standardAmounts))}
+      </Text>
+      <View
+        style={[
+          formStyles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        {fields.map((field, index) => {
+          const amount = value[field.key] ?? "";
+          // Nested errors carry no message here; flag the invalid rows.
+          const invalid = Boolean(error) && !isPositiveMoney(amount.trim());
+          return (
+            <View
+              key={field.key}
+              style={[
+                formStyles.amountRow,
+                index > 0 && {
+                  borderTopWidth: 1,
+                  borderTopColor: colors.outlineVariant,
+                  borderStyle: "dashed",
+                },
+              ]}
+            >
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text
+                  disableTranslation
+                  style={[formStyles.amountLabel, { color: colors.onSurface }]}
+                >
+                  {field.label}
+                </Text>
+                {invalid ? (
+                  <Text
+                    disableTranslation
+                    style={[formStyles.rowError, { color: colors.error }]}
+                  >
+                    {i18n.t(
+                      translateKey(
+                        en.edir.contributions.enterAnAmountGreaterThanZero,
+                      ),
+                    )}
+                  </Text>
+                ) : null}
+              </View>
+              <View
+                style={[
+                  formStyles.amountBox,
+                  {
+                    borderColor: invalid ? colors.error : colors.outlineVariant,
+                    backgroundColor: colors.background,
+                  },
+                ]}
+              >
+                <RNTextInput
+                  value={amount}
+                  onChangeText={(next) =>
+                    onChangeText?.({ ...value, [field.key]: next })
+                  }
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  accessibilityLabel={`${field.label} (ETB)`}
+                  style={[formStyles.amountInput, { color: colors.onSurface }]}
+                />
+                <Text
+                  disableTranslation
+                  style={[formStyles.unit, { color: colors.onSurfaceVariant }]}
+                >
+                  ETB
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const formStyles = StyleSheet.create({
+  intro: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+  },
+  introText: { flex: 1, fontSize: scale(11.5), lineHeight: scale(16) },
+  groupTitle: {
+    marginLeft: 4,
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansBold",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  card: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12 },
+  amountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  amountLabel: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansSemiBold" },
+  rowError: { fontSize: scale(10.5) },
+  amountBox: {
+    width: 130,
+    minHeight: 42,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  amountInput: {
+    flex: 1,
+    paddingVertical: 0,
+    textAlign: "right",
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  unit: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
+});
+
 export function AmountSectionForm({
   scope,
   section,
@@ -168,15 +319,11 @@ export function AmountSectionForm({
   }
 
   const fields: FieldConfig<SectionValues>[] = [
-    ...definition.fields.map((field) => ({
-      name: `amounts.${field.key}` as const,
-      element: TextInput,
-      props: {
-        label: `${field.label} (ETB)`,
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
-      },
-    })),
+    {
+      name: "amounts",
+      element: StandardAmountsField,
+      props: { fields: definition.fields },
+    },
     ...(definition.customKey
       ? [
           {
@@ -223,7 +370,14 @@ export function AmountSectionForm({
 
   return (
     <FormWrapper<SectionValues>
-      headerTitle={definition.title}
+      headerTitle={i18n.t(
+        translateKey(en.edir.amountsettings.settingsSectionTitle),
+        {
+          section: definition.title,
+        },
+      )}
+      backInHeader
+      backgroundColor={colors.background}
       defaultValues={{
         amounts: Object.fromEntries(
           keys.map((key) => [key, savedAmounts[key] ?? ""]),
@@ -239,16 +393,27 @@ export function AmountSectionForm({
       onSuccess={() => {}}
       onError={() => {}}
       topElement={
-        <Text
-          disableTranslation
-          className="rounded-xl p-3 text-sm"
-          style={{
-            backgroundColor: colors.surfaceVariant,
-            color: colors.onSurfaceVariant,
-          }}
+        <View
+          style={[
+            formStyles.intro,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.outlineVariant,
+            },
+          ]}
         >
-          {definition.description}
-        </Text>
+          <IconTile
+            icon={sectionVisual[section].icon}
+            tone={sectionVisual[section].tone}
+            size={38}
+          />
+          <Text
+            disableTranslation
+            style={[formStyles.introText, { color: colors.onSurfaceVariant }]}
+          >
+            {definition.description}
+          </Text>
+        </View>
       }
       bottomElement={
         error ? (

@@ -23,7 +23,13 @@ function Shell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title={translateKey(en.edir.contributions.amountSettings, "edir.contributions.amountSettings")} showBackIcon />
+      <Header
+        title={translateKey(
+          en.edir.contributions.amountSettings,
+          "edir.contributions.amountSettings",
+        )}
+        showBackIcon
+      />
       {children}
     </View>
   );
@@ -45,7 +51,10 @@ export function AmountSettingsFormScreen({
 }) {
   const valid = isFormSection(section);
   const isSchedule = section === "schedule";
-  const amounts = useFixedAmountSettings(scope, canManage && valid && !isSchedule);
+  const amounts = useFixedAmountSettings(
+    scope,
+    canManage && valid && !isSchedule,
+  );
   const schedule = useContributionSchedule(scope, canManage && isSchedule);
   const invalidate = useInvalidateAmountSettings(scope);
   const done = async () => {
@@ -58,7 +67,10 @@ export function AmountSettingsFormScreen({
       <Shell>
         <WorkspaceMessage
           title={translateKey(en.common.notAllowed)}
-          description={translateKey(en.edir.amountsettings.youDoNotHavePermissionToChangeThisOrganizationsAmountSettings)}
+          description={translateKey(
+            en.edir.amountsettings
+              .youDoNotHavePermissionToChangeThisOrganizationsAmountSettings,
+          )}
         />
       </Shell>
     );
@@ -69,7 +81,9 @@ export function AmountSettingsFormScreen({
       <Shell>
         <WorkspaceMessage
           title={translateKey(en.edir.amountsettings.unknownSetting)}
-          description={translateKey(en.edir.amountsettings.thisAmountSettingCouldNotBeFound)}
+          description={translateKey(
+            en.edir.amountsettings.thisAmountSettingCouldNotBeFound,
+          )}
         />
       </Shell>
     );
@@ -79,7 +93,9 @@ export function AmountSettingsFormScreen({
   if (query.isLoading) {
     return (
       <Shell>
-        <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />
+        <WorkspaceLoading
+          label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
+        />
       </Shell>
     );
   }
@@ -88,7 +104,10 @@ export function AmountSettingsFormScreen({
       <Shell>
         <WorkspaceMessage
           title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
-          description={translateKey(en.edir.amountsettings.weCouldntLoadTheCurrentValuesGoBackAndTryAgain)}
+          description={translateKey(
+            en.edir.amountsettings
+              .weCouldntLoadTheCurrentValuesGoBackAndTryAgain,
+          )}
         />
       </Shell>
     );

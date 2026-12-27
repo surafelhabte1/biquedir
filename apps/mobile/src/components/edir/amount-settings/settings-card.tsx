@@ -3,9 +3,55 @@ import type { LucideIcon } from "lucide-react-native";
 import { IconTile, type Tone } from "@/src/components/ui/design-kit";
 import { Pencil } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button, useTheme } from "react-native-paper";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+
+/** "300 ETB" (the cards' display format; formatEtb is "ETB 300.00"). */
+export function displayEtb(value?: string | null) {
+  if (!value) return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return value;
+  return `${parsed.toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB`;
+}
+
+export function EditPill({
+  label,
+  onPress,
+  inverted = false,
+}: {
+  label: string;
+  onPress: () => void;
+  /** White pill for use on the primary hero card. */
+  inverted?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={[
+        styles.edit,
+        inverted
+          ? { backgroundColor: colors.surface, borderColor: colors.surface }
+          : { borderColor: colors.outlineVariant },
+      ]}
+    >
+      <Pencil size={14} color={inverted ? colors.primary : colors.onSurface} />
+      <Text
+        disableTranslation
+        style={[
+          styles.editText,
+          { color: inverted ? colors.primary : colors.onSurface },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 export function SettingsCard({
   title,
@@ -34,7 +80,7 @@ export function SettingsCard({
       ]}
     >
       <View style={styles.head}>
-        {icon ? <IconTile icon={icon} tone={iconTone} size={38} /> : null}
+        {icon ? <IconTile icon={icon} tone={iconTone} size={34} /> : null}
         <View style={styles.copy}>
           <Text
             disableTranslation
@@ -52,17 +98,10 @@ export function SettingsCard({
           ) : null}
         </View>
         {onAction && actionLabel ? (
-          <Button
-            mode="contained-tonal"
-            compact
-            onPress={onAction}
-            icon={({ size, color }) => <Pencil size={size} color={color} />}
-          >
-            {actionLabel}
-          </Button>
+          <EditPill label={actionLabel} onPress={onAction} />
         ) : null}
       </View>
-      {children}
+      <View>{children}</View>
     </View>
   );
 }
@@ -71,14 +110,25 @@ export function SettingsRow({
   label,
   value,
   muted = false,
+  first = false,
 }: {
   label: string;
   value: string;
   muted?: boolean;
+  /** The first row has no divider above it. */
+  first?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.row, { borderTopColor: colors.outlineVariant }]}>
+    <View
+      style={[
+        styles.row,
+        !first && {
+          borderTopWidth: 1,
+          borderTopColor: colors.outlineVariant,
+        },
+      ]}
+    >
       <Text
         disableTranslation
         style={[styles.label, { color: colors.onSurfaceVariant }]}
@@ -102,42 +152,41 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderRadius: 18,
-    padding: 16,
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 6,
+    gap: 6,
   },
   head: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: 10,
-    marginBottom: 4,
   },
-  copy: {
-    flex: 1,
-    gap: 2,
+  copy: { flex: 1, gap: 2 },
+  title: { fontSize: scale(13.5), fontFamily: "PlusJakartaSansBold" },
+  description: { fontSize: scale(11), lineHeight: scale(16) },
+  edit: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  title: {
-    fontSize: scale(13.5),
-    fontFamily: "PlusJakartaSansBold",
-  },
-  description: {
-    fontSize: scale(11),
-    lineHeight: scale(16),
-  },
+  editText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansSemiBold" },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 11,
+    borderStyle: "dashed",
   },
-  label: {
-    flex: 1,
-    fontSize: scale(12),
-  },
+  label: { flex: 1, fontSize: scale(12) },
   value: {
-    fontSize: scale(12),
-    fontFamily: "PlusJakartaSansSemiBold",
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
     textAlign: "right",
   },
 });

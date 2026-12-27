@@ -12,11 +12,7 @@ export type { ContributionInterval, ContributionSchedule };
 export type ObligationKey = "PENALTY" | "ACCIDENT" | "DONATION" | "EVENT";
 export type PenaltyKey = "MEETING_ABSENCE" | "LATE_CONTRIBUTION";
 export type SupportKey =
-  | "HEAD_OF_HOUSEHOLD"
-  | "SPOUSE"
-  | "CHILD"
-  | "FATHER"
-  | "MOTHER";
+  "HEAD_OF_HOUSEHOLD" | "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
 
 export type CustomAmount = { id: string; name: string; amount: string };
 export type CustomAmountGroup = "obligation" | "support";
@@ -155,9 +151,9 @@ export const amountSections: Record<AmountSection, SectionDefinition> = {
 };
 
 export const amountSectionOrder: AmountSection[] = [
-  "obligations",
-  "support",
   "penalties",
+  "support",
+  "obligations",
 ];
 
 export const intervalOptions: { value: ContributionInterval; label: string }[] =

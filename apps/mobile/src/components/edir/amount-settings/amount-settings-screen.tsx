@@ -57,7 +57,9 @@ function AmountSettingsContent({
         schedule={schedule}
         loadError={scheduleLoadError}
         onEdit={
-          canManage && !scheduleLoadError ? () => openForm("schedule") : undefined
+          canManage && !scheduleLoadError
+            ? () => openForm("schedule")
+            : undefined
         }
       />
       {amountSectionOrder.map((section) => (
@@ -114,7 +116,8 @@ export function AmountSettingsScreen({
         <WorkspaceMessage
           title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
           description={translateKey(
-            en.edir.weCouldnTLoadEdirAmountSettingsCheckYourConnectionAndTryAgain,
+            en.edir
+              .weCouldnTLoadEdirAmountSettingsCheckYourConnectionAndTryAgain,
           )}
           action={
             <Button
