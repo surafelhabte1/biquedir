@@ -18,10 +18,11 @@ export function GovernanceFormScreen() {
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
   const selectedWorkspaceId = tenant?.workspaceId;
-  const { form, committeeId, assignmentId } = useLocalSearchParams<{
+  const { form, committeeId, assignmentId, meetingId } = useLocalSearchParams<{
     form: string;
     committeeId?: string;
     assignmentId?: string;
+    meetingId?: string;
   }>();
   const { data, isLoading, error } = useQuery({
     queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
@@ -39,19 +40,41 @@ export function GovernanceFormScreen() {
     );
   }
 
-  if (!tenantId || error || !workspaceId || !data?.actions?.manageGovernance) {
+  // Meeting managers record decisions for their meeting (previously from a
+  // sheet on the meeting screen), so they may open the decision form too.
+  const canRecordMeetingDecision =
+    form === "decision" &&
+    Boolean(meetingId) &&
+    data?.actions?.manageMeetings === true;
+  if (
+    !tenantId ||
+    error ||
+    !workspaceId ||
+    !(data?.actions?.manageGovernance || canRecordMeetingDecision)
+  ) {
     return (
       <View style={styles.screen}>
-        <Header title={translateKey(en.edir.governance.governance, "edir.governance.governance")} />
+        <Header
+          title={translateKey(
+            en.edir.governance.governance,
+            "edir.governance.governance",
+          )}
+        />
         <View style={styles.center}>
           <Text disableTranslation>
             {!tenantId
-              ? translateKey(en.edir.governance.selectAnEdirOrganizationToManageGovernance)
-              : !data?.actions?.manageGovernance
-                ? translateKey(en.edir.governance.youDoNotHavePermissionToManageGovernance)
+              ? translateKey(
+                  en.edir.governance.selectAnEdirOrganizationToManageGovernance,
+                )
+              : !(data?.actions?.manageGovernance || canRecordMeetingDecision)
+                ? translateKey(
+                    en.edir.governance.youDoNotHavePermissionToManageGovernance,
+                  )
                 : error instanceof Error
                   ? error.message
-                  : translateKey(en.edir.governance.theEdirWorkspaceCouldNotBeLoaded)}
+                  : translateKey(
+                      en.edir.governance.theEdirWorkspaceCouldNotBeLoaded,
+                    )}
           </Text>
           <Text disableTranslation onPress={() => router.back()}>
             {translateKey(en.edir.governance.returnToGovernance)}
@@ -71,7 +94,8 @@ export function GovernanceFormScreen() {
       <GovernanceDecisionForm
         tenantId={tenantId}
         workspaceId={workspaceId}
-        canReadMeetings={data.actions.readMeetings}
+        canReadMeetings={data.actions?.readMeetings === true}
+        initialMeetingId={meetingId}
       />
     );
   }
@@ -89,8 +113,8 @@ export function GovernanceFormScreen() {
       <GovernanceOfficeForm
         tenantId={tenantId}
         workspaceId={workspaceId}
-        canReadMembers={data.actions.readMembers}
-        canReadGovernance={data.actions.readGovernance}
+        canReadMembers={data.actions?.readMembers === true}
+        canReadGovernance={data.actions?.readGovernance === true}
         assignmentId={assignmentId}
       />
     );
@@ -98,11 +122,16 @@ export function GovernanceFormScreen() {
 
   return (
     <View style={styles.screen}>
-      <Header title={translateKey(en.edir.governance.governance, "edir.governance.governance")} />
+      <Header
+        title={translateKey(
+          en.edir.governance.governance,
+          "edir.governance.governance",
+        )}
+      />
       <View style={styles.center}>
-        <Text disableTranslation>{translateKey(
-          en.edir.governance.chooseAValidGovernanceForm,
-        )}</Text>
+        <Text disableTranslation>
+          {translateKey(en.edir.governance.chooseAValidGovernanceForm)}
+        </Text>
         <Text disableTranslation onPress={() => router.back()}>
           {translateKey(en.edir.governance.returnToGovernance)}
         </Text>

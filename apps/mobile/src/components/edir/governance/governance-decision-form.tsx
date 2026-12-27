@@ -21,6 +21,8 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { DecisionDetailsField } from "./decision-details-field";
 import { decisionTypeLabel } from "../meeting/meeting-labels";
+import { monthDay } from "../meeting/meeting-ui";
+import { PillSelectField } from "../meeting/meeting-form-fields";
 import { scale } from "react-native-size-matters";
 
 type DecisionValues = {
@@ -30,33 +32,64 @@ type DecisionValues = {
   effectiveDate: string;
 };
 
+// Same rules as GovernanceDecisionCreate, with messages that say what to fix.
 const decisionSchema = GovernanceDecisionCreate.extend({
-  meetingId: z.union([z.literal(""), z.uuid()]).optional(),
-  effectiveDate: z.union([z.literal(""), z.iso.date()]).optional(),
+  meetingId: z
+    .union([z.literal(""), z.uuid()], {
+      error: translateKey(en.edir.governance.meetingInvalid),
+    })
+    .optional(),
+  decisionType: z
+    .string()
+    .trim()
+    .min(2, translateKey(en.edir.governance.decisionTypeRequired))
+    .max(120, translateKey(en.edir.governance.decisionTypeRequired)),
+  decisionText: z
+    .string()
+    .trim()
+    .min(1, translateKey(en.edir.governance.decisionTextRequired))
+    .min(3, translateKey(en.edir.governance.decisionTextTooShort))
+    .max(10000, translateKey(en.edir.governance.decisionTextTooLong)),
+  effectiveDate: z
+    .union([z.literal(""), z.iso.date()], {
+      error: translateKey(en.edir.governance.effectiveDateInvalid),
+    })
+    .optional(),
 });
 
 const defaultValues: DecisionValues = {
   meetingId: "",
-  decisionType: "",
+  decisionType: "GENERAL",
   decisionText: "",
   effectiveDate: "",
 };
+
+function localDay(value: string) {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function nextDay(day: string) {
+  if (!day) return undefined;
+  const [year, month, date] = day.split("-").map(Number);
+  return localDay(new Date(year, month - 1, date + 1, 12).toISOString());
+}
 
 function EthiopianDateField(props: ComponentProps<typeof DateField>) {
   const { colors } = useTheme();
 
   return (
     <View>
-      <DateField {...props} />
+      <DateField {...props} compact />
       {props.value ? (
         <Text
           disableTranslation
           variant="bodySmall"
           style={{
-            color: props.error ? colors.error : colors.onSurfaceVariant,
-            fontSize: scale(12),
+            color: props.error ? colors.error : colors.primary,
+            fontSize: scale(11),
             fontWeight: "600",
-            marginTop: 4,
+            marginTop: 6,
           }}
         >
           = {formatWeekdayDate(props.value)}
@@ -72,15 +105,14 @@ export function GovernanceDecisionForm({
   canReadMeetings,
   initialMeetingId = "",
   onSaved,
-  onCancel,
 }: {
   tenantId: string;
   workspaceId: string;
   canReadMeetings: boolean;
   initialMeetingId?: string;
   onSaved?: () => void;
-  onCancel?: () => void;
 }) {
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const decisionEditorRef = useRef<EnrichedTextInputInstance>(null);
@@ -98,14 +130,38 @@ export function GovernanceDecisionForm({
     enabled: canReadMeetings,
     retry: false,
   });
+  // A meeting decision takes effect after the meeting day.
+  const [selectedMeetingId, setSelectedMeetingId] = useState(initialMeetingId);
+  const meetingDay = (meetingId: string) => {
+    const scheduledAt = meetingsQuery.data?.meetings.find(
+      (meeting) => meeting.meetingId === meetingId,
+    )?.scheduledAt;
+    return scheduledAt ? localDay(scheduledAt) : "";
+  };
+  const effectiveMinDate = selectedMeetingId
+    ? nextDay(meetingDay(selectedMeetingId))
+    : undefined;
+  const schema = decisionSchema.superRefine((values, context) => {
+    const day = values.meetingId ? meetingDay(values.meetingId) : "";
+    if (day && values.effectiveDate && values.effectiveDate <= day) {
+      context.addIssue({
+        code: "custom",
+        path: ["effectiveDate"],
+        message: translateKey(en.edir.governance.effectiveAfterMeeting),
+      });
+    }
+  });
   const meetingFields: FieldConfig<DecisionValues>[] = [
     ...(canReadMeetings && !initialMeetingId
       ? [
           {
             name: "meetingId" as const,
+            className: "mb-4",
             element: StaticSelect,
             props: {
               label: translateKey(en.edir.governance.meetingOptional),
+              hint: translateKey(en.edir.meeting.leaveEmptyForGeneral),
+              menuSearch: true,
               placeholder: meetingsQuery.isLoading
                 ? translateKey(en.edir.governance.loadingMeetings)
                 : translateKey(en.edir.governance.generalDecision),
@@ -116,7 +172,9 @@ export function GovernanceDecisionForm({
                 },
                 ...(meetingsQuery.data?.meetings.map((meeting) => ({
                   value: meeting.meetingId,
-                  label: meeting.title,
+                  label: meeting.scheduledAt
+                    ? `${meeting.title} · ${monthDay(meeting.scheduledAt)}`
+                    : meeting.title,
                 })) ?? []),
               ],
             },
@@ -125,15 +183,17 @@ export function GovernanceDecisionForm({
       : []),
     {
       name: "decisionType",
-      element: StaticSelect,
+      className: "mb-4",
+      element: PillSelectField,
       props: {
         label: translateKey(en.edir.governance.decisionType),
-        placeholder: translateKey(en.edir.governance.selectDecisionType),
         options: decisionTypeOptions,
+        small: true,
       },
     },
     {
       name: "decisionText",
+      className: "mb-4",
       element: DecisionDetailsField,
       props: {
         label: translateKey(en.edir.governance.decisionDetails),
@@ -144,7 +204,10 @@ export function GovernanceDecisionForm({
     {
       name: "effectiveDate",
       element: EthiopianDateField,
-      props: { label: translateKey(en.edir.governance.effectiveDateOptional) },
+      props: {
+        label: translateKey(en.edir.governance.effectiveDateOptional),
+        minDate: effectiveMinDate,
+      },
     },
   ];
 
@@ -214,13 +277,19 @@ export function GovernanceDecisionForm({
   return (
     <FormWrapper<DecisionValues>
       headerTitle={translateKey(en.edir.governance.recordMeetingDecision)}
-      headerShown={false}
+      // In a sheet (onSaved given) the sheet has the title; as a screen it
+      // gets a header with a back arrow.
+      headerShown={!onSaved}
+      backInHeader={!onSaved}
+      backgroundColor={onSaved ? undefined : colors.background}
       defaultValues={{ ...defaultValues, meetingId: initialMeetingId }}
-      schema={decisionSchema}
+      schema={schema}
+      onValuesChange={(values) => {
+        if ((values.meetingId ?? "") !== selectedMeetingId)
+          setSelectedMeetingId(values.meetingId ?? "");
+      }}
       fields={meetingFields}
       buttonTitle={translateKey(en.edir.governance.saveDecision)}
-      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
-      onCancel={onCancel ?? (() => router.back())}
       submitButtonPosition="footer"
       loading={saving}
       disabled={saving}

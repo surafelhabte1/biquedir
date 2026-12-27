@@ -50,6 +50,7 @@ export function DecisionDetailsField({
   errorMessage,
   disabled = false,
   maxLength = 10000,
+  placeholder: placeholderKey,
 }: {
   editorRef: RefObject<EnrichedTextInputInstance | null>;
   value?: string;
@@ -58,13 +59,14 @@ export function DecisionDetailsField({
   errorMessage?: string;
   disabled?: boolean;
   maxLength?: number;
+  placeholder?: string;
 }) {
   const { colors } = useTheme();
   const [formatting, setFormatting] = useState<OnChangeStateEvent | null>(null);
   const [focused, setFocused] = useState(false);
   const initialValue = useRef(value).current;
   const [characterCount, setCharacterCount] = useState(initialValue.length);
-  const placeholder = i18n.t(label);
+  const placeholder = i18n.t(placeholderKey ?? label);
 
   return (
     <View style={styles.field}>
@@ -123,7 +125,7 @@ export function DecisionDetailsField({
         </View>
         <EnrichedTextInput
           ref={editorRef}
-          accessibilityLabel={placeholder}
+          accessibilityLabel={i18n.t(label)}
           editable={!disabled}
           defaultValue={initialValue}
           placeholder={placeholder}
@@ -142,7 +144,7 @@ export function DecisionDetailsField({
         />
       </View>
       {errorMessage ? (
-        <HelperText type="error">{errorMessage}</HelperText>
+        <HelperText type="error">{i18n.t(errorMessage)}</HelperText>
       ) : null}
       <Text
         disableTranslation

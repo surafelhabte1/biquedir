@@ -1,8 +1,8 @@
 import { Index as Header } from "@/src/components/common/header";
 import {
-  Index as ContextMenu,
-  type MenuItemtype,
-} from "@/src/components/common/menu";
+  CodeConfirmationModal,
+  generateConfirmationCode,
+} from "@/src/components/common/code-confirmation-modal";
 import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import {
@@ -18,28 +18,28 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   CircleCheck,
-  MoreVertical,
+  ClipboardCheck,
+  Gavel,
+  MoreHorizontal,
   UserPlus,
   XCircle,
+  type LucideIcon,
 } from "lucide-react-native";
 import { use, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ActivityIndicator, useTheme } from "react-native-paper";
 import {
   closeMeeting,
   updateMeetingMembers,
   cancelMeeting,
-  deleteGovernanceDecision,
   loadEdirData,
   loadMeetingData,
   loadGovernanceData,
   recordMeetingAttendance,
 } from "../data";
-import type { MeetingData } from "../data";
-import { MeetingDetail } from "./meeting-detail";
-import { MeetingTabs, type MeetingTab } from "./meeting-tabs";
-import { GovernanceDecisionForm } from "../governance/governance-decision-form";
-import { DecisionDetails } from "../governance/decision-details";
+import type { GovernanceDecision, MeetingData } from "../data";
+import { MeetingAttendanceView, MeetingDetailsView } from "./meeting-detail";
+import { SegmentTabs } from "./meeting-ui";
 import { openMemberSelectionSheet } from "../contributions/penalty-member-selection-screen";
 import i18n from "@/i18n";
 import en from "@/i18n/locales/en.json";
@@ -57,59 +57,6 @@ function errorText(error: unknown) {
   );
 }
 
-function MeetingCloseCodeModal({
-  phrase,
-  onConfirm,
-  onCancel,
-}: {
-  phrase: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const [value, setValue] = useState("");
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: 12 }}>
-      <Text disableTranslation variant="titleMedium">
-        {i18n.t(translateKey(en.edir.meeting.confirmClosingMeeting))}
-      </Text>
-      <Text disableTranslation>
-        {i18n.t(
-          translateKey(en.edir.meeting.enterMeetingCloseCodeInstructions),
-        )}
-      </Text>
-      <Text
-        disableTranslation
-        style={{ fontSize: scale(24), letterSpacing: 4, textAlign: "center" }}
-      >
-        {phrase}
-      </Text>
-      <TextInput
-        label={i18n.t(translateKey(en.edir.meeting.confirmationCodeLabel))}
-        mode={textInputMode.OUTLINE}
-        keyboardType="number-pad"
-        maxLength={6}
-        value={value}
-        onChangeText={(next) => setValue(next.replace(/\D/g, ""))}
-      />
-      <View style={{ gap: 8 }}>
-        <Button
-          mode={buttonMode.OUTLINE}
-          onPress={onCancel}
-          title={translateKey(en.common.cancel)}
-          textColor={colors.primary}
-        />
-        <Button
-          mode={buttonMode.CONTAINED}
-          disabled={value !== phrase}
-          onPress={onConfirm}
-          title={translateKey(en.common.confirm)}
-        />
-      </View>
-    </View>
-  );
-}
-
 export function MeetingDetailScreen() {
   const { colors } = useTheme();
   const { meetingId, workspaceId: routeWorkspaceId } = useLocalSearchParams<{
@@ -122,7 +69,9 @@ export function MeetingDetailScreen() {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [activeTab, setActiveTab] = useState<MeetingTab>("details");
+  const [activeTab, setActiveTab] = useState<"details" | "attendance">(
+    "details",
+  );
   const openModal = useModalStore((state) => state.openModal);
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
@@ -376,11 +325,13 @@ export function MeetingDetailScreen() {
 
   function confirmCloseMeeting() {
     if (closing || saving) return;
-    const phrase = String(100000 + Math.floor(Math.random() * 900000));
+    const phrase = generateConfirmationCode();
     openModal({
       content: (
-        <MeetingCloseCodeModal
+        <CodeConfirmationModal
           phrase={phrase}
+          title={en.edir.meeting.confirmClosingMeeting}
+          instructions={en.edir.meeting.enterMeetingCloseCodeInstructions}
           onCancel={() => useModalStore.getState().closeModal()}
           onConfirm={() => {
             useModalStore.getState().closeModal();
@@ -391,113 +342,23 @@ export function MeetingDetailScreen() {
       showLoadingSpin: false,
       widthPercent: 90,
       dismissable: false,
+      header: { show: false, showCloseIcon: false },
     });
   }
 
   function recordDecision() {
     if (!tenantId || !workspaceId || !meetingId || meeting?.status === "CLOSED")
       return;
-    openBottomSheet({
-      title: i18n.t(translateKey(en.edir.governance.recordMeetingDecision)),
-      snapPoints: "auto",
-      fitToContents: true,
-      children: (
-        <GovernanceDecisionForm
-          tenantId={tenantId}
-          workspaceId={workspaceId}
-          canReadMeetings
-          initialMeetingId={meetingId}
-          onSaved={closeBottomSheet}
-          onCancel={closeBottomSheet}
-        />
-      ),
-      scrollableContent: false,
-      containerStyle: {
-        header: { paddingHorizontal: 5 },
-        body: { paddingHorizontal: 15 },
-      },
+    router.push({
+      pathname: "/edir/governance-form",
+      params: { form: "decision", meetingId },
     });
   }
 
-  function viewDecision() {
-    const decision = (governanceQuery.data?.decisions ?? []).find(
-      (item) => item.meetingId === meetingId,
-    );
-    if (!decision) return recordDecision();
-    openBottomSheet({
-      title: i18n.t(translateKey(en.edir.meeting.meetingDecision)),
-      snapPoints: "auto",
-      fitToContents: true,
-      scrollableContent: false,
-      children: (
-        <View style={{ gap: 12 }}>
-          <Text disableTranslation variant="titleMedium">
-            {decision.decisionType}
-          </Text>
-          <DecisionDetails text={decision.decisionText} />
-          <Text disableTranslation>
-            {decision.effectiveDate ??
-              i18n.t(translateKey(en.edir.meeting.noEffectiveDate))}
-          </Text>
-          {canManageMeetings && meeting?.status !== "CLOSED" ? (
-            <Button
-              mode={buttonMode.OUTLINE}
-              textColor={colors.error}
-              onPress={() => confirmDeleteDecision(decision.decisionId)}
-              title={translateKey(en.edir.governance.removeDecision)}
-              style={{
-                borderColor: colors.error,
-              }}
-            />
-          ) : null}
-        </View>
-      ),
-      containerStyle: {
-        header: { paddingHorizontal: 5 },
-        body: { paddingHorizontal: 20 },
-      },
-    });
-  }
-
-  function confirmDeleteDecision(decisionId: string) {
-    if (meeting?.status === "CLOSED") return;
-    const confirm = async () => {
-      if (!tenantId || !workspaceId || meeting?.status === "CLOSED") return;
-      try {
-        await deleteGovernanceDecision(tenantId, workspaceId, decisionId);
-        closeBottomSheet();
-        useModalStore.getState().closeModal();
-        await queryClient.invalidateQueries({
-          queryKey: ["edir-governance", tenantId, workspaceId],
-        });
-        Toast.show({
-          type: "success",
-          text1: i18n.t(translateKey(en.edir.governance.decisionRemoved)),
-        });
-      } catch (error) {
-        Toast.show({
-          type: "error",
-          text1: i18n.t(
-            translateKey(en.edir.governance.couldNotRemoveDecision),
-          ),
-          text2: errorText(error),
-        });
-      }
-    };
-    openConfirmationModal({
-      title: i18n.t(translateKey(en.edir.governance.removeDecision)),
-      content: i18n.t(
-        translateKey(en.edir.governance.removeDecisionConfirmation),
-      ),
-      okButtonText: i18n.t(translateKey(en.common.remove)),
-      cancelButtonText: i18n.t(translateKey(en.common.cancel)),
-      onOk: () => void confirm(),
-      onCancel: () => {},
-    });
-    openModal({
-      content: <ConfirmationModal />,
-      showLoadingSpin: false,
-      widthPercent: 90,
+  function viewDecision(decision: GovernanceDecision) {
+    router.push({
+      pathname: "/edir/decision/[decisionId]",
+      params: { decisionId: decision.decisionId },
     });
   }
 
@@ -606,97 +467,212 @@ export function MeetingDetailScreen() {
     !!meeting.scheduledAt &&
     new Date(meeting.scheduledAt).getTime() > Date.now();
   const canCancelMeeting = canManageMeetings && meeting.status === "SCHEDULED";
-  const headerActionItems: MenuItemtype[] = [
-    ...(canCloseMeeting
-      ? [
-          {
-            title: translateKey(en.edir.meeting.closeMeeting2),
-            value: "close",
-            leadingIcon: <CircleCheck size={20} color={colors.primary} />,
-            onPress: confirmCloseMeeting,
-            disabled: closing || saving,
-          },
-        ]
-      : []),
-    ...(canManageMeetings
-      ? [
-          {
-            title: translateKey(en.edir.meeting.addMembersAccessibilityLabel),
-            value: "add-members",
-            leadingIcon: <UserPlus size={20} color={colors.primary} />,
-            onPress: addMembersToMeeting,
-            disabled: !canAddMembersToMeeting,
-          },
-          {
-            title: translateKey(en.edir.meeting.cancelMeeting),
-            value: "cancel",
-            leadingIcon: <XCircle size={20} color={colors.error} />,
-            onPress: confirmCancelMeeting,
-            disabled: !canCancelMeeting,
-          },
-        ]
-      : []),
-  ];
-  const headerActionsMenu = headerActionItems.length ? (
-    <ContextMenu
-      items={headerActionItems}
-      headerTitle={translateKey(en.edir.meeting.meetingActions)}
-      icon={<MoreVertical size={22} color={colors.onPrimary} />}
-      accessibilityLabel={translateKey(en.edir.meeting.meetingActions)}
-      showCloseIcon
-      closeBeforePress
-      style={{ paddingHorizontal: 12 }}
-    />
-  ) : null;
   const meetingDecisions = (governanceQuery.data?.decisions ?? []).filter(
     (decision) => decision.meetingId === meeting.meetingId,
   );
 
+  // A meeting records one decision: once it exists, it can only be viewed.
+  const decisionsLocked =
+    meeting.status === "CLOSED" ||
+    meeting.status === "CANCELLED" ||
+    meetingDecisions.length > 0;
+  const busy = closing || saving;
+  const meetingActions: MeetingAction[] = [
+    ...(canManageMeetings && meeting.status === "SCHEDULED"
+      ? [
+          {
+            label: en.edir.meeting.recordAttendance,
+            icon: ClipboardCheck,
+            onPress: () => setActiveTab("attendance"),
+          },
+        ]
+      : []),
+    ...(canManageMeetings && !decisionsLocked
+      ? [
+          {
+            label: en.edir.meeting.recordDecision,
+            icon: Gavel,
+            onPress: recordDecision,
+          },
+        ]
+      : []),
+    ...(canAddMembersToMeeting
+      ? [
+          {
+            label: en.edir.meeting.addMembersAccessibilityLabel,
+            icon: UserPlus,
+            onPress: addMembersToMeeting,
+          },
+        ]
+      : []),
+    ...(canCloseMeeting
+      ? [
+          {
+            label: en.edir.meeting.closeMeeting2,
+            icon: CircleCheck,
+            onPress: confirmCloseMeeting,
+          },
+        ]
+      : []),
+    ...(canCancelMeeting
+      ? [
+          {
+            label: en.edir.meeting.cancelMeeting,
+            icon: XCircle,
+            danger: true,
+            onPress: confirmCancelMeeting,
+          },
+        ]
+      : []),
+  ];
+  const openMeetingActions = () =>
+    openBottomSheet({
+      title: i18n.t(translateKey(en.edir.meeting.meetingActions)),
+      snapPoints: "auto",
+      fitToContents: true,
+      scrollableContent: false,
+      children: (
+        <View style={{ paddingBottom: 16 }}>
+          {meetingActions.map(({ label, icon: Icon, danger, onPress }) => (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              android_ripple={{ color: colors.outlineVariant }}
+              onPress={() => {
+                closeBottomSheet();
+                onPress();
+              }}
+              style={styles.sheetRow}
+            >
+              <Icon size={19} color={danger ? colors.error : colors.primary} />
+              <Text
+                disableTranslation
+                style={[
+                  styles.sheetLabel,
+                  { color: danger ? colors.error : colors.onSurface },
+                ]}
+              >
+                {i18n.t(translateKey(label))}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ),
+      containerStyle: {
+        header: { paddingHorizontal: 0 },
+        body: { paddingHorizontal: 20 },
+      },
+    });
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header
-        title={translateKey(en.edir.meeting.meetingDetails)}
-        headerRight={headerActionsMenu}
-      />
-      <MeetingTabs
-        value={activeTab}
-        onChange={setActiveTab}
-        details={
-          <MeetingDetail
-            meeting={meeting}
-            data={meetingData}
-            tenantId={tenantId!}
-            canManage={canManageMeetings}
-            saving={saving}
-            activeTab="details"
-            onSaveAttendance={confirmSaveAttendance}
-            decisions={meetingDecisions}
-            onDecisionAction={
-              meeting.status === "CLOSED" && !meetingDecisions.length
-                ? undefined
-                : viewDecision
-            }
-          />
-        }
-        attendance={
-          <MeetingDetail
-            meeting={meeting}
-            data={meetingData}
-            tenantId={tenantId!}
-            canManage={canManageMeetings}
-            saving={saving}
-            activeTab="attendance"
-            onSaveAttendance={confirmSaveAttendance}
-            decisions={[]}
-          />
-        }
-      />
+      <Header title={meeting.title} />
+      {canManageMeetings ? (
+        <SegmentTabs
+          value={activeTab}
+          onChange={setActiveTab}
+          style={{ marginHorizontal: 12, marginTop: 10 }}
+          options={[
+            {
+              value: "details",
+              label: i18n.t(translateKey(en.common.details)),
+            },
+            {
+              value: "attendance",
+              label: i18n.t(translateKey(en.edir.meeting.attendance)),
+            },
+          ]}
+        />
+      ) : null}
+      {canManageMeetings && activeTab === "attendance" ? (
+        <MeetingAttendanceView
+          meeting={meeting}
+          data={meetingData}
+          tenantId={tenantId}
+          canManage={canManageMeetings}
+          saving={saving}
+          onSaveAttendance={confirmSaveAttendance}
+        />
+      ) : (
+        <MeetingDetailsView
+          meeting={meeting}
+          decisions={meetingDecisions}
+          onRecordDecision={
+            canManageMeetings && !decisionsLocked ? recordDecision : undefined
+          }
+          onOpenDecision={viewDecision}
+        />
+      )}
+      {activeTab === "details" && meetingActions.length ? (
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t(
+              translateKey(en.edir.member.moreActions),
+            )}
+            onPress={openMeetingActions}
+            disabled={busy}
+            style={[
+              styles.moreButton,
+              { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 },
+            ]}
+          >
+            {busy ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <MoreHorizontal size={18} color={colors.onPrimary} />
+            )}
+            <Text
+              disableTranslation
+              style={[styles.moreText, { color: colors.onPrimary }]}
+            >
+              {i18n.t(translateKey(en.edir.member.moreActions))}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
 
+type MeetingAction = {
+  label: string;
+  icon: LucideIcon;
+  danger?: boolean;
+  onPress: () => void;
+};
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+  },
+  moreButton: {
+    minHeight: 46,
+    borderRadius: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  moreText: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  sheetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 13,
+  },
+  sheetLabel: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
   center: {
     flex: 1,
     justifyContent: "center",

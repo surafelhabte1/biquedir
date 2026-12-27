@@ -10,11 +10,13 @@ export default function EdirMeetingsRoute() {
       selectedTab="meetings"
       title={translateKey(en.edir.meetings, "edir.meetings")}
       showBackIcon
-      renderContent={({ data, tenantId }) =>
+      renderContent={({ data, tenantId, registerMeetingFilterAction }) =>
         data.workspace && data.actions?.readMeetings ? (
           <Meetings
             tenantId={tenantId}
             workspaceId={data.workspace.workspaceId}
+            canManage={data.actions.manageMeetings === true}
+            registerFilterAction={registerMeetingFilterAction}
           />
         ) : (
           <WorkspaceMessage

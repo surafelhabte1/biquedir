@@ -3,12 +3,7 @@ import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
-import { StaticSelect } from "@/src/components/common/static-select";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import {
-  textInputMode,
-  TextInput,
-} from "@/src/components/ui/text-inputs";
 import { useTenantStore } from "@/src/store/tenant.store";
 import {
   useConfirmationModalStore,
@@ -27,13 +22,20 @@ import {
   scheduleMeeting,
 } from "../data";
 import { DateTimeField } from "../date-time-field";
-import { CheckboxField } from "../checkbox-field";
-import { BottomSheetMemberSelectField } from "../contributions/member-select-field";
+import { MapPin } from "lucide-react-native";
+import { useTheme } from "react-native-paper";
+import {
+  BoxTextField,
+  InvitedMembersField,
+  MeetingTypeField,
+  NotifyMembersField,
+} from "./meeting-form-fields";
 import { Text } from "@/src/components/ui/text";
 import { useRef, useState } from "react";
 import type { EnrichedTextInputInstance } from "react-native-enriched-html";
 import { MeetingSchedule } from "../../../../../../packages/validation/src/edir";
 import en from "@/i18n/locales/en.json";
+import { z } from "zod";
 import { translateKey } from "@/i18n/translationUtil";
 import { DecisionDetailsField } from "../governance/decision-details-field";
 
@@ -49,77 +51,61 @@ type MeetingFormValues = {
 
 const meetingFields: FieldConfig<MeetingFormValues>[] = [
   {
-    name: "membershipIds",
-    element: BottomSheetMemberSelectField,
-    props: { members: [] },
-  },
-  {
     name: "title",
-    element: TextInput,
+    className: "mb-4",
+    element: BoxTextField,
     props: {
       label: translateKey(en.edir.meeting.meetingTitle),
-      mode: textInputMode.OUTLINE,
+      placeholder: translateKey(en.edir.meeting.titlePlaceholder),
       maxLength: 200,
     },
   },
   {
     name: "meetingType",
-    element: StaticSelect,
-    props: {
-      label: translateKey(en.edir.meeting.meetingType),
-      placeholder: translateKey(en.edir.meeting.chooseMeetingType),
-      options: [
-        {
-          value: "GENERAL_ASSEMBLY",
-          label: translateKey(en.edir.meeting.generalAssembly),
-        },
-        {
-          value: "COMMITTEE",
-          label: translateKey(
-            en.edir.meeting.committee,
-            "edir.meeting.committee",
-          ),
-        },
-        {
-          value: "SPECIAL",
-          label: translateKey(en.edir.meeting.specialMeeting),
-        },
-        {
-          value: "OTHER",
-          label: translateKey(en.edir.meeting.other, "edir.meeting.other"),
-        },
-      ],
-    },
+    className: "mb-4",
+    element: MeetingTypeField,
+    props: { label: translateKey(en.edir.meeting.meetingType) },
   },
   {
     name: "scheduledAt",
+    className: "mb-4",
     element: DateTimeField,
-    props: { label: translateKey(en.edir.meeting.dateAndTime) },
+    props: {
+      label: translateKey(en.edir.meeting.dateAndTime),
+      compact: true,
+      helper: translateKey(en.edir.meeting.chooseAFutureDateAndTime),
+    },
   },
   {
     name: "location",
-    element: TextInput,
+    className: "mb-4",
+    element: BoxTextField,
     props: {
       label: translateKey(en.edir.meeting.locationOptional),
-      mode: textInputMode.OUTLINE,
+      placeholder: translateKey(en.edir.meeting.locationPlaceholder),
+      icon: MapPin,
       maxLength: 300,
     },
   },
   {
     name: "agenda",
+    className: "mb-4",
     element: DecisionDetailsField,
     props: {
       label: translateKey(en.edir.meeting.agendaOptional),
+      placeholder: translateKey(en.edir.meeting.agendaPlaceholder),
     },
   },
   {
+    name: "membershipIds",
+    className: "mb-4",
+    element: InvitedMembersField,
+    props: { label: translateKey(en.edir.meeting.invitedMembers), members: [] },
+  },
+  {
     name: "notifyMembers",
-    element: CheckboxField,
-    props: {
-      label: translateKey(
-        en.edir.meeting.queueSmsNotificationsForMembersWithAPhoneNumber,
-      ),
-    },
+    element: NotifyMembersField,
+    props: {},
   },
 ];
 
@@ -136,19 +122,49 @@ const defaultValues: MeetingFormValues = {
 function meetingScheduleSchema(serverNow: string, serverNowReceivedAt: number) {
   const serverTimestamp = Date.parse(serverNow);
 
-  return MeetingSchedule.superRefine((values, context) => {
+  // Same rules as MeetingSchedule, with messages that say what to fix.
+  return MeetingSchedule.extend({
+    title: z
+      .string()
+      .trim()
+      .min(1, translateKey(en.edir.meeting.titleRequired))
+      .min(2, translateKey(en.edir.meeting.titleTooShort))
+      .max(200, translateKey(en.edir.meeting.titleTooLong)),
+    meetingType: z.enum(["GENERAL_ASSEMBLY", "COMMITTEE", "SPECIAL", "OTHER"], {
+      error: translateKey(en.edir.meeting.chooseMeetingTypeError),
+    }),
+    // Checked below so an empty or past value gets its own message.
+    scheduledAt: z.string(),
+    location: z
+      .string()
+      .trim()
+      .max(300, translateKey(en.edir.meeting.locationTooLong))
+      .optional()
+      .default(""),
+    membershipIds: z
+      .array(z.uuid())
+      .min(1, translateKey(en.edir.meeting.selectMembersToInvite))
+      .max(20000)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        translateKey(en.edir.meeting.duplicateMembers),
+      ),
+  }).superRefine((values, context) => {
     const scheduledTimestamp = Date.parse(values.scheduledAt);
     const currentServerTimestamp =
       serverTimestamp + (Date.now() - serverNowReceivedAt);
 
-    if (
-      !Number.isFinite(scheduledTimestamp) ||
-      scheduledTimestamp <= currentServerTimestamp
-    ) {
+    if (!values.scheduledAt || !Number.isFinite(scheduledTimestamp)) {
       context.addIssue({
         code: "custom",
         path: ["scheduledAt"],
-        message: translateKey(en.edir.meeting.chooseAFutureDateAndTime),
+        message: translateKey(en.edir.meeting.dateTimeRequired),
+      });
+    } else if (scheduledTimestamp <= currentServerTimestamp) {
+      context.addIssue({
+        code: "custom",
+        path: ["scheduledAt"],
+        message: translateKey(en.edir.meeting.dateTimeInPast),
       });
     }
 
@@ -184,17 +200,15 @@ async function loadActiveMeetingMembers(tenantId: string, workspaceId: string) {
 
   for (let page = 2; page <= pageCount; page += 5) {
     const pages = await Promise.all(
-      Array.from(
-        { length: Math.min(5, pageCount - page + 1) },
-        (_, index) =>
-          loadMembershipDirectoryPage(
-            tenantId,
-            workspaceId,
-            page + index,
-            pageSize,
-            undefined,
-            "ACTIVE",
-          ),
+      Array.from({ length: Math.min(5, pageCount - page + 1) }, (_, index) =>
+        loadMembershipDirectoryPage(
+          tenantId,
+          workspaceId,
+          page + index,
+          pageSize,
+          undefined,
+          "ACTIVE",
+        ),
       ),
     );
     memberships.push(...pages.flatMap((result) => result.memberships));
@@ -204,6 +218,7 @@ async function loadActiveMeetingMembers(tenantId: string, workspaceId: string) {
 }
 
 export function MeetingFormScreen() {
+  const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
   const selectedWorkspaceId = tenant?.workspaceId;
@@ -301,9 +316,7 @@ export function MeetingFormScreen() {
         content: i18n.t(
           translateKey(en.edir.meeting.confirmScheduleMeetingDescription),
         ),
-        okButtonText: i18n.t(
-          translateKey(en.workspace.scheduleMeeting),
-        ),
+        okButtonText: i18n.t(translateKey(en.workspace.scheduleMeeting)),
         cancelButtonText: i18n.t(translateKey(en.common.cancel)),
         onOk: () => void schedule(values, agenda),
         onCancel: () => {},
@@ -338,7 +351,8 @@ export function MeetingFormScreen() {
 
   if (
     !tenantId ||
-    error || membersQuery.error ||
+    error ||
+    membersQuery.error ||
     !workspaceId ||
     !data?.actions?.manageMeetings ||
     !data.serverNow ||
@@ -396,7 +410,13 @@ export function MeetingFormScreen() {
             members: (membersQuery.data?.memberships ?? []).map((member) => ({
               membershipId: member.membershipId,
               memberNumber: member.memberNumber,
-              memberName: [member.person.givenName, member.person.fatherName, member.person.grandfatherName].filter(Boolean).join(" "),
+              memberName: [
+                member.person.givenName,
+                member.person.fatherName,
+                member.person.grandfatherName,
+              ]
+                .filter(Boolean)
+                .join(" "),
             })),
           },
         }
@@ -411,27 +431,29 @@ export function MeetingFormScreen() {
             },
           }
         : field.name === "scheduledAt"
-            ? {
-                ...field,
-                props: {
-                  ...field.props,
-                  minDate: minScheduledDate,
-                  serverNow: data.serverNow,
-                  serverNowReceivedAt: data.serverNowReceivedAt,
-                },
-              }
-            : field,
+          ? {
+              ...field,
+              props: {
+                ...field.props,
+                minDate: minScheduledDate,
+                serverNow: data.serverNow,
+                serverNowReceivedAt: data.serverNowReceivedAt,
+              },
+            }
+          : field,
   );
 
   return (
     <FormWrapper<MeetingFormValues>
       headerTitle={translateKey(en.edir.meeting.scheduleEdirMeeting)}
+      backInHeader
+      backgroundColor={colors.background}
       defaultValues={defaultValues}
       schema={meetingScheduleSchema(data.serverNow, data.serverNowReceivedAt)}
       fields={fields}
       bottomElement={<View style={{ marginBottom: 24 }} />}
-      buttonTitle={translateKey(en.common.save, "common.save")}
-      submitButtonPosition="header"
+      buttonTitle={translateKey(en.workspace.scheduleMeeting)}
+      submitButtonPosition="footer"
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
