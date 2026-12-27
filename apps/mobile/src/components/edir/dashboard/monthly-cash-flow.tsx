@@ -1,16 +1,34 @@
 import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
-import { useState } from "react";
+import { toneColors } from "@/src/components/ui/design-kit";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { DashboardCard, DashboardEmpty } from "./dashboard-card";
 import type { EdirDashboard } from "./dashboard-data";
-import { financialMonth, money, useToneColors } from "./format";
+import { financialMonth, money } from "./format";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
-function YearTotal({
+const tr = (key: string, opts?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), opts);
+
+const MONTHS_SHOWN = 6;
+const CHART_HEIGHT = 96;
+
+/** "512,400" — whole birr, no currency, for the compact totals row. */
+const whole = (value: string | number) =>
+  Math.round(Number(value) || 0).toLocaleString("en");
+
+const shortMonth = (key: string) => {
+  const date = new Date(`${key}-01T00:00:00.000Z`);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(
+        date,
+      )
+    : key;
+};
+
+function Total({
   label,
   value,
   color,
@@ -21,48 +39,18 @@ function YearTotal({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.total, { borderColor: colors.outlineVariant }]}>
+    <View style={styles.total}>
       <Text
         disableTranslation
-        style={[styles.caption, { color: colors.onSurfaceVariant }]}
+        numberOfLines={1}
+        style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}
       >
         {label}
       </Text>
-      <Text disableTranslation style={[styles.totalValue, { color }]}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function SeriesRow({
-  label,
-  value,
-  fill,
-  color,
-}: {
-  label: string;
-  value: string;
-  fill: number;
-  color: string;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.series}>
       <Text
         disableTranslation
-        style={[styles.seriesLabel, { color: colors.onSurfaceVariant }]}
-      >
-        {label}
-      </Text>
-      <View style={[styles.track, { backgroundColor: colors.surfaceVariant }]}>
-        <View
-          style={[styles.bar, { width: `${fill}%`, backgroundColor: color }]}
-        />
-      </View>
-      <Text
-        disableTranslation
-        style={[styles.seriesValue, { color: colors.onSurface }]}
+        numberOfLines={1}
+        style={[styles.totalValue, { color }]}
       >
         {value}
       </Text>
@@ -70,12 +58,16 @@ function SeriesRow({
   );
 }
 
-// Collapsible: year totals plus income vs expenses per month (bars scaled to the largest).
+// Year totals, then income vs expenses for the latest months as paired bars.
 export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
-  const { colors } = useTheme();
-  const incomeColor = useToneColors("green").fg;
-  const expenseColor = colors.error;
-  const months = dashboard.monthlyFinancialTotals;
+  const theme = useTheme();
+  const { colors } = theme;
+  const incomeColor = colors.primary;
+  const expenseColor = toneColors(theme, "warning").fg;
+  const months = dashboard.monthlyFinancialTotals
+    .slice()
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .slice(-MONTHS_SHOWN);
   const largest = Math.max(
     1,
     ...months.flatMap((item) => [
@@ -83,115 +75,184 @@ export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
       Number(item.expenses) || 0,
     ]),
   );
-  const capital =
-    (Number(dashboard.yearIncomeTotal) || 0) -
-    (Number(dashboard.yearExpenseTotal) || 0);
-  const fill = (value: number) =>
-    value === 0 ? 0 : Math.max(2, (value / largest) * 100);
-  // Collapsed by default; the header keeps the year-to-date capital visible.
-  const [expanded, setExpanded] = useState(false);
+  const height = (value: string) => {
+    const amount = Number(value) || 0;
+    return amount <= 0 ? 0 : Math.max(4, (amount / largest) * CHART_HEIGHT);
+  };
+  const income = Number(dashboard.yearIncomeTotal) || 0;
+  const expenses = Number(dashboard.yearExpenseTotal) || 0;
+  const capital = income - expenses;
+  const year =
+    months[months.length - 1]?.month.slice(0, 4) ??
+    String(new Date().getFullYear());
 
   return (
-    <DashboardCard
-      title={translateKey(en.edir.dashboard.monthlyCashFlow)}
-      compact
-      description={
-        expanded
-          ? undefined
-          : `Available capital (year to date): ${money(capital.toFixed(2))}`
-      }
-      expanded={expanded}
-      onToggle={() => setExpanded((value) => !value)}
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
     >
-      <View style={styles.totals}>
-        <YearTotal
-          label={translateKey(en.edir.dashboard.yearIncome)}
-          value={money(dashboard.yearIncomeTotal ?? "0")}
-          color={incomeColor}
+      <View style={styles.head}>
+        <Text
+          disableTranslation
+          style={[styles.title, { color: colors.onSurface }]}
+        >
+          {tr(en.edir.dashboard.monthlyCashFlow)}
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.meta, { color: colors.onSurfaceVariant }]}
+        >
+          {year}
+        </Text>
+      </View>
+
+      <View
+        style={[
+          styles.totals,
+          {
+            borderBottomColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <Total
+          label={tr(en.edir.dashboard.yearIncome)}
+          value={whole(income)}
+          color={toneColors(theme, "success").fg}
         />
-        <YearTotal
-          label={translateKey(en.edir.dashboard.yearExpenses)}
-          value={money(dashboard.yearExpenseTotal ?? "0")}
-          color={expenseColor}
+        <Total
+          label={tr(en.edir.dashboard.yearExpenses)}
+          value={whole(expenses)}
+          color={colors.error}
         />
-        <YearTotal
-          label={translateKey(en.edir.dashboard.availableCapitalYearToDate)}
-          value={money(capital.toFixed(2))}
+        <Total
+          label={tr(en.edir.dashboard.availableCapital)}
+          value={whole(capital)}
           color={capital < 0 ? colors.error : colors.onSurface}
         />
       </View>
+
       {months.length ? (
-        months.map((item) => {
-          const income = Number(item.income) || 0;
-          const expenses = Number(item.expenses) || 0;
-          return (
-            <View
-              key={item.month}
-              accessibilityLabel={i18n.t(
-                translateKey(en.edir.valueIncomeValueExpensesValue),
-                {
-                  value0: financialMonth(item.month),
-                  value1: money(item.income),
-                  value2: money(item.expenses),
-                },
-              )}
-              style={[styles.month, { borderColor: colors.outlineVariant }]}
-            >
-              <Text
-                disableTranslation
-                style={[styles.monthTitle, { color: colors.onSurface }]}
+        <>
+          <View style={styles.chart}>
+            {months.map((item) => (
+              <View
+                key={item.month}
+                accessible
+                accessibilityLabel={i18n.t(
+                  translateKey(en.edir.valueIncomeValueExpensesValue),
+                  {
+                    value0: financialMonth(item.month),
+                    value1: money(item.income),
+                    value2: money(item.expenses),
+                  },
+                )}
+                style={styles.column}
               >
-                {financialMonth(item.month)}
-              </Text>
-              <SeriesRow
-                label={translateKey(
-                  en.edir.dashboard.income,
-                  "edir.dashboard.income",
-                )}
-                value={money(item.income)}
-                fill={fill(income)}
-                color={incomeColor}
-              />
-              <SeriesRow
-                label={translateKey(
-                  en.edir.dashboard.expenses,
-                  "edir.dashboard.expenses",
-                )}
-                value={money(item.expenses)}
-                fill={fill(expenses)}
-                color={expenseColor}
-              />
-            </View>
-          );
-        })
+                <View style={styles.bars}>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: height(item.income),
+                        backgroundColor: incomeColor,
+                      },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: height(item.expenses),
+                        backgroundColor: expenseColor,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.monthLabel,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {shortMonth(item.month)}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.legend}>
+            {[
+              [tr(en.edir.dashboard.income), incomeColor],
+              [tr(en.edir.dashboard.expenses), expenseColor],
+            ].map(([label, color]) => (
+              <View key={label} style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: color }]} />
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.legendText,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </>
       ) : (
-        <DashboardEmpty
-          title={translateKey(en.edir.dashboard.noFinancialRecords)}
-          message={translateKey(
+        <Text
+          disableTranslation
+          style={[styles.legendText, { color: colors.onSurfaceVariant }]}
+        >
+          {tr(
             en.edir.dashboard
               .monthlyIncomeAndExpensesWillAppearHereWhenRecorded,
           )}
-        />
+        </Text>
       )}
-    </DashboardCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  totals: { gap: 6 },
-  total: { borderWidth: 1, borderRadius: 10, padding: 8, gap: 2 },
-  caption: { fontSize: scale(10) },
-  totalValue: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
-  month: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 5 },
-  monthTitle: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
-  series: { flexDirection: "row", alignItems: "center", gap: 6 },
-  seriesLabel: { width: scale(50), fontSize: scale(10) },
-  track: { flex: 1, height: 6, borderRadius: 6, overflow: "hidden" },
-  bar: { height: "100%", borderRadius: 8 },
-  seriesValue: {
-    minWidth: scale(78),
-    textAlign: "right",
-    fontSize: scale(10),
-    fontFamily: "PlusJakartaSansSemiBold",
+  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
+  title: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+  meta: { fontSize: scale(11) },
+  totals: {
+    flexDirection: "row",
+    gap: 8,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderStyle: "dashed",
+  },
+  total: { flex: 1, minWidth: 0, gap: 2 },
+  totalLabel: { fontSize: scale(10.5) },
+  totalValue: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+  chart: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-around",
+    paddingTop: 6,
+  },
+  column: { alignItems: "center", gap: 6 },
+  bars: {
+    height: CHART_HEIGHT,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 3,
+  },
+  bar: { width: 12, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  monthLabel: { fontSize: scale(10.5) },
+  legend: { flexDirection: "row", gap: 16 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  swatch: { width: 10, height: 10, borderRadius: 3 },
+  legendText: { fontSize: scale(10.5) },
 });

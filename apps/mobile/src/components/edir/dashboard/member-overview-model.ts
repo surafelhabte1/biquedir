@@ -67,7 +67,7 @@ export function memberOverviewSummary(dashboard: EdirMemberDashboard) {
             (left, right) =>
               Date.parse(right.createdAt) - Date.parse(left.createdAt),
           )
-          .slice(0, 5)
+          .slice(0, 3)
       : [],
   };
 }

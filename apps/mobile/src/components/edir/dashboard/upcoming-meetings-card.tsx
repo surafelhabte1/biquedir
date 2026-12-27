@@ -1,16 +1,27 @@
 import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { router, type Href } from "expo-router";
-import { CalendarDays } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import { ChevronRight } from "lucide-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { DashboardCard, DashboardEmpty } from "./dashboard-card";
 import type { EdirDashboard } from "./dashboard-data";
-import { meetingDate, typeLabel } from "./format";
+import { typeLabel } from "./format";
+import { CardHeader, cardStyles } from "./recent-members-card";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+
+const tr = (key: string) => i18n.t(translateKey(key));
+
+const part = (value: string, options: Intl.DateTimeFormatOptions) => {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en", {
+        ...options,
+        timeZone: "Africa/Addis_Ababa",
+      }).format(date)
+    : "";
+};
 
 export function UpcomingMeetingsCard({
   meetings,
@@ -19,86 +30,100 @@ export function UpcomingMeetingsCard({
 }) {
   const { colors } = useTheme();
   return (
-    <DashboardCard
-      title={translateKey(en.edir.dashboard.upcomingMeetings)}
-      compact
-      description={translateKey(
-        en.edir.dashboard.theNextScheduledMeetingsForThisEdir,
-      )}
-      linkLabel={translateKey(en.edir.dashboard.viewSchedule)}
-      onLinkPress={() => router.push("/edir/meetings" as Href)}
+    <View
+      style={[
+        cardStyles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
     >
+      <CardHeader
+        title={tr(en.edir.dashboard.upcomingMeetings)}
+        description={tr(en.edir.dashboard.theNextScheduledMeetingsForThisEdir)}
+        linkLabel={tr(en.edir.dashboard.viewSchedule)}
+        onLink={() => router.push("/edir/meetings" as Href)}
+      />
       {meetings.length ? (
-        meetings.map((meeting) => (
-          <TouchableOpacity
+        meetings.map((meeting, index) => (
+          <Pressable
             key={meeting.meetingId}
             accessibilityRole="button"
-            accessibilityLabel={i18n.t(translateKey(en.edir.valueValue), {
-              value0: meeting.title,
-              value1: meetingDate(meeting.scheduledAt),
-            })}
+            accessibilityLabel={meeting.title}
             onPress={() =>
               router.push({
                 pathname: "/edir/meeting/[meetingId]",
                 params: { meetingId: meeting.meetingId },
               } as Href)
             }
-            style={[styles.row, { borderColor: colors.outlineVariant }]}
+            style={[
+              cardStyles.row,
+              index < meetings.length - 1 && {
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.outlineVariant,
+              },
+            ]}
           >
             <View
               style={[
-                styles.icon,
-                { backgroundColor: colors.secondaryContainer },
+                styles.date,
+                { backgroundColor: colors.primaryContainer },
               ]}
             >
-              <CalendarDays size={14} color={colors.primary} />
+              <Text
+                disableTranslation
+                style={[styles.month, { color: colors.primary }]}
+              >
+                {part(meeting.scheduledAt, { month: "short" }).toUpperCase()}
+              </Text>
+              <Text
+                disableTranslation
+                style={[styles.day, { color: colors.primary }]}
+              >
+                {part(meeting.scheduledAt, { day: "numeric" })}
+              </Text>
             </View>
-            <View style={styles.copy}>
+            <View style={cardStyles.copy}>
               <Text
                 disableTranslation
                 numberOfLines={1}
-                style={[styles.title, { color: colors.onSurface }]}
+                style={[cardStyles.name, { color: colors.onSurface }]}
               >
                 {meeting.title}
               </Text>
               <Text
                 disableTranslation
-                style={[styles.detail, { color: colors.onSurfaceVariant }]}
+                numberOfLines={1}
+                style={[cardStyles.sub, { color: colors.onSurfaceVariant }]}
               >
-                {typeLabel(meeting.meetingType)} ·{" "}
-                {meetingDate(meeting.scheduledAt)}
+                {`${typeLabel(meeting.meetingType)} · ${part(meeting.scheduledAt, { hour: "numeric", minute: "2-digit" })}`}
               </Text>
             </View>
-          </TouchableOpacity>
+            <ChevronRight size={18} color={colors.onSurfaceVariant} />
+          </Pressable>
         ))
       ) : (
-        <DashboardEmpty
-          title={translateKey(en.edir.dashboard.noUpcomingMeetings)}
-          message={translateKey(
-            en.edir.dashboard.scheduledMeetingsWillAppearHere,
-          )}
-        />
+        <Text
+          disableTranslation
+          style={[cardStyles.sub, { color: colors.onSurfaceVariant }]}
+        >
+          {tr(en.edir.dashboard.scheduledMeetingsWillAppearHere)}
+        </Text>
       )}
-    </DashboardCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 6,
-  },
-  icon: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+  date: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  copy: { flex: 1, gap: 1 },
-  title: { fontSize: scale(11), fontFamily: "PlusJakartaSansSemiBold" },
-  detail: { fontSize: scale(10) },
+  month: { fontSize: scale(8.5), fontFamily: "PlusJakartaSansBold" },
+  day: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+    lineHeight: scale(16),
+  },
 });

@@ -7,15 +7,15 @@ import {
   UsersRound,
   Wallet,
 } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { View } from "react-native";
+import { BottomNavigation, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import i18n from "@/i18n";
 import { useTenantStore } from "@/src/store/tenant.store";
 import {
+  NotchedTabBarBackground,
   RaisedTabButton,
   RaisedTabPlaceholder,
 } from "@/src/components/equb/raised-tab-icon";
@@ -24,7 +24,6 @@ export default function EdirTabsLayout() {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const pathname = usePathname();
-  const insets = useSafeAreaInsets();
   const isMember = useTenantStore(
     (state) => state.tenant?.audience === "MEMBER",
   );
@@ -32,29 +31,69 @@ export default function EdirTabsLayout() {
   return (
     <View style={{ flex: 1 }}>
       <Tabs
-        screenOptions={{
-          headerShown: false,
-          animation: "fade",
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.onSurfaceVariant,
-          tabBarStyle: {
-            height: 80 + insets.bottom,
-            paddingBottom: insets.bottom,
-            backgroundColor: colors.surface,
-            borderTopColor: colors.outline,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            elevation: 8,
-            shadowColor: colors.shadow,
-            shadowOpacity: 0.06,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: -2 },
-          },
-          tabBarItemStyle: { paddingTop: 4 },
-          tabBarLabelStyle: {
-            fontFamily: "PlusJakartaSansSemiBold",
-            fontSize: 11,
-            letterSpacing: 0.1,
-          },
+        screenOptions={{ headerShown: false, animation: "fade" }}
+        // Paper's bar, styled like the Equb bottom bar, over the notched background.
+        tabBar={({
+          state,
+          descriptors,
+          emitter,
+          navigateToTab,
+          insets: barInsets,
+        }) => {
+          const hidden = isMember ? "income-expense" : "family";
+          const routes = state.routes.filter((route) => route.name !== hidden);
+          const focusedKey = state.routes[state.index]?.key;
+          const index = Math.max(
+            0,
+            routes.findIndex((route) => route.key === focusedKey),
+          );
+          const contributionFocused = routes[index]?.name === "contribution";
+          return (
+            <View>
+              <NotchedTabBarBackground />
+              <BottomNavigation.Bar
+                navigationState={{ index, routes }}
+                safeAreaInsets={barInsets}
+                onTabPress={({ route, preventDefault }) => {
+                  const event = emitter.emit({
+                    type: "tabPress",
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (event.defaultPrevented) {
+                    preventDefault();
+                    return;
+                  }
+                  if (route.key !== focusedKey) navigateToTab(route.key);
+                }}
+                renderIcon={({ route, focused }) =>
+                  descriptors[route.key]?.options.tabBarIcon?.({
+                    focused,
+                    color: colors.primary,
+                    size: 24,
+                  }) ?? null
+                }
+                getLabelText={({ route }) => {
+                  const title = descriptors[route.key]?.options.title;
+                  return typeof title === "string" ? title : route.name;
+                }}
+                getAccessibilityLabel={({ route }) =>
+                  descriptors[route.key]?.options.tabBarAccessibilityLabel
+                }
+                activeColor={colors.primary}
+                inactiveColor={colors.onSurfaceVariant}
+                style={{ backgroundColor: "transparent" }}
+                activeIndicatorStyle={{
+                  // The raised button shows its own selection; no pill behind it.
+                  backgroundColor: contributionFocused
+                    ? "transparent"
+                    : colors.primaryContainer,
+                }}
+                labeled
+                shifting={false}
+              />
+            </View>
+          );
         }}
       >
         <Tabs.Screen

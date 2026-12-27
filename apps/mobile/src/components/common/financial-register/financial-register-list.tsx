@@ -8,6 +8,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Copy,
+  Pencil,
+  Trash2,
   TrendingDown,
   TrendingUp,
 } from "lucide-react-native";
@@ -155,10 +157,14 @@ function EntryCard({
   entry,
   direction,
   onPress,
+  first = false,
+  last = false,
 }: {
   entry: FinancialRegisterEntry;
   direction: FinancialDirection;
   onPress: () => void;
+  first?: boolean;
+  last?: boolean;
 }) {
   const theme = useTheme();
   const { colors } = theme;
@@ -176,6 +182,8 @@ function EntryCard({
       android_ripple={{ color: colors.outlineVariant }}
       style={[
         listStyles.entry,
+        first && listStyles.entryFirst,
+        last && listStyles.entryLast,
         { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
       ]}
     >
@@ -213,10 +221,14 @@ function TransactionDetails({
   entry,
   direction,
   tenantId,
+  onEdit,
+  onDelete,
 }: {
   entry: FinancialRegisterEntry;
   direction: FinancialDirection;
   tenantId: string;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const { colors } = useTheme();
   // Type, amount and category are already in the sheet's summary header.
@@ -348,11 +360,69 @@ function TransactionDetails({
           filename={entry.evidenceFilename}
         />
       ) : null}
+      {onEdit || onDelete ? (
+        <View style={detailStyles.actions}>
+          {onDelete ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onDelete}
+              style={[
+                detailStyles.action,
+                { borderColor: toneColors(theme, "danger").fg },
+              ]}
+            >
+              <Trash2 size={16} color={toneColors(theme, "danger").fg} />
+              <Text
+                disableTranslation
+                style={[
+                  detailStyles.actionText,
+                  { color: toneColors(theme, "danger").fg },
+                ]}
+              >
+                {i18n.t(translateKey(en.edir.financialregister.deleteEntry))}
+              </Text>
+            </Pressable>
+          ) : null}
+          {onEdit ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onEdit}
+              style={[
+                detailStyles.action,
+                {
+                  borderColor: colors.primary,
+                  backgroundColor: colors.primary,
+                },
+              ]}
+            >
+              <Pencil size={16} color={colors.onPrimary} />
+              <Text
+                disableTranslation
+                style={[detailStyles.actionText, { color: colors.onPrimary }]}
+              >
+                {i18n.t(translateKey(en.edir.financialregister.editEntry))}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const detailStyles = StyleSheet.create({
+  actions: { flexDirection: "row", gap: 8, marginTop: 2 },
+  action: {
+    flex: 1,
+    minHeight: 42,
+    borderWidth: 1,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  actionText: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
   sheet: { gap: 10, paddingHorizontal: 4, paddingBottom: 16 },
   hero: {
     alignItems: "center",
@@ -398,7 +468,12 @@ export function FinancialRegisterList({
   onRefresh,
   onRetry,
   totalCaption,
+  onEditEntry,
+  onDeleteEntry,
 }: {
+  /** Offered in the details sheet for MANUAL entries only. */
+  onEditEntry?: (entry: FinancialRegisterEntry) => void;
+  onDeleteEntry?: (entry: FinancialRegisterEntry) => void;
   /** Shown after the total's label, e.g. the cycle name. */
   totalCaption?: string;
   tenantId: string;
@@ -582,9 +657,11 @@ export function FinancialRegisterList({
             .join(" ")
         }
         matchesFilter={(entry, filter) => entry.category === filter}
-        renderItem={(entry) => (
+        renderItem={(entry, index, count) => (
           <EntryCard
             entry={entry}
+            first={index === 0}
+            last={index === count - 1}
             direction={direction}
             onPress={() =>
               openBottomSheet({
@@ -595,6 +672,16 @@ export function FinancialRegisterList({
                     entry={entry}
                     direction={direction}
                     tenantId={tenantId}
+                    onEdit={
+                      onEditEntry && entry.source === "MANUAL"
+                        ? () => onEditEntry(entry)
+                        : undefined
+                    }
+                    onDelete={
+                      onDeleteEntry && entry.source === "MANUAL"
+                        ? () => onDeleteEntry(entry)
+                        : undefined
+                    }
                   />
                 ),
                 containerStyle: {
@@ -635,6 +722,8 @@ const listStyles = StyleSheet.create({
     paddingVertical: 10,
     overflow: "hidden",
   },
+  entryFirst: { borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  entryLast: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   entryIcon: {
     width: 34,
     height: 34,

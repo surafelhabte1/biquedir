@@ -1,12 +1,32 @@
+import {
+  BarChart3,
+  Check,
+  Lock,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react-native";
+import Button from "@/src/components/ui/button";
+import { WorkspaceLoading } from "@/src/components/common/workspace-components";
+import { IconTile, Pill } from "@/src/components/ui/design-kit";
+import { useSubscriptionChairperson } from "@/src/components/subscription/subscription-route-access";
 import { FinancialRegisterList } from "@/src/components/common/financial-register/financial-register-list";
 import type {
   FinancialDirection,
   FinancialRegisterEntry,
 } from "@/src/components/common/financial-register/types";
 import { Text } from "@/src/components/ui/text";
-import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { apiRequest } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import {
+  defaultModalProps,
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
+import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
+import i18n from "@/i18n";
 import {
   useCallback,
   useEffect,
@@ -14,20 +34,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
-import {
-  TabScreen,
-  Tabs,
-  TabsProvider,
-  useTabNavigation,
-} from "react-native-paper-tabs";
 import { useTranslation } from "react-i18next";
-import { FinancialEntryForm } from "./financial-entry-form";
+import { router } from "expo-router";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
-type RegisterData = {
+export type RegisterData = {
   direction: FinancialDirection;
   entries: {
     entryId: string;
@@ -55,7 +70,7 @@ function registerPath(
   return `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/financial-register/${direction === "INCOME" ? "income" : "expenses"}`;
 }
 
-function mapEntries(data?: RegisterData): FinancialRegisterEntry[] {
+export function mapEntries(data?: RegisterData): FinancialRegisterEntry[] {
   return (data?.entries ?? []).map((entry) => ({
     id: entry.entryId,
     title: entry.description,
@@ -73,6 +88,8 @@ function mapEntries(data?: RegisterData): FinancialRegisterEntry[] {
   }));
 }
 
+// Pill segmented control with lucide icons (paper-tabs only renders
+// MaterialCommunityIcons by name). Both lists stay mounted.
 function FinancialRegisterTabs({
   direction,
   onChange,
@@ -84,62 +101,267 @@ function FinancialRegisterTabs({
   income: ReactNode;
   expenses: ReactNode;
 }) {
-  const defaultIndex = direction === "INCOME" ? 0 : 1;
-  const handleChangeIndex = useCallback(
-    (index: number) => onChange(index === 0 ? "INCOME" : "EXPENSE"),
-    [onChange],
-  );
+  const { colors, dark } = useTheme();
+  const { t } = useTranslation();
+  const tabs: {
+    value: FinancialDirection;
+    label: string;
+    Icon: typeof TrendingUp;
+  }[] = [
+    {
+      value: "INCOME",
+      label: t(translateKey(en.edir.financialregister.income)),
+      Icon: TrendingUp,
+    },
+    {
+      value: "EXPENSE",
+      label: t(translateKey(en.edir.financialregister.expenses)),
+      Icon: TrendingDown,
+    },
+  ];
 
   return (
-    <TabsProvider defaultIndex={defaultIndex} onChangeIndex={handleChangeIndex}>
-      <FinancialRegisterTabScreens
-        direction={direction}
-        income={income}
-        expenses={expenses}
-      />
-    </TabsProvider>
+    <View style={styles.screen}>
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.segment,
+          { backgroundColor: dark ? colors.surfaceVariant : "#E3ECF2" },
+        ]}
+      >
+        {tabs.map(({ value, label, Icon }) => {
+          const selected = value === direction;
+          const color = selected ? colors.primary : colors.onSurfaceVariant;
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(value)}
+              style={[
+                styles.segmentItem,
+                selected && [
+                  styles.segmentItemSelected,
+                  { backgroundColor: colors.surface },
+                ],
+              ]}
+            >
+              <Icon size={scale(15)} color={color} />
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[
+                  styles.segmentText,
+                  {
+                    color,
+                    fontFamily: selected
+                      ? "PlusJakartaSansBold"
+                      : "PlusJakartaSansSemiBold",
+                  },
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={direction === "INCOME" ? styles.screen : styles.hidden}>
+        {income}
+      </View>
+      <View style={direction === "EXPENSE" ? styles.screen : styles.hidden}>
+        {expenses}
+      </View>
+    </View>
   );
 }
 
-function FinancialRegisterTabScreens({
-  direction,
-  income,
-  expenses,
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  hidden: { display: "none" },
+  segment: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 13,
+    padding: 4,
+    gap: 4,
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  segmentItemSelected: {
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segmentText: { fontSize: scale(12.5) },
+  locked: { flex: 1, padding: 16, paddingTop: 20, gap: 14 },
+  lockedCard: {
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 20,
+    alignItems: "center",
+    gap: 10,
+  },
+  lockedIconWrap: { marginBottom: 4 },
+  lockedBadge: {
+    position: "absolute",
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lockedTitle: {
+    fontSize: scale(15),
+    fontFamily: "PlusJakartaSansBold",
+    textAlign: "center",
+  },
+  lockedBody: {
+    fontSize: scale(11.5),
+    lineHeight: scale(17),
+    textAlign: "center",
+  },
+  lockedFeatures: {
+    alignSelf: "stretch",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 6,
+    paddingTop: 12,
+    gap: 8,
+  },
+  lockedFeature: { flexDirection: "row", alignItems: "center", gap: 8 },
+  lockedFeatureText: { flex: 1, fontSize: scale(11.5) },
+  lockedButton: { marginBottom: 0 },
+  lockedButtonContent: { height: 36 },
+  lockedButtonLabel: { fontSize: scale(12) },
+});
+
+/** The API answers 409 when the plan does not include the register. */
+function isPlanRestricted(error: unknown) {
+  const response = (
+    error as {
+      response?: { status?: number; data?: { message?: unknown } };
+    } | null
+  )?.response;
+  return (
+    response?.status === 409 &&
+    typeof response.data?.message === "string" &&
+    response.data.message.includes("not included in this")
+  );
+}
+
+function PlanLockedState({
+  tenantId,
+  workspaceId,
 }: {
-  direction: FinancialDirection;
-  income: ReactNode;
-  expenses: ReactNode;
+  tenantId: string;
+  workspaceId: string;
 }) {
   const { colors } = useTheme();
-  const { t } = useTranslation();
-  const navigateToTab = useTabNavigation();
-
-  useEffect(() => {
-    navigateToTab(direction === "INCOME" ? 0 : 1);
-  }, [direction, navigateToTab]);
-
+  const { isChairperson } = useSubscriptionChairperson(
+    tenantId,
+    "EDIR",
+    workspaceId,
+  );
+  const features = [
+    en.edir.financialregister.planFeatureRecord,
+    en.edir.financialregister.planFeatureReview,
+    en.edir.financialregister.planFeatureEvidence,
+  ];
   return (
-    <Tabs
-      uppercase={false}
-      style={{
-        backgroundColor: colors.surfaceVariant,
-        borderRadius: 12,
-        overflow: "hidden",
-      }}
-      tabHeaderStyle={{ marginHorizontal: 16, marginTop: 16 }}
-      tabLabelStyle={{
-        fontFamily: "PlusJakartaSansMedium",
-        letterSpacing: 0,
-      }}
-      mode="fixed"
-    >
-      <TabScreen label={t(translateKey(en.edir.financialregister.income))}>
-        <View style={{ flex: 1 }}>{income}</View>
-      </TabScreen>
-      <TabScreen label={t(translateKey(en.edir.financialregister.expenses))}>
-        <View style={{ flex: 1 }}>{expenses}</View>
-      </TabScreen>
-    </Tabs>
+    <View style={styles.locked}>
+      <View
+        style={[
+          styles.lockedCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <View style={styles.lockedIconWrap}>
+          <IconTile icon={BarChart3} tone="primary" size={56} />
+          <View
+            style={[
+              styles.lockedBadge,
+              { backgroundColor: colors.primary, borderColor: colors.surface },
+            ]}
+          >
+            <Lock size={11} color={colors.onPrimary} />
+          </View>
+        </View>
+        <View>
+          <Pill
+            tone="warning"
+            label={i18n.t(
+              translateKey(en.edir.financialregister.notInYourPlan),
+            )}
+          />
+        </View>
+        <Text
+          disableTranslation
+          style={[styles.lockedTitle, { color: colors.onSurface }]}
+        >
+          {i18n.t(translateKey(en.edir.financialregister.planLockedTitle))}
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.lockedBody, { color: colors.onSurfaceVariant }]}
+        >
+          {i18n.t(
+            translateKey(
+              isChairperson
+                ? en.edir.financialregister.planLockedBodyChair
+                : en.edir.financialregister.planLockedBody,
+            ),
+          )}
+        </Text>
+        <View
+          style={[
+            styles.lockedFeatures,
+            { borderTopColor: colors.outlineVariant },
+          ]}
+        >
+          {features.map((feature) => (
+            <View key={feature} style={styles.lockedFeature}>
+              <Check size={14} color={colors.primary} />
+              <Text
+                disableTranslation
+                style={[styles.lockedFeatureText, { color: colors.onSurface }]}
+              >
+                {i18n.t(translateKey(feature))}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+      {isChairperson ? (
+        <Button
+          title={i18n.t(translateKey(en.edir.financialregister.viewPlans))}
+          onPress={() =>
+            router.push({
+              pathname: "/subscription",
+              params: { workspaceId },
+            })
+          }
+          style={styles.lockedButton}
+          contentStyle={styles.lockedButtonContent}
+          labelStyle={styles.lockedButtonLabel}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -157,24 +379,31 @@ export function EdirFinancialRegisterScreen({
   registerHeaderAction: (onPress?: () => void) => void;
 }) {
   const { t } = useTranslation();
-  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const [direction, setDirection] = useState<FinancialDirection>("INCOME");
+  const queryClient = useQueryClient();
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
   );
-  const queryClient = useQueryClient();
-  const [direction, setDirection] = useState<FinancialDirection>("INCOME");
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
 
   const incomeQuery = useQuery({
     queryKey: ["edir-financial-register", tenantId, workspaceId, "INCOME"],
     queryFn: () =>
-      apiRequest<RegisterData>(registerPath(tenantId, workspaceId, "INCOME")),
+      apiRequest<RegisterData>(registerPath(tenantId, workspaceId, "INCOME"), {
+        suppressGlobalErrorToast: true,
+      }),
     enabled: canRead && direction === "INCOME",
     retry: false,
   });
   const expensesQuery = useQuery({
     queryKey: ["edir-financial-register", tenantId, workspaceId, "EXPENSE"],
     queryFn: () =>
-      apiRequest<RegisterData>(registerPath(tenantId, workspaceId, "EXPENSE")),
+      apiRequest<RegisterData>(registerPath(tenantId, workspaceId, "EXPENSE"), {
+        suppressGlobalErrorToast: true,
+      }),
     enabled: canRead && direction === "EXPENSE",
     retry: false,
   });
@@ -189,54 +418,100 @@ export function EdirFinancialRegisterScreen({
 
   const openRecordForm = useCallback(() => {
     if (!canManage) return;
-    openBottomSheet({
-      title: (
-        <Text disableTranslation>
-          {t(
-            translateKey(
-              direction === "INCOME"
-                ? en.edir.financialregister.recordIncome
-                : en.edir.financialregister.recordExpense,
-            ),
-          )}
-        </Text>
-      ),
-      snapPoints: "auto",
-      fitToContents: true,
-      scrollableContent: false,
-      children: (
-        <FinancialEntryForm
-          tenantId={tenantId}
-          workspaceId={workspaceId}
-          direction={direction}
-          onCancel={closeBottomSheet}
-          onSaved={() =>
-            queryClient.invalidateQueries({
-              queryKey: ["edir-financial-register", tenantId, workspaceId],
-            })
-          }
-        />
-      ),
-      containerStyle: {
-        header: { paddingHorizontal: 10 },
-        body: { paddingHorizontal: 10 },
-      },
+    router.push({
+      pathname: "/edir/record-financial-entry",
+      params: { direction },
     });
-  }, [
-    canManage,
-    closeBottomSheet,
-    direction,
-    openBottomSheet,
-    queryClient,
-    t,
-    tenantId,
-    workspaceId,
-  ]);
+  }, [canManage, direction]);
+
+  const openEditForm = useCallback(
+    (entry: FinancialRegisterEntry) => {
+      closeBottomSheet();
+      router.push({
+        pathname: "/edir/record-financial-entry",
+        params: { direction, entryId: entry.id },
+      });
+    },
+    [closeBottomSheet, direction],
+  );
+
+  const deleteEntry = useCallback(
+    async (entry: FinancialRegisterEntry) => {
+      try {
+        await apiRequest(
+          `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/financial-register/${encodeURIComponent(entry.id)}`,
+          { method: "DELETE" },
+        );
+      } catch (deleteError) {
+        Toast.show({
+          type: "error",
+          text1: i18n.t(
+            translateKey(en.edir.financialregister.couldNotDeleteEntry),
+          ),
+          text2: getErrorMessage(deleteError, ""),
+        });
+        return;
+      }
+      closeBottomSheet();
+      Toast.show({
+        type: "success",
+        text1: i18n.t(translateKey(en.edir.financialregister.entryDeleted)),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["edir-financial-register", tenantId, workspaceId],
+      });
+    },
+    [closeBottomSheet, queryClient, tenantId, workspaceId],
+  );
+
+  const confirmDelete = useCallback(
+    (entry: FinancialRegisterEntry) => {
+      openConfirmationModal({
+        title: translateKey(en.edir.financialregister.confirmDeleteEntryTitle),
+        content: i18n.t(
+          translateKey(en.edir.financialregister.confirmDeleteEntryMessage),
+          { value0: entry.title },
+        ),
+        okButtonText: translateKey(en.edir.financialregister.deleteEntry),
+        cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+        onOk: () => void deleteEntry(entry),
+        onCancel: () => {},
+      });
+      openModal({
+        ...defaultModalProps,
+        content: <ConfirmationModal />,
+        showLoadingSpin: false,
+        widthPercent: 90,
+        header: { show: false, showCloseIcon: false },
+      });
+    },
+    [deleteEntry, openConfirmationModal, openModal],
+  );
+
+  const planLocked =
+    isPlanRestricted(incomeQuery.error) ||
+    isPlanRestricted(expensesQuery.error);
+
+  // The first load also tells us whether the plan includes the register.
+  const checkingPlan =
+    !incomeQuery.data &&
+    !incomeQuery.error &&
+    !expensesQuery.data &&
+    !expensesQuery.error &&
+    (incomeQuery.isFetching || expensesQuery.isFetching);
 
   useEffect(() => {
-    registerHeaderAction(canManage ? openRecordForm : undefined);
+    registerHeaderAction(
+      canManage && !planLocked && !checkingPlan ? openRecordForm : undefined,
+    );
     return () => registerHeaderAction(undefined);
-  }, [canManage, openRecordForm, registerHeaderAction]);
+  }, [
+    canManage,
+    planLocked,
+    checkingPlan,
+    openRecordForm,
+    registerHeaderAction,
+  ]);
 
   if (!canRead) {
     return (
@@ -249,6 +524,18 @@ export function EdirFinancialRegisterScreen({
         </Text>
       </View>
     );
+  }
+
+  if (checkingPlan) {
+    return (
+      <WorkspaceLoading
+        label={i18n.t(translateKey(en.edir.financialregister.loadingRegister))}
+      />
+    );
+  }
+
+  if (planLocked) {
+    return <PlanLockedState tenantId={tenantId} workspaceId={workspaceId} />;
   }
 
   return (
@@ -276,6 +563,8 @@ export function EdirFinancialRegisterScreen({
                 : undefined
             }
             onRetry={() => void incomeQuery.refetch()}
+            onEditEntry={canManage ? openEditForm : undefined}
+            onDeleteEntry={canManage ? confirmDelete : undefined}
           />
         }
         expenses={
@@ -298,6 +587,8 @@ export function EdirFinancialRegisterScreen({
                 : undefined
             }
             onRetry={() => void expensesQuery.refetch()}
+            onEditEntry={canManage ? openEditForm : undefined}
+            onDeleteEntry={canManage ? confirmDelete : undefined}
           />
         }
       />

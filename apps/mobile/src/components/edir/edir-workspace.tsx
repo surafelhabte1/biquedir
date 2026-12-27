@@ -20,6 +20,9 @@ type WorkspaceContent = {
   tenantId: string;
   registerRecordMemberEventAction: (onPress?: () => void) => void;
   registerRecordFinancialEntryAction: (onPress?: () => void) => void;
+  registerAddPenaltyFeeAction: (onPress?: () => void) => void;
+  registerImportMembersAction: (onPress?: () => void) => void;
+  registerMeetingFilterAction: (onPress?: () => void) => void;
 };
 
 function WorkspaceError({
@@ -116,6 +119,24 @@ export function EdirWorkspaceRoute({
     },
     [],
   );
+  const [addPenaltyFeeAction, setAddPenaltyFeeAction] = useState<
+    (() => void) | undefined
+  >();
+  const registerAddPenaltyFeeAction = useCallback((onPress?: () => void) => {
+    setAddPenaltyFeeAction(() => onPress);
+  }, []);
+  const [importMembersAction, setImportMembersAction] = useState<
+    (() => void) | undefined
+  >();
+  const registerImportMembersAction = useCallback((onPress?: () => void) => {
+    setImportMembersAction(() => onPress);
+  }, []);
+  const [meetingFilterAction, setMeetingFilterAction] = useState<
+    (() => void) | undefined
+  >();
+  const registerMeetingFilterAction = useCallback((onPress?: () => void) => {
+    setMeetingFilterAction(() => onPress);
+  }, []);
   const registerRecordFinancialEntryAction = useCallback(
     (onPress?: () => void) => {
       setRecordFinancialEntryAction(() => onPress);
@@ -128,23 +149,13 @@ export function EdirWorkspaceRoute({
     enabled: Boolean(tenantId),
     retry: false,
   });
-  const memberCapacity = data?.members?.capacity;
-  const memberLimitReached =
-    memberCapacity?.maximum != null &&
-    memberCapacity.activeCount >= memberCapacity.maximum;
-  const canRegisterMember = Boolean(
-    data?.workspace?.status === "ACTIVE" &&
-    data.actions?.register &&
-    (data.actions.findPerson || data.actions.createPerson) &&
-    !memberLimitReached,
-  );
   const headerActions = getWorkspaceHeaderActions({
     selectedTab,
     color: colors.onPrimary,
     tenantId,
-    onAddMember: canRegisterMember
-      ? () => router.push("/edir/add-member")
-      : undefined,
+    // Adding a member is the floating button on the members screen.
+    onImportMembers: importMembersAction,
+    onFilterMeetings: meetingFilterAction,
     onScheduleMeeting: data?.actions?.manageMeetings
       ? () => router.push("/edir/meeting-form")
       : undefined,
@@ -152,6 +163,7 @@ export function EdirWorkspaceRoute({
       ? recordMemberEventAction
       : undefined,
     onRecordFinancialEntry: recordFinancialEntryAction,
+    onAddPenaltyFee: addPenaltyFeeAction,
     onAddBylaw:
       data?.workspace?.workspaceId && data.actions?.configure
         ? () =>
@@ -171,7 +183,7 @@ export function EdirWorkspaceRoute({
           actions={headerActions}
           workspace={
             !showBackIcon && !title
-              ? { name: tenant?.name ?? "EDIR", role: tenant?.role }
+              ? { name: tenant?.name ?? "EDIR" }
               : undefined
           }
         />
@@ -198,6 +210,9 @@ export function EdirWorkspaceRoute({
             tenantId,
             registerRecordMemberEventAction,
             registerRecordFinancialEntryAction,
+            registerAddPenaltyFeeAction,
+            registerImportMembersAction,
+            registerMeetingFilterAction,
           })}
         </View>
       ) : (
