@@ -78,6 +78,10 @@ export type FormWrapperProps<T extends FieldValues> = {
   keyboardAvoidingEnabled?: boolean;
   embedded?: boolean;
   formatFieldError?: (message: string) => string;
+  /** Screen colour behind the fields; defaults to the surface colour. */
+  backgroundColor?: string;
+  /** Side padding of the fields and footer; defaults to 16. */
+  horizontalPadding?: number;
 };
 
 export type FormWrapperRef<T extends FieldValues> = {
@@ -116,6 +120,8 @@ export const FormWrapper = forwardRef(function FormWrapper<
     keyboardAvoidingEnabled = true,
     embedded = false,
     formatFieldError,
+    backgroundColor,
+    horizontalPadding = 16,
   }: FormWrapperProps<T>,
   ref: React.ForwardedRef<FormWrapperRef<T>>,
 ) {
@@ -304,7 +310,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     <KeyboardAvoidingView
       style={{
         flex: embedded ? undefined : 1,
-        backgroundColor: colors.surface,
+        backgroundColor: backgroundColor ?? colors.surface,
       }}
       enabled={keyboardAvoidingEnabled && !embedded}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -329,7 +335,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                 style: { flex: 1 },
                 contentContainerStyle: {
                   flexGrow: 1,
-                  paddingHorizontal: 16,
+                  paddingHorizontal: horizontalPadding,
                   paddingTop: 10,
                   paddingBottom: 16,
                   gap: 16,
@@ -394,7 +400,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
             borderTopWidth: 1,
             borderTopColor: colors.outlineVariant,
             backgroundColor: colors.surface,
-            paddingHorizontal: embedded ? 0 : 16,
+            paddingHorizontal: embedded ? 0 : horizontalPadding,
             paddingTop: 12,
             paddingBottom: embedded ? 8 : 12,
             gap: 8,

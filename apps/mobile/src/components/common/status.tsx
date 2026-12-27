@@ -58,8 +58,12 @@ export const StatusIndicator = ({ status }: { status?: string }) => {
       <View
         className=""
         style={{
-          // Tint only the background (hex alpha) so the label stays crisp.
-          backgroundColor: `${style.bgColor}73`,
+          // Tint only the background (hex alpha) so the label stays crisp;
+          // success fills solid dark green under its white label.
+          backgroundColor:
+            group === "success" || group === "active"
+              ? style.bgColor
+              : `${style.bgColor}73`,
           paddingHorizontal: scale(8),
           paddingVertical: scale(2),
           borderRadius: 999,

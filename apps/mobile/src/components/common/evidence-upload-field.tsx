@@ -1,3 +1,4 @@
+import { FileUp } from "lucide-react-native";
 import { apiRequest } from "@/src/services/api";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
@@ -220,6 +221,18 @@ export function EvidenceUploadField({
             backgroundColor: colors.surface,
           }}
         >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: colors.primaryContainer,
+            }}
+          >
+            <FileUp size={20} color={colors.primary} />
+          </View>
           <View style={{ flex: 1, gap: 3 }}>
             <Text disableTranslation>
               {uploading

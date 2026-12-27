@@ -68,8 +68,8 @@ export const lightTheme: MD3Theme = {
 // export instead of inside lightTheme.colors. Used by StatusIndicator
 // (src/components/common/status.tsx) instead of hardcoding hex there.
 export const statusColors = {
-  success: { bgColor: "#86EFAC", textColor: "#14532D" },
-  active: { bgColor: "#4ADE80", textColor: "#064E3B" },
+  success: { bgColor: "#16A34A", textColor: "#FFFFFF" },
+  active: { bgColor: "#16A34A", textColor: "#FFFFFF" },
   danger: { bgColor: "#FCA5A5", textColor: "#7F1D1D" },
   warning: { bgColor: "#FDE047", textColor: "#713F12" },
   neutral: { bgColor: "#CBD5E1", textColor: "#1E293B" },

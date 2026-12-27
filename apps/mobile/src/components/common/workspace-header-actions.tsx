@@ -1,5 +1,12 @@
 import { router } from "expo-router";
-import { CalendarPlus, HandCoins, Plus, PlusCircle } from "lucide-react-native";
+import {
+  CalendarPlus,
+  FileUp,
+  HandCoins,
+  Plus,
+  PlusCircle,
+  SlidersHorizontal,
+} from "lucide-react-native";
 import type { ReactElement } from "react";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -21,6 +28,9 @@ export function getWorkspaceHeaderActions({
   onRecordMemberEvent,
   onRecordFinancialEntry,
   onAddBylaw,
+  onAddPenaltyFee,
+  onImportMembers,
+  onFilterMeetings,
   tenantId,
 }: {
   selectedTab: string;
@@ -32,6 +42,12 @@ export function getWorkspaceHeaderActions({
   onRecordMemberEvent?: () => void;
   onRecordFinancialEntry?: () => void;
   onAddBylaw?: () => void;
+  /** Contribution tab, while its Penalty fees section is showing. */
+  onAddPenaltyFee?: () => void;
+  /** EDIR members: header import (adding is a floating button there). */
+  onImportMembers?: () => void;
+  /** EDIR meetings: header filter (scheduling is a floating button there). */
+  onFilterMeetings?: () => void;
 }): WorkspaceHeaderAction[] {
   if (selectedTab === "overview" && tenantId) {
     return [
@@ -43,6 +59,18 @@ export function getWorkspaceHeaderActions({
       },
     ];
   }
+  if (selectedTab === "members" && onImportMembers) {
+    return [
+      {
+        icon: <FileUp size={22} color={color} />,
+        onPress: onImportMembers,
+        animated: false,
+        accessibilityLabel: translateKey(
+          en.edir.memberstsx.importHouseholdMembersFromXlsx,
+        ),
+      },
+    ];
+  }
   if (selectedTab === "members" && onAddMember) {
     return [
       {
@@ -50,6 +78,16 @@ export function getWorkspaceHeaderActions({
         onPress: onAddMember,
         animated: false,
         accessibilityLabel: translateKey(en.members.addMember),
+      },
+    ];
+  }
+  if (selectedTab === "meetings" && onFilterMeetings) {
+    return [
+      {
+        icon: <SlidersHorizontal size={22} color={color} />,
+        onPress: onFilterMeetings,
+        animated: false,
+        accessibilityLabel: translateKey(en.edir.meeting.meetingFilters),
       },
     ];
   }
@@ -95,6 +133,17 @@ export function getWorkspaceHeaderActions({
         accessibilityLabel: translateKey(
           en.edir.financialregister.recordIncomeOrExpense,
         ),
+      },
+    ];
+  }
+
+  if (selectedTab === "contribution" && onAddPenaltyFee) {
+    return [
+      {
+        icon: <PlusCircle size={25} color={color} />,
+        onPress: onAddPenaltyFee,
+        animated: false,
+        accessibilityLabel: translateKey(en.edir.addPenaltyFee),
       },
     ];
   }

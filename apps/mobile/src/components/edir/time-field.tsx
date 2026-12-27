@@ -25,19 +25,22 @@ export function TimeField({
   onChangeText,
   error,
   errorMessage,
+  compact = false,
 }: {
   label: string;
   value?: string;
   onChangeText?: (value: string) => void;
   error?: boolean;
   errorMessage?: string;
+  /** Icon inside the field, no trailing icon button (for side-by-side rows). */
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
   const { hours, minutes } = parseTime(value);
 
   return (
-    <View style={{ marginTop: 10 }}>
+    <View style={{ marginTop: compact ? 0 : 10 }}>
       <Text
         variant="labelLarge"
         style={{
@@ -52,6 +55,13 @@ export function TimeField({
         <Button
           mode="outlined"
           onPress={() => setVisible(true)}
+          icon={
+            compact
+              ? ({ size }) => (
+                  <Clock size={size} color={colors.onSurfaceVariant} />
+                )
+              : undefined
+          }
           style={{
             flex: 1,
             marginTop: 6,
@@ -63,7 +73,9 @@ export function TimeField({
           labelStyle={{
             fontFamily: "PlusJakartaSans",
             fontSize: scale(14),
-            marginHorizontal: 14,
+            ...(compact
+              ? { marginLeft: 30, marginRight: 10 }
+              : { marginHorizontal: 14 }),
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
@@ -75,13 +87,15 @@ export function TimeField({
               ),
             )}
         </Button>
-        <IconButton
-          accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
-            label: label.toLowerCase(),
-          })}
-          icon={({ size }) => <Clock size={size} color={colors.primary} />}
-          onPress={() => setVisible(true)}
-        />
+        {compact ? null : (
+          <IconButton
+            accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
+              label: label.toLowerCase(),
+            })}
+            icon={({ size }) => <Clock size={size} color={colors.primary} />}
+            onPress={() => setVisible(true)}
+          />
+        )}
       </View>
       <TimePickerModal
         locale="en"

@@ -27,6 +27,7 @@ export function DateField({
   minDate,
   maxDate,
   disabled = false,
+  compact = false,
 }: {
   label: string;
   value?: string;
@@ -37,6 +38,8 @@ export function DateField({
   minDate?: string;
   maxDate?: string;
   disabled?: boolean;
+  /** Icon inside the field, no trailing icon button (for side-by-side rows). */
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
   const { i18n: activeI18n } = useTranslation();
@@ -59,18 +62,28 @@ export function DateField({
           mode="outlined"
           onPress={() => setVisible(true)}
           disabled={disabled}
+          icon={
+            compact
+              ? ({ size }) => (
+                  <CalendarDays size={size} color={colors.onSurfaceVariant} />
+                )
+              : undefined
+          }
           style={{
             flex: 1,
             marginTop: 6,
             borderRadius: 12,
             borderWidth: error ? 1.5 : 1,
             borderColor: error ? colors.error : colors.outline,
+            ...(compact ? { backgroundColor: colors.surface } : {}),
           }}
           contentStyle={{ justifyContent: "flex-start", height: 48 }}
           labelStyle={{
             fontFamily: "PlusJakartaSans",
             fontSize: scale(14),
-            marginHorizontal: 14,
+            ...(compact
+              ? { marginLeft: 30, marginRight: 10 }
+              : { marginHorizontal: 14 }),
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
@@ -83,16 +96,18 @@ export function DateField({
               ),
             )}
         </Button>
-        <IconButton
-          accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
-            label: i18n.t(label).toLowerCase(),
-          })}
-          icon={({ size }) => (
-            <CalendarDays size={size} color={colors.primary} />
-          )}
-          onPress={() => setVisible(true)}
-          disabled={disabled}
-        />
+        {compact ? null : (
+          <IconButton
+            accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
+              label: i18n.t(label).toLowerCase(),
+            })}
+            icon={({ size }) => (
+              <CalendarDays size={size} color={colors.primary} />
+            )}
+            onPress={() => setVisible(true)}
+            disabled={disabled}
+          />
+        )}
       </View>
       <DatePickerModal
         locale={activeI18n.resolvedLanguage?.startsWith("am") ? "am" : "en"}

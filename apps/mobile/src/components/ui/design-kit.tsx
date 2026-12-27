@@ -47,6 +47,18 @@ export function toneColors(theme: MD3Theme, tone: Tone) {
   }
 }
 
+/** The success green used for fills (like ProgressBar): dark green. */
+const SUCCESS_STRONG = "#16A34A";
+
+/**
+ * Colors for filled elements (pills, icon tiles, banners). Success fills
+ * with dark green and white content; the other tones keep their tint.
+ */
+export function filledToneColors(theme: MD3Theme, tone: Tone) {
+  if (tone === "success") return { bg: SUCCESS_STRONG, fg: "#FFFFFF" };
+  return toneColors(theme, tone);
+}
+
 const statusToneMap: Record<string, Tone> = {
   PAID: "success",
   APPROVED: "success",
@@ -212,7 +224,7 @@ export function IconTile({
   const theme = useTheme();
   const { bg, fg } = onHero
     ? { bg: "rgba(255,255,255,0.16)", fg: theme.colors.onPrimary }
-    : toneColors(theme, tone);
+    : filledToneColors(theme, tone);
   return (
     <View
       style={[
@@ -247,7 +259,7 @@ export function Pill({
     ? { bg: "rgba(255,255,255,0.18)", fg: theme.colors.onPrimary }
     : solid
       ? { bg: toneColors(theme, tone).fg, fg: "#FFFFFF" }
-      : toneColors(theme, tone);
+      : filledToneColors(theme, tone);
   return (
     <View style={[kit.pill, { backgroundColor: bg }]}>
       <Text disableTranslation style={[kit.pillText, { color: fg }]}>
@@ -577,7 +589,7 @@ export function Banner({
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
-  const { bg, fg } = toneColors(theme, tone);
+  const { bg, fg } = filledToneColors(theme, tone);
   const Icon = tone === "warning" || tone === "danger" ? AlertTriangle : Info;
   return (
     <View

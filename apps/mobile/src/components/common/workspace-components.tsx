@@ -66,9 +66,7 @@ export function Metric({
       style={[
         styles.metricContentWithIcon,
         compact ? styles.compactMetricContentWithIcon : undefined,
-        compact && layout === "list"
-          ? styles.compactMetricListText
-          : undefined,
+        compact && layout === "list" ? styles.compactMetricListText : undefined,
       ]}
     >
       <Text
@@ -377,7 +375,8 @@ export function WorkspaceMemberCard({
   onPress?: () => void;
   containerStyle?: ViewStyle;
 }) {
-  const { colors } = useTheme();
+  // Solid blue initials when there is no photo, like the EQUB lists.
+  const { colors, dark } = useTheme();
 
   const initials =
     name
@@ -399,15 +398,12 @@ export function WorkspaceMemberCard({
         <View
           style={[
             styles.memberAvatar,
-            { backgroundColor: colors.primaryContainer },
+            { backgroundColor: dark ? "#2B6CB0" : "#5691E8" },
           ]}
         >
           <Text
             disableTranslation
-            style={[
-              styles.memberInitials,
-              { color: colors.onPrimaryContainer },
-            ]}
+            style={[styles.memberInitials, { color: "#FFFFFF" }]}
           >
             {initials}
           </Text>

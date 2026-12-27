@@ -729,6 +729,8 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     collapsible?: boolean;
     /** Non-collapsible only: search and filter button on one row, with a small count line. */
     compactToolbar?: boolean;
+    /** Compact toolbar only: hide the "N show · N total" line. */
+    hideCountSummary?: boolean;
     /** Space between list rows (default 8). */
     itemGap?: number;
     /** Show only the search field: no title, summary, filters or collapse. */
@@ -754,9 +756,12 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     onSingleSelectFilterGroupsChange?: (
       filterValues: Record<string, string>,
     ) => void;
-    renderItem?: (item: TItem) => ReactNode;
+    /** `index`/`count` locate the item among the visible items (for grouped rows). */
+    renderItem?: (item: TItem, index: number, count: number) => ReactNode;
     headerActions?: ReactNode;
     toolbarActions?: ReactNode;
+    /** Collapsible only: render toolbarActions above the search row. */
+    toolbarActionsFirst?: boolean;
     embedded?: boolean;
   };
 
@@ -801,6 +806,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   showFilterButton = true,
   collapsible = true,
   compactToolbar = false,
+  hideCountSummary = false,
   itemGap = 8,
   searchOnly = false,
   listMaxHeight,
@@ -818,6 +824,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   renderItem,
   headerActions,
   toolbarActions,
+  toolbarActionsFirst = false,
 }: SearchableFilterListScreenProps<TItem>) {
   const { colors } = useTheme();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
@@ -1104,7 +1111,12 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 <X size={18} color={colors.onSurfaceVariant} />
               </TouchableOpacity>
             )
-          : () => <Search size={19} color={colors.onSurfaceVariant} />
+          : () => (
+              <Search
+                size={compactToolbar ? 16 : 19}
+                color={colors.onSurfaceVariant}
+              />
+            )
       }
       style={{ marginTop: 0, marginBottom: 0 }}
       outlineStyle={{
@@ -1201,11 +1213,12 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             gap: 8,
           }}
         >
+          {toolbarActionsFirst ? toolbarActions : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>{searchField}</View>
             {filterButton}
           </View>
-          {toolbarActions}
+          {toolbarActionsFirst ? null : toolbarActions}
         </View>
       ) : null}
     </View>
@@ -1220,10 +1233,10 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1 }}>{searchField}</View>
-        {headerActions}
         {filterButton}
+        {headerActions}
       </View>
-      {countSummary ? (
+      {countSummary && !hideCountSummary ? (
         <View style={{ paddingHorizontal: 2 }}>{countSummary}</View>
       ) : null}
     </View>
@@ -1304,10 +1317,10 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             }}
           >
             {visibleItems.length ? (
-              visibleItems.map((item) => (
+              visibleItems.map((item, index) => (
                 <View key={item.id}>
                   {renderItem ? (
-                    renderItem(item)
+                    renderItem(item, index, visibleItems.length)
                   ) : (
                     <WorkspaceMemberCard
                       name={item.name ?? ""}
@@ -1329,9 +1342,9 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
         ) : (
           <FlatList
             data={visibleItems}
-            renderItem={({ item }) =>
+            renderItem={({ item, index }) =>
               renderItem ? (
-                renderItem(item)
+                renderItem(item, index, visibleItems.length)
               ) : (
                 <WorkspaceMemberCard
                   name={item.name ?? ""}

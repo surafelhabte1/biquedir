@@ -31,8 +31,9 @@ type ProfileData = {
 export function ProfileSection({
   variant = "default",
 }: {
-  /** "member": compact card with role and organization pills (rename for officers). */
-  variant?: "default" | "member";
+  /** "member": compact card with role and organization pills (rename for officers).
+   *  "profile": avatar, name and "contact · role" only. */
+  variant?: "default" | "member" | "profile";
 } = {}) {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -139,6 +140,46 @@ export function ProfileSection({
       ),
     });
   };
+
+  if (variant === "profile") {
+    return (
+      <View
+        style={[
+          styles.memberCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <MemberAvatar
+          name={name}
+          tenantId={tenant?.id}
+          avatarUri={profileQuery.data?.avatarUri ?? user.image}
+          size={40}
+        />
+        <View style={styles.copy}>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.memberName, { color: colors.onSurface }]}
+          >
+            {name}
+          </Text>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.contact, { color: colors.onSurfaceVariant }]}
+          >
+            {contact}
+          </Text>
+        </View>
+        <View>
+          <Pill label={role} tone="primary" />
+        </View>
+      </View>
+    );
+  }
 
   if (variant === "member") {
     return (

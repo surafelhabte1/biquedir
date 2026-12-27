@@ -3,10 +3,15 @@ import { translateKey } from "@/i18n/translationUtil";
 import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { Pressable, TextInput as RNTextInput, View } from "react-native";
+import { CalendarDays } from "lucide-react-native";
+import { DatePickerModal } from "react-native-paper-dates";
 import { useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import { formatWeekdayDateTime } from "@/src/components/edir/contributions/types";
+import {
+  formatWeekdayDate,
+  formatWeekdayDateTime,
+} from "@/src/components/edir/contributions/types";
 import { DateField } from "./date-field";
 import { scale } from "react-native-size-matters";
 
@@ -21,6 +26,9 @@ type DateTimeFieldProps = {
   serverNowReceivedAt?: number;
   timeZone?: string;
   disabled?: boolean;
+  /** One box: calendar icon, date and an inline HH:MM time, with a helper line. */
+  compact?: boolean;
+  helper?: string;
 };
 
 function localDate(value?: string, timeZone?: string) {
@@ -97,11 +105,14 @@ export function DateTimeField({
   serverNowReceivedAt,
   timeZone,
   disabled = false,
+  compact = false,
+  helper,
 }: DateTimeFieldProps) {
   const { i18n } = useTranslation();
   const { colors } = useTheme();
   const [time, setTime] = useState(() => localTime(value, timeZone));
   const [date, setDate] = useState(() => localDate(value, timeZone));
+  const [pickerVisible, setPickerVisible] = useState(false);
   useEffect(() => {
     const nextDate = localDate(value, timeZone);
     if (!nextDate) return;
@@ -148,6 +159,145 @@ export function DateTimeField({
     setDate(nextDate);
     setTime(nextTime);
     onChangeText?.(localDateTime(nextDate, nextTime, timeZone));
+  }
+
+  if (compact) {
+    const language = i18n.resolvedLanguage ?? i18n.language;
+    const invalid = Boolean(error) || timeIsInPast;
+    const message = errorMessage
+      ? i18n.t(errorMessage)
+      : timeIsInPast
+        ? i18n.t(
+            translateKey(
+              en.edir.datetimefieldtsx.chooseAFutureTimeOrSelectALaterDate,
+            ),
+          )
+        : helper
+          ? i18n.t(helper)
+          : undefined;
+    const [year, month, day] = date.split("-").map(Number);
+    const weekdayDate = date
+      ? new Intl.DateTimeFormat(
+          language.startsWith("am") ? "am-ET-u-ca-gregory" : "en-US",
+          { weekday: "short", month: "short", day: "numeric", year: "numeric" },
+        ).format(new Date(year, month - 1, day, 12))
+      : "";
+    return (
+      <View style={{ gap: 6 }}>
+        <Text
+          disableTranslation
+          style={{
+            color: colors.onSurface,
+            fontFamily: "PlusJakartaSansSemiBold",
+            fontSize: scale(11.5),
+          }}
+        >
+          {i18n.t(label)}
+        </Text>
+        <View
+          style={{
+            minHeight: 44,
+            borderWidth: invalid ? 1.5 : 1,
+            borderColor: invalid ? colors.error : colors.outlineVariant,
+            borderRadius: 14,
+            backgroundColor: colors.surface,
+            paddingHorizontal: 14,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={i18n.t(label)}
+            disabled={disabled}
+            onPress={() => setPickerVisible(true)}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+          >
+            <CalendarDays size={18} color={colors.primary} />
+            <Text
+              disableTranslation
+              style={{
+                fontSize: scale(12.5),
+                color: date ? colors.onSurface : colors.onSurfaceVariant,
+              }}
+            >
+              {weekdayDate ||
+                i18n.t(translateKey(en.edir.datefieldtsx.chooseDate))}
+            </Text>
+          </Pressable>
+          <View
+            style={{
+              width: 1,
+              alignSelf: "stretch",
+              marginVertical: 10,
+              backgroundColor: colors.outlineVariant,
+            }}
+          />
+          <RNTextInput
+            value={time}
+            onChangeText={updateTime}
+            editable={!disabled && Boolean(date)}
+            keyboardType="numbers-and-punctuation"
+            placeholder="09:00"
+            placeholderTextColor={colors.onSurfaceVariant}
+            maxLength={5}
+            accessibilityLabel={i18n.t(
+              translateKey(en.edir.datetimefieldtsx.time24HourHhMm),
+            )}
+            style={{
+              flex: 1,
+              paddingVertical: 0,
+              fontSize: scale(12.5),
+              color: timeIsInPast ? colors.error : colors.onSurface,
+            }}
+          />
+        </View>
+        {date ? (
+          <Text
+            disableTranslation
+            style={{
+              fontSize: scale(11),
+              fontWeight: "600",
+              color: colors.primary,
+            }}
+          >
+            {/* Date only while the time is incomplete. */}={" "}
+            {localDateTime(date, time, timeZone)
+              ? formatWeekdayDateTime(localDateTime(date, time, timeZone))
+              : formatWeekdayDate(`${date}T12:00:00`)}
+          </Text>
+        ) : null}
+        {message ? (
+          <Text
+            disableTranslation
+            style={{
+              fontSize: scale(11),
+              color: invalid ? colors.error : colors.onSurfaceVariant,
+            }}
+          >
+            {message}
+          </Text>
+        ) : null}
+        <DatePickerModal
+          locale={language.startsWith("am") ? "am" : "en"}
+          mode="single"
+          visible={pickerVisible}
+          date={date ? new Date(`${date}T12:00:00`) : undefined}
+          validRange={
+            minDate ? { startDate: new Date(`${minDate}T12:00:00`) } : undefined
+          }
+          onDismiss={() => setPickerVisible(false)}
+          onConfirm={({ date: picked }) => {
+            setPickerVisible(false);
+            if (!picked) return;
+            updateDate(
+              `${picked.getFullYear()}-${String(picked.getMonth() + 1).padStart(2, "0")}-${String(picked.getDate()).padStart(2, "0")}`,
+            );
+          }}
+        />
+      </View>
+    );
   }
 
   return (

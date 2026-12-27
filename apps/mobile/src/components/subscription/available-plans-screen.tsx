@@ -3,6 +3,7 @@ import { Index as ConfirmationModal } from "@/src/components/common/confirmation
 import { StaticSelect } from "@/src/components/common/static-select";
 import { StatusIndicator } from "@/src/components/common/status";
 import { Text } from "@/src/components/ui/text";
+import { ExpandableText } from "@/src/components/ui/expandable-text";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { apiRequest } from "@/src/services/api";
@@ -22,6 +23,9 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  Text as RNText,
+  type StyleProp,
+  type TextStyle,
 } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
@@ -176,13 +180,10 @@ function PlanCard({
           </View>
           {plan.description ||
           (plan.tierName && plan.tierName !== plan.name) ? (
-            <Text
-              disableTranslation
-              numberOfLines={2}
+            <ExpandableText
+              text={plan.description ?? plan.name}
               style={[styles.planSub, { color: colors.onSurfaceVariant }]}
-            >
-              {plan.description ?? plan.name}
-            </Text>
+            />
           ) : null}
         </View>
         <View style={styles.price}>
@@ -1375,3 +1376,5 @@ const styles = StyleSheet.create({
   },
   capacityField: { gap: 1 },
 });
+
+/** Text clamped to a few lines, with See more / See less when it overflows. */

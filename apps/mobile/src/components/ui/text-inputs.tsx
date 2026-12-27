@@ -1,4 +1,9 @@
-import React, { ReactElement, useCallback, useState } from "react";
+import React, {
+  ReactElement,
+  type ReactNode,
+  useCallback,
+  useState,
+} from "react";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { useTranslation } from "react-i18next";
 import {
@@ -226,11 +231,14 @@ export const PhoneNumberInput = ({
   includeCountryCode = false,
   rightActionLabel,
   rightOnPress,
+  rightBadge,
   ...props
 }: TextInputPropsType & {
   iconSize?: number;
   includeCountryCode?: boolean;
   rightActionLabel?: string;
+  /** Non-interactive badge on the right edge, e.g. a "Verified" pill. */
+  rightBadge?: ReactNode;
 }) => {
   const [inputValue, setInputValue] = useState(() =>
     localPhoneNumber(props?.value),
@@ -249,12 +257,13 @@ export const PhoneNumberInput = ({
       marginBottom: 0,
       ...(StyleSheet.flatten(props.style) || {}),
     },
-    contentStyle: rightActionLabel
-      ? {
-          ...(StyleSheet.flatten(props.contentStyle) || {}),
-          paddingRight: 82,
-        }
-      : props.contentStyle,
+    contentStyle:
+      rightActionLabel || rightBadge
+        ? {
+            ...(StyleSheet.flatten(props.contentStyle) || {}),
+            paddingRight: rightBadge && !rightActionLabel ? 110 : 82,
+          }
+        : props.contentStyle,
     value: inputValue,
   });
 
@@ -367,6 +376,10 @@ export const PhoneNumberInput = ({
               {rightActionLabel}
             </Text>
           </Pressable>
+        ) : rightBadge ? (
+          <View pointerEvents="none" style={phoneInputActionStyles.action}>
+            {rightBadge}
+          </View>
         ) : null}
       </View>
 

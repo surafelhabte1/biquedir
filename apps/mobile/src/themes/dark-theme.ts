@@ -65,8 +65,8 @@ export const darkTheme: MD3Theme = {
 // See light-theme.ts's statusColors comment - same reasoning, kept as a
 // sibling export rather than inside darkTheme.colors.
 export const statusColors = {
-  success: { bgColor: "#123524", textColor: "#4ADE80" },
-  active: { bgColor: "#1B4A2A", textColor: "#4ADE80" },
+  success: { bgColor: "#16A34A", textColor: "#FFFFFF" },
+  active: { bgColor: "#16A34A", textColor: "#FFFFFF" },
   danger: { bgColor: "#3B1010", textColor: "#F88080" },
   warning: { bgColor: "#3B2F0A", textColor: "#FACC15" },
   neutral: { bgColor: "#232B27", textColor: "#94A3A8" },
