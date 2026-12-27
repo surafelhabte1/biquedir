@@ -314,6 +314,49 @@ async function transition(
     details,
   );
 }
+/**
+ * Why a family relationship has to be kept (ended) instead of permanently
+ * deleted, or null when nothing in the register refers to it.
+ */
+async function relationshipDeleteBlocker(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspace: string,
+  owner: {
+    edirMembershipId: string;
+    userId: string;
+    currentHeadUserId: string | null;
+  },
+  row: { edirRelationshipId: string; relatedUserId: string },
+): Promise<string | null> {
+  if (row.relatedUserId === (owner.currentHeadUserId ?? owner.userId))
+    return "This family member is the head of the household.";
+  const [benefitCases, deathEvents, successions] = await Promise.all([
+    tx.edirBenefitCase.count({
+      where: { tenantId, eligibleRelationshipId: row.edirRelationshipId },
+    }),
+    tx.edirDeathEvent.count({
+      where: {
+        tenantId,
+        edirWorkspaceId: workspace,
+        subjectUserId: row.relatedUserId,
+      },
+    }),
+    tx.edirHouseholdHeadSuccession.count({
+      where: {
+        tenantId,
+        edirMembershipId: owner.edirMembershipId,
+        OR: [
+          { previousHeadUserId: row.relatedUserId },
+          { successorUserId: row.relatedUserId },
+        ],
+      },
+    }),
+  ]);
+  if (benefitCases || deathEvents || successions)
+    return "This family member has support or succession history.";
+  return null;
+}
 export class EdirFamilyService {
   list(
     headers: Headers,
@@ -1189,6 +1232,112 @@ export class EdirFamilyService {
           select: fields,
         });
         return dto(ended);
+      },
+    );
+  }
+  /**
+   * Removes a family member from the household. A family member with no
+   * activity is deleted permanently; one with recorded activity is ended so
+   * the history stays intact.
+   */
+  remove(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    relationship: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_FAMILY_MANAGE",
+      workspace,
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirOfficer(tx, context, workspace, now);
+        const parsed = EdirValidation.FamilyEnd.safeParse(body);
+        if (
+          !parsed.success ||
+          !SharedValidation.UuidSchema.safeParse(relationship).success
+        )
+          throw new BadRequestException();
+        const { row: owner } = await member(
+          tx,
+          tenantId,
+          workspace,
+          membership,
+          true,
+        );
+        const row = await tx.edirRelationship.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+            edirRelationshipId: relationship,
+          },
+          select: fields,
+        });
+        if (!row) throw new NotFoundException();
+        const blocker = await relationshipDeleteBlocker(
+          tx,
+          tenantId,
+          workspace,
+          owner,
+          row,
+        );
+        if (!blocker) {
+          await tx.edirRelationshipHistory.deleteMany({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirRelationshipId: relationship,
+            },
+          });
+          await tx.edirRelationship.delete({
+            where: { edirRelationshipId: relationship },
+          });
+          await audit(
+            tx,
+            tenantId,
+            actor,
+            "EDIR_FAMILY_RELATIONSHIP",
+            relationship,
+            "EDIR_FAMILY_DELETED",
+            {
+              membershipId: membership,
+              relatedUserId: row.relatedUserId,
+              relationshipType: row.relationshipType,
+            },
+          );
+          return { deleted: true as const, relationship: null };
+        }
+        if (
+          !(["ACTIVE", "SUSPENDED"] as string[]).includes(row.status) ||
+          row.effectiveTo
+        )
+          throw new ConflictException(
+            `${blocker} The relationship has already ended.`,
+          );
+        const effectiveTo = inputDate(parsed.data.effectiveTo, now);
+        if (effectiveTo < row.effectiveFrom)
+          throw new BadRequestException("End date precedes the start date.");
+        await transition(
+          tx,
+          tenantId,
+          workspace,
+          actor,
+          row,
+          "EDIR_FAMILY_ENDED",
+          {
+            reason: blocker,
+          },
+        );
+        const ended = await tx.edirRelationship.update({
+          where: { edirRelationshipId: relationship },
+          data: { status: "ENDED", effectiveTo },
+          select: fields,
+        });
+        return { deleted: false as const, relationship: dto(ended) };
       },
     );
   }

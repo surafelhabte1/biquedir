@@ -793,6 +793,25 @@ export class EdirController {
       fromNodeHeaders(req.headers), tenant, workspace, membership, relationship, body,
     );
   }
+  @Post(":workspaceId/memberships/:membershipId/family/:relationshipId/remove")
+  @Header("Cache-Control", "no-store")
+  familyRemove(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Param("relationshipId") relationship: string,
+    @Body() body: unknown,
+  ) {
+    return this.family.remove(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+      relationship,
+      body,
+    );
+  }
   @Post(":workspaceId/memberships/:membershipId/family/:relationshipId/end")
   @Header("Cache-Control", "no-store")
   familyEnd(
