@@ -12,6 +12,8 @@ import {
   loadMembershipForUpdate,
 } from "@/src/components/edir/data";
 import { StaticSelect } from "@/src/components/common/static-select";
+import { memberFullName } from "@/src/components/common/member-registration";
+import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
@@ -29,6 +31,8 @@ import { z } from "zod";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { BadgeCheck } from "lucide-react-native";
+import { toneColors } from "@/src/components/ui/design-kit";
+import i18n from "@/i18n";
 import {
   checkMemberPhoneAvailable,
   PhoneOtpDialog,
@@ -36,20 +40,24 @@ import {
   usePhoneOtpVerification,
 } from "@/src/components/common/phone-otp-verification";
 
+// The three name parts stay in the type for personFields(); the form edits
+// one full name like the add-member form, and saving sends it joined anyway.
 type EditValues = PersonFormValues & {
+  fullName: string;
   role: Membership["role"];
   status: "ACTIVE" | "INACTIVE";
 };
 
 const editSchema = z
   .object({
-    givenName: z
+    fullName: z
       .string()
       .trim()
-      .min(1, translateKey(en.edir.givenNameIsRequired))
+      .min(2, translateKey(en.equb.members.enterTheMembersFullName))
       .max(200),
-    fatherName: z.string().trim().max(200),
-    grandfatherName: z.string().trim().max(200),
+    givenName: z.string(),
+    fatherName: z.string(),
+    grandfatherName: z.string(),
     phone: z.union([
       z.literal(""),
       z
@@ -98,6 +106,7 @@ const editSchema = z
 function formValues(membership: Membership): EditValues {
   const person = membership.person;
   return {
+    fullName: memberFullName(person),
     givenName: person.givenName,
     fatherName: person.fatherName ?? "",
     grandfatherName: person.grandfatherName ?? "",
@@ -216,8 +225,7 @@ export default function EditMember() {
         ? e164Phone(localPhoneNumber(currentPhone))
         : "";
       const phoneChanged = nextPhone !== originalPhone;
-      const standardPhoneChanged =
-        !membership.householdPhones && phoneChanged;
+      const standardPhoneChanged = !membership.householdPhones && phoneChanged;
       if (!membership.householdPhones && !nextPhone) {
         throw new Error("Enter a phone number.");
       }
@@ -234,13 +242,7 @@ export default function EditMember() {
       }
 
       const input = {
-        name: [
-          values.givenName.trim(),
-          values.fatherName.trim(),
-          values.grandfatherName.trim(),
-        ]
-          .filter(Boolean)
-          .join(" "),
+        name: values.fullName.trim().replace(/\s+/g, " "),
         role: values.role,
         status: values.status,
         email: values.email.trim() || null,
@@ -368,8 +370,22 @@ export default function EditMember() {
   }
 
   const formFields: FieldConfig<EditValues>[] = [
-    ...personFields<EditValues>(tenantId, setIdentityUploading, true, true).map(
-      (field) => {
+    {
+      name: "fullName",
+      element: TextInput,
+      props: {
+        label: translateKey(en.equb.members.fullName),
+        mode: textInputMode.OUTLINE,
+        maxLength: 200,
+        placeholder: translateKey(en.equb.members.dawitBekeleTadesse),
+      },
+    },
+    ...personFields<EditValues>(tenantId, setIdentityUploading, true, true)
+      .filter(
+        (field) =>
+          !["givenName", "fatherName", "grandfatherName"].includes(field.name),
+      )
+      .map((field) => {
         if (field.name === "phone") {
           return {
             ...field,
@@ -378,11 +394,15 @@ export default function EditMember() {
               ...(membership.householdPhones
                 ? { label: "Successor phone number" }
                 : {}),
-              disabled: Boolean(membership.householdPhones) || phoneVerification.verified,
-              right:
-                phoneChangeRequiresOtp && phoneVerification.verified
-                  ? () => <BadgeCheck size={20} color="#2E7D32" />
-                  : undefined,
+              // Editable after OTP too: changing it resets the verification.
+              disabled: Boolean(membership.householdPhones),
+              // Primary (account) phone: unchanged, or a new number that
+              // just passed OTP. Household successor phones don't qualify.
+              rightBadge:
+                !membership.householdPhones &&
+                (!phoneChangeRequiresOtp || phoneVerification.verified) ? (
+                  <VerifiedBadge />
+                ) : undefined,
               rightOnPress:
                 phoneChangeRequiresOtp && !phoneVerification.verified
                   ? phoneVerification.open
@@ -405,8 +425,7 @@ export default function EditMember() {
           };
         }
         return field;
-      },
-    ),
+      }),
     {
       name: "role",
       element: StaticSelect,
@@ -455,6 +474,7 @@ export default function EditMember() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <FormWrapper<EditValues>
         headerTitle={translateKey(en.equb.members.editMember)}
+        backInHeader
         defaultValues={formValues(membership)}
         schema={schema}
         fields={formFields}
@@ -477,7 +497,29 @@ export default function EditMember() {
   );
 }
 
+function VerifiedBadge() {
+  const theme = useTheme();
+  const { bg, fg } = toneColors(theme, "success");
+  return (
+    <View style={[styles.verified, { backgroundColor: bg }]}>
+      <BadgeCheck size={14} color={fg} />
+      <Text disableTranslation style={[styles.verifiedText, { color: fg }]}>
+        {i18n.t(translateKey(en.common.verified))}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  verified: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  verifiedText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
   screen: { flex: 1 },
   center: {
     flex: 1,

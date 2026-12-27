@@ -10,13 +10,19 @@ export default function EdirMembersRoute() {
       selectedTab="members"
       title={translateKey(en.more.members.title, "more.members.title")}
       showBackIcon
-      renderContent={({ data, tenantId }) =>
+      renderContent={({ data, tenantId, registerImportMembersAction }) =>
         data.workspace ? (
-          <Members data={data} tenantId={tenantId} />
+          <Members
+            data={data}
+            tenantId={tenantId}
+            registerImportMembersAction={registerImportMembersAction}
+          />
         ) : (
           <WorkspaceMessage
             title={translateKey(en.edir.membersUnavailable)}
-            description={translateKey(en.edir.anEdirWorkspaceIsRequiredToViewMembers)}
+            description={translateKey(
+              en.edir.anEdirWorkspaceIsRequiredToViewMembers,
+            )}
           />
         )
       }

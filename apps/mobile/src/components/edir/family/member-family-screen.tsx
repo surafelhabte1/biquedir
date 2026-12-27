@@ -1,28 +1,31 @@
 import { useCallback, useMemo, useState } from "react";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import { Heart } from "lucide-react-native";
+import { scale } from "react-native-size-matters";
+import { Eye } from "lucide-react-native";
 import type { EdirMemberFamilyPage } from "../../../../../../packages/contracts/src/platform/member-portal";
 import { Index as Header } from "@/src/components/common/header";
+import { NotificationBellIcon } from "@/src/components/common/notification-center";
 import {
-  InfoRow,
   WorkspaceLoading,
   WorkspaceMessage,
 } from "@/src/components/common/workspace-components";
-import {
-  SearchableFilterListScreen,
-  type SearchableListItem,
-} from "@/src/components/common/workspace-members";
+import { Pill, toneColors, type Tone } from "@/src/components/ui/design-kit";
+import { SearchBox } from "@/src/components/edir/meeting/meeting-ui";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useUserStore } from "@/src/store/auth.store";
 import { useTenantStore } from "@/src/store/tenant.store";
 
-type FamilyListItem = SearchableListItem & {
+type FamilyListItem = {
+  id: string;
+  name: string;
+  status: string;
+  searchText: string;
   workspaceName: string;
   memberNumber: string;
   relationship: string;
@@ -34,7 +37,9 @@ type FamilyListItem = SearchableListItem & {
 
 function formatDate(value: string | null | undefined, language: string) {
   if (!value) return "—";
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+  const date = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value,
+  );
   if (!Number.isFinite(date.getTime())) return "—";
   return new Intl.DateTimeFormat(language === "am" ? "am-ET" : "en-ET", {
     calendar: "ethiopic",
@@ -43,87 +48,140 @@ function formatDate(value: string | null | undefined, language: string) {
   }).format(date);
 }
 
-function statusColor(
-  status: string,
-  colors: ReturnType<typeof useTheme>["colors"],
-) {
-  if (status === "ALIVE" || status === "APPROVED") {
-    return {
-      backgroundColor: colors.secondaryContainer,
-      color: colors.onSecondaryContainer,
-    };
-  }
-  if (status === "PENDING") {
-    return {
-      backgroundColor: colors.tertiaryContainer,
-      color: colors.onTertiaryContainer,
-    };
-  }
-  if (status === "REJECTED") {
-    return {
-      backgroundColor: colors.errorContainer,
-      color: colors.onErrorContainer,
-    };
-  }
-  return {
-    backgroundColor: colors.surfaceVariant,
-    color: colors.onSurfaceVariant,
-  };
+function statusTone(status: string): Tone {
+  if (status === "ALIVE" || status === "APPROVED") return "success";
+  if (status === "PENDING") return "warning";
+  if (status === "REJECTED") return "danger";
+  return "neutral";
 }
 
-function FamilyCard({ item }: { item: FamilyListItem }) {
+function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "?"
+  );
+}
+
+function HouseholdHero({ name, subtitle }: { name: string; subtitle: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.hero, { backgroundColor: colors.primary }]}>
+      <View
+        pointerEvents="none"
+        style={[styles.heroCircle, { backgroundColor: colors.onPrimary }]}
+      />
+      <View
+        style={[
+          styles.heroAvatar,
+          { backgroundColor: colors.primaryContainer },
+        ]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.heroInitials, { color: colors.primary }]}
+        >
+          {initials(name)}
+        </Text>
+      </View>
+      <View style={styles.heroCopy}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.heroName, { color: colors.onPrimary }]}
+        >
+          {name}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={2}
+          style={[styles.heroSub, { color: colors.onPrimary }]}
+        >
+          {subtitle}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Notice({ message }: { message: string }) {
+  const theme = useTheme();
+  const { bg, fg } = toneColors(theme, "warning");
+  return (
+    <View style={[styles.notice, { backgroundColor: bg }]}>
+      <Eye size={16} color={fg} style={styles.noticeIcon} />
+      <Text disableTranslation style={[styles.noticeText, { color: fg }]}>
+        {message}
+      </Text>
+    </View>
+  );
+}
+
+function FamilyRow({
+  item,
+  index,
+  first,
+}: {
+  item: FamilyListItem;
+  index: number;
+  first: boolean;
+}) {
   const { colors } = useTheme();
   const { t, i18n } = useTranslation();
-  const badge = statusColor(item.status ?? "", colors);
+  const details = [item.relationship, item.phone].filter(Boolean).join(" · ");
+  const effective = item.effectiveTo
+    ? t("edir.memberFamily.effectiveRange", {
+        from: formatDate(item.effectiveFrom, i18n.language),
+        to: formatDate(item.effectiveTo, i18n.language),
+      })
+    : t("edir.memberFamily.effectiveFromDate", {
+        date: formatDate(item.effectiveFrom, i18n.language),
+      });
   return (
     <View
       style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+        styles.row,
+        !first && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.outlineVariant,
+        },
       ]}
     >
-      <View style={styles.cardHeading}>
-        <View style={[styles.personIcon, { backgroundColor: colors.primaryContainer }]}>
-          <Heart size={18} color={colors.primary} />
-        </View>
-        <View style={styles.personDetails}>
-          <Text disableTranslation variant="titleMedium" style={styles.bold}>
-            {item.name}
-          </Text>
-          <Text
-            disableTranslation
-            variant="bodySmall"
-            style={{ color: colors.onSurfaceVariant }}
-          >
-            {item.workspaceName} · {t("edir.memberFamily.memberNumber")}:{" "}
-            {item.memberNumber}
-          </Text>
-        </View>
-        <View style={[styles.badge, { backgroundColor: badge.backgroundColor }]}>
-          <Text
-            disableTranslation
-            variant="labelSmall"
-            style={[styles.bold, { color: badge.color }]}
-          >
-            {item.statusLabel}
-          </Text>
-        </View>
+      <View
+        style={[styles.rowNumber, { backgroundColor: colors.primaryContainer }]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.rowNumberText, { color: colors.primary }]}
+        >
+          {index}
+        </Text>
       </View>
-      <InfoRow
-        label={t("edir.memberFamily.relationship")}
-        value={item.relationship}
-      />
-      <InfoRow label={t("edir.memberFamily.phoneNumber")} value={item.phone || "—"} />
-      <InfoRow
-        label={t("edir.memberFamily.effectiveFrom")}
-        value={formatDate(item.effectiveFrom, i18n.language)}
-      />
-      {item.effectiveTo ? (
-        <InfoRow
-          label={t("edir.memberFamily.effectiveTo")}
-          value={formatDate(item.effectiveTo, i18n.language)}
-        />
-      ) : null}
+      <View style={styles.rowCopy}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.rowName, { color: colors.onSurface }]}
+        >
+          {item.name}
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.rowMeta, { color: colors.onSurfaceVariant }]}
+        >
+          {details}
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.rowMeta, { color: colors.onSurfaceVariant }]}
+        >
+          {effective}
+        </Text>
+      </View>
+      <Pill label={item.statusLabel} tone={statusTone(item.status)} />
     </View>
   );
 }
@@ -134,10 +192,8 @@ export function MemberFamilyScreen() {
   const tenant = useTenantStore((state) => state.tenant);
   const userId = useUserStore((state) => state.userData.id);
   const tenantId = tenant?.id ?? "";
-  const enabled =
-    tenant?.audience === "MEMBER" && Boolean(tenantId && userId);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const enabled = tenant?.audience === "MEMBER" && Boolean(tenantId && userId);
+  const [search, setSearch] = useState("");
   const query = useQuery({
     queryKey: ["edir-member-family", tenantId, userId],
     queryFn: () =>
@@ -159,9 +215,9 @@ export function MemberFamilyScreen() {
     (key: string) => t(`edir.memberFamily.${key}`),
     [t],
   );
-  const rows = useMemo(() => {
+  const households = useMemo(() => {
     if (!query.data) return [];
-    return query.data.memberships.flatMap((membership): FamilyListItem[] => {
+    return query.data.memberships.map((membership) => {
       const customTypes = membership.customSupportTypes ?? [];
       const relationshipLabel = (relationshipType: string) => {
         if (relationshipType === "HEAD_OF_HOUSEHOLD") {
@@ -236,7 +292,7 @@ export function MemberFamilyScreen() {
           ].join(" "),
         };
       };
-      return [
+      const items: FamilyListItem[] = [
         makeRow({
           id: `head-${membership.membershipId}`,
           name:
@@ -283,15 +339,43 @@ export function MemberFamilyScreen() {
           }),
         ),
       ];
+      return {
+        membershipId: membership.membershipId,
+        workspaceName: membership.workspaceName,
+        headName: items[0]?.name ?? "",
+        viewOnly: Boolean(membership.viewOnly),
+        successorName: membership.currentHeadName,
+        items,
+      };
     });
   }, [query.data, label]);
+  const term = search.trim().toLowerCase();
+  const multipleHouseholds = households.length > 1;
 
   const retry = () => void refetch();
   const loadingLabel = label("loading");
   const header = (
     <Header
-      title={label("title")}
+      title={tenant?.name || label("title")}
       showBackIcon={false}
+      workspace={{ name: tenant?.name || label("title") }}
+      actions={
+        enabled
+          ? [
+              {
+                icon: (
+                  <NotificationBellIcon
+                    tenantId={tenantId}
+                    color={colors.onPrimary}
+                  />
+                ),
+                onPress: () => router.push("/notifications"),
+                animated: false,
+                accessibilityLabel: t("notifications.title"),
+              },
+            ]
+          : []
+      }
     />
   );
 
@@ -376,50 +460,85 @@ export function MemberFamilyScreen() {
               />
             }
           >
-            {query.data.memberships
-              .filter((membership) => membership.viewOnly)
-              .map((membership) => (
-                <View
-                  key={`successor-notice-${membership.membershipId}`}
-                  style={[
-                    styles.viewOnlyNotice,
-                    {
-                      backgroundColor: colors.secondaryContainer,
-                      borderColor: colors.outlineVariant,
-                    },
-                  ]}
-                >
+            {households.map((household) => {
+              const visible = term
+                ? household.items.filter((item) =>
+                    item.searchText.toLowerCase().includes(term),
+                  )
+                : household.items;
+              return (
+                <View key={household.membershipId} style={styles.household}>
+                  <HouseholdHero
+                    name={household.headName}
+                    subtitle={[
+                      label("headOfHousehold"),
+                      t("edir.memberFamily.familyMemberCount", {
+                        count: household.items.length,
+                      }),
+                      multipleHouseholds ? household.workspaceName : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  />
+                  <Notice
+                    message={
+                      household.viewOnly
+                        ? t("edir.memberFamily.viewOnlyNotice", {
+                            name:
+                              household.successorName ||
+                              t("edir.memberFamily.successor"),
+                          })
+                        : label("readOnlyNotice")
+                    }
+                  />
+                  {household === households[0] ? (
+                    <SearchBox
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder={label("searchFamilyMembers")}
+                    />
+                  ) : null}
                   <Text
                     disableTranslation
-                    style={{ color: colors.onSecondaryContainer }}
+                    style={[styles.sectionTitle, { color: colors.onSurface }]}
                   >
-                    {t("edir.memberFamily.viewOnlyNotice", {
-                      name:
-                        membership.currentHeadName ||
-                        t("edir.memberFamily.successor"),
-                    })}
+                    {label("listTitle")}
                   </Text>
+                  <View
+                    style={[
+                      styles.panel,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    {visible.length === 0 ? (
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.empty,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {term
+                          ? label("noMatchingFamilyMembers")
+                          : label("noFamilyMembers")}
+                      </Text>
+                    ) : (
+                      visible.map((item, index) => (
+                        <FamilyRow
+                          key={item.id}
+                          item={item}
+                          index={household.items.indexOf(item) + 1}
+                          first={index === 0}
+                        />
+                      ))
+                    )}
+                  </View>
                 </View>
-              ))}
-            <SearchableFilterListScreen
-              embedded
-              items={rows}
-              totalCount={rows.length}
-              page={page}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-              clientSidePagination
-              loading={false}
-              title={label("listTitle")}
-              itemLabel={label("resultsLabel")}
-              searchPlaceholder={label("searchPlaceholder")}
-              searchAccessibilityLabel={label("searchAccessibilityLabel")}
-              emptyTitle={label("noFamilyMembers")}
-              noResultsMessage={label("noMatchingFamilyMembers")}
-              showFilterButton={false}
-              renderItem={(item) => <FamilyCard item={item} />}
-            />
+              );
+            })}
           </ScrollView>
         </>
       )}
@@ -429,39 +548,69 @@ export function MemberFamilyScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingBottom: 24 },
-  viewOnlyNotice: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    gap: 2,
-  },
-  cardHeading: {
+  content: { padding: 16, paddingBottom: 32, gap: 20 },
+  household: { gap: 12 },
+  hero: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 6,
+    gap: 12,
+    borderRadius: 18,
+    padding: 16,
+    overflow: "hidden",
   },
-  personIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  heroCircle: {
+    position: "absolute",
+    right: -50,
+    top: -40,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    opacity: 0.08,
+  },
+  heroAvatar: {
+    width: scale(50),
+    height: scale(50),
+    borderRadius: scale(25),
     alignItems: "center",
     justifyContent: "center",
   },
-  personDetails: { flex: 1, gap: 2 },
-  badge: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 100,
+  heroInitials: { fontSize: scale(17), fontFamily: "PlusJakartaSansBold" },
+  heroCopy: { flex: 1, minWidth: 0, gap: 2 },
+  heroName: { fontSize: scale(14.5), fontFamily: "PlusJakartaSansBold" },
+  heroSub: { fontSize: scale(11), opacity: 0.85 },
+  notice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  bold: { fontFamily: "PlusJakartaSansSemiBold" },
+  noticeIcon: { marginTop: 1 },
+  noticeText: { flex: 1, fontSize: scale(11), lineHeight: scale(16) },
+  sectionTitle: {
+    fontSize: scale(13.5),
+    fontFamily: "PlusJakartaSansBold",
+    marginTop: 4,
+  },
+  panel: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14 },
+  empty: { fontSize: scale(11), paddingVertical: 16, textAlign: "center" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+  },
+  rowNumber: {
+    width: scale(34),
+    height: scale(34),
+    borderRadius: scale(17),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowNumberText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
+  rowName: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  rowMeta: { fontSize: scale(10.5) },
   retry: { marginBottom: 8, minWidth: 140 },
 });

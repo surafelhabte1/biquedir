@@ -1,12 +1,26 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from "react-native";
+import { scale } from "react-native-size-matters";
+import {
+  CircleCheck,
+  Download,
+  FileSpreadsheet,
+  FileUp,
+} from "lucide-react-native";
+import { Banner, IconTile, toneColors } from "@/src/components/ui/design-kit";
+import i18n from "@/i18n";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
+import {
+  prepareReportDownload,
+  saveReportDownload,
+} from "../equb/report-download";
 import type ExcelJS from "exceljs";
 import { useTheme } from "react-native-paper";
 import { apiRequest } from "@/src/services/api";
@@ -18,13 +32,14 @@ import type {
   MembershipImportResult,
   Workspace,
 } from "../../../../../packages/contracts/src/edir";
-import {
-  EthiopianPhoneSchema,
-} from "../../../../../packages/validation/src/shared/workspace";
+import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace";
 import * as EdirValidation from "../../../../../packages/validation/src/edir/index";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import type { EdirData } from "./types";
+
+const tr = (key: string, options?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), options);
 
 type CustomSupport = { id: string; name: string; amount: string };
 type FamilyMemberImport = {
@@ -72,7 +87,10 @@ function cellText(value: unknown): string {
     };
     if (typeof item.text === "string") return item.text.trim();
     if (Array.isArray(item.richText)) {
-      return item.richText.map((part) => part.text ?? "").join("").trim();
+      return item.richText
+        .map((part) => part.text ?? "")
+        .join("")
+        .trim();
     }
     if (item.result !== undefined) return cellText(item.result);
     return "";
@@ -88,7 +106,8 @@ function dateText(value: unknown, rowNumber: number, field: string) {
     date = new Date(Date.UTC(1899, 11, 30) + value * 86_400_000);
   } else {
     const raw = cellText(value);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) date = new Date(`${raw}T00:00:00.000Z`);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw))
+      date = new Date(`${raw}T00:00:00.000Z`);
   }
   if (!date || !Number.isFinite(date.getTime())) {
     throw new Error(
@@ -134,17 +153,6 @@ function normalizeRelationship(
   throw new Error(
     `Row ${rowNumber}: "${value}" is not a configured family relationship.`,
   );
-}
-
-function bytesToBase64(bytes: Uint8Array) {
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(
-      ...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)),
-    );
-  }
-  return btoa(binary);
 }
 
 function base64ToBytes(value: string) {
@@ -205,7 +213,10 @@ async function createTemplate(
       "EDIR member import",
       "Enter each household head once on Households, then list relatives on Family Members.",
     ],
-    ["Households sheet", "Use a unique Household ID and one row per household."],
+    [
+      "Households sheet",
+      "Use a unique Household ID and one row per household.",
+    ],
     [
       "Family Members sheet",
       "Use the same Household ID for each related person. Leave Phone number blank if they have no phone.",
@@ -288,23 +299,7 @@ async function createTemplate(
     `Lists!$B$2:$B$${relationships.length + 1}`,
     "Choose a configured relationship type.",
   );
-  const output = await workbook.xlsx.writeBuffer();
-  if (!FileSystem.cacheDirectory) {
-    throw new Error("Device storage is unavailable.");
-  }
-  const filename = `edir-household-members-template-${Date.now()}.xlsx`;
-  const uri = `${FileSystem.cacheDirectory}${filename}`;
-  await FileSystem.writeAsStringAsync(uri, bytesToBase64(new Uint8Array(output)), {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  if (!(await Sharing.isAvailableAsync())) {
-    throw new Error("Sharing is unavailable on this device.");
-  }
-  await Sharing.shareAsync(uri, {
-    mimeType: WORKBOOK_MIME,
-    dialogTitle: "Download Edir household template",
-    UTI: "org.openxmlformats.spreadsheetml.sheet",
-  });
+  return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
 
 async function readWorkbook(
@@ -361,7 +356,11 @@ async function readWorkbook(
       : null;
   const groups = new Map<string, HouseholdImport>();
   const firstRows = new Map<string, number>();
-  for (let rowNumber = 2; rowNumber <= householdSheet.rowCount; rowNumber += 1) {
+  for (
+    let rowNumber = 2;
+    rowNumber <= householdSheet.rowCount;
+    rowNumber += 1
+  ) {
     const row = householdSheet.getRow(rowNumber);
     const read = (name: string) =>
       row.getCell(householdColumns.get(name.toLocaleLowerCase())!).value;
@@ -409,7 +408,9 @@ async function readWorkbook(
         : phoneText;
     const phoneResult = EthiopianPhoneSchema.safeParse(normalizedPhone);
     if (!phoneResult.success) {
-      throw new Error(`Row ${rowNumber}: enter a valid Ethiopian phone number.`);
+      throw new Error(
+        `Row ${rowNumber}: enter a valid Ethiopian phone number.`,
+      );
     }
     groups.set(key, {
       householdKey,
@@ -446,7 +447,9 @@ async function readWorkbook(
       ? cellText(row.getCell(familyPhoneColumn).value)
       : "";
     if (
-      ![householdKey, familyName, relationText, familyPhoneText].some(Boolean) &&
+      ![householdKey, familyName, relationText, familyPhoneText].some(
+        Boolean,
+      ) &&
       !effectiveFrom
     ) {
       continue;
@@ -526,13 +529,16 @@ export function EdirMemberImport({
   tenantId: string;
   workspace: Workspace;
   data: EdirData;
-  onClose: () => void;
-  onImported: (summary: Pick<MembershipImportResult, "totalMembers" | "totalFamilyMembers">) => void;
+  /** The footer Cancel button. */
+  onClose?: () => void;
+  onImported: (result: MembershipImportResult) => void;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const [customTypes, setCustomTypes] = useState<CustomSupport[]>([]);
   const [customTypeError, setCustomTypeError] = useState("");
   const [fileName, setFileName] = useState("");
+  const [fileSize, setFileSize] = useState<number | undefined>();
   const [households, setHouseholds] = useState<HouseholdImport[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -582,6 +588,7 @@ export function EdirMemberImport({
       if (!file) return;
       setHouseholds([]);
       setFileName(file.name);
+      setFileSize(file.size);
       if (!file.name.toLocaleLowerCase().endsWith(".xlsx")) {
         throw new Error("Choose an .xlsx workbook.");
       }
@@ -615,13 +622,25 @@ export function EdirMemberImport({
     setError("");
     try {
       if (customTypeError) throw new Error(customTypeError);
-      await createTemplate(
-        [
-          ...STANDARD_RELATIONSHIPS,
-          ...customTypes.map((item) => item.name),
-        ],
+      // Ask where to save first (the picker must follow the tap), then write
+      // the workbook straight into that folder instead of opening Share.
+      const directory = await prepareReportDownload();
+      if (!directory) return;
+      const bytes = await createTemplate(
+        [...STANDARD_RELATIONSHIPS, ...customTypes.map((item) => item.name)],
         registrationDateRange,
       );
+      const saved = await saveReportDownload(
+        bytes,
+        "edir-household-members-template.xlsx",
+        WORKBOOK_MIME,
+        directory,
+      );
+      Toast.show({
+        type: "success",
+        text1: tr(en.edir.memberImport.templateDownloaded),
+        text2: `${directory.name} / ${saved.name}`,
+      });
     } catch (templateError) {
       setError(
         getErrorMessage(templateError, "Could not create the XLSX template."),
@@ -659,123 +678,487 @@ export function EdirMemberImport({
     }
   };
 
+  const familyCount = households.reduce(
+    (total, household) => total + household.familyMembers.length,
+    0,
+  );
+  const ready = households.length > 0;
+
+  const previewCount = 3;
+  const sizeLabel =
+    fileSize === undefined
+      ? ""
+      : fileSize < 1024 * 1024
+        ? `${Math.max(1, Math.round(fileSize / 1024))} KB`
+        : `${(fileSize / (1024 * 1024)).toFixed(1)} MB`;
+
   return (
-    <ScrollView
-      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 28 }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text
-        disableTranslation
-        style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansBold" }}
-      >
-        Import household members
-      </Text>
-      <Text
-        disableTranslation
-        style={{ color: colors.onSurfaceVariant, fontSize: 12 }}
-      >
-        {workspace.name}. Download the template, enter household heads and
-        relatives, then select the completed .xlsx workbook.
-      </Text>
-      {customTypeError ? (
-        <Text disableTranslation style={{ color: colors.error }}>
-          {customTypeError}
-        </Text>
-      ) : null}
-      {error ? (
-        <Text disableTranslation style={{ color: colors.error }}>
-          {error}
-        </Text>
-      ) : null}
-      <Button
-        title={templateBusy ? "Preparing template..." : "Download XLSX template"}
-        onPress={() => void downloadTemplate()}
-        loading={templateBusy}
-        disabled={busy || templateBusy || Boolean(customTypeError)}
-        mode={buttonMode.OUTLINE}
-        textColor={colors.primary}
-      />
-      <Button
-        title={fileName ? `Choose another workbook (${fileName})` : "Choose XLSX workbook"}
-        onPress={() => void chooseFile()}
-        loading={loading}
-        disabled={busy || loading}
-        mode={buttonMode.OUTLINE}
-        textColor={colors.primary}
-      />
-      {loading ? (
-        <ActivityIndicator color={colors.primary} />
-      ) : households.length ? (
-        <View style={{ gap: 8 }}>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {!ready ? (
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <Step
+              number={1}
+              title={tr(en.edir.memberImport.stepTemplate)}
+              hint={tr(en.edir.memberImport.stepTemplateHint)}
+              action={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={tr(en.edir.memberImport.downloadTemplate)}
+                  onPress={() => void downloadTemplate()}
+                  disabled={busy || templateBusy || Boolean(customTypeError)}
+                  style={[
+                    styles.smallButton,
+                    {
+                      borderColor: colors.primary,
+                      opacity:
+                        busy || templateBusy || customTypeError ? 0.5 : 1,
+                    },
+                  ]}
+                >
+                  {templateBusy ? (
+                    <ActivityIndicator size={14} color={colors.primary} />
+                  ) : (
+                    <Download size={14} color={colors.primary} />
+                  )}
+                  <Text
+                    disableTranslation
+                    style={[styles.smallButtonText, { color: colors.primary }]}
+                  >
+                    {tr(en.edir.memberImport.download)}
+                  </Text>
+                </Pressable>
+              }
+            />
+            <Divider />
+            <Step
+              number={2}
+              title={tr(en.edir.memberImport.stepFill)}
+              hint={tr(en.edir.memberImport.stepFillHint)}
+            />
+            <Divider />
+            <Step
+              number={3}
+              title={tr(en.edir.memberImport.stepUpload)}
+              hint={tr(en.edir.memberImport.stepUploadHint)}
+            />
+          </View>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr(
+            fileName
+              ? en.edir.memberImport.chooseAnotherFile
+              : en.edir.memberImport.chooseWorkbook,
+          )}
+          onPress={() => void chooseFile()}
+          disabled={busy || loading}
+          style={[
+            styles.dropzone,
+            {
+              borderColor: colors.outline,
+              backgroundColor: colors.surface,
+            },
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator color={colors.primary} style={{ height: 40 }} />
+          ) : (
+            <IconTile
+              icon={fileName ? FileSpreadsheet : FileUp}
+              tone="primary"
+              size={40}
+            />
+          )}
           <Text
             disableTranslation
-            style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold" }}
+            numberOfLines={1}
+            style={[styles.dropTitle, { color: colors.onSurface }]}
           >
-            Ready to import {households.length} household heads and{" "}
-            {households.reduce(
-              (total, household) => total + household.familyMembers.length,
-              0,
-            )}{" "}
-            family members.
+            {fileName || tr(en.edir.memberImport.chooseWorkbook)}
           </Text>
-          {households.slice(0, 10).map((household) => (
-            <View
-              key={household.householdKey}
-              style={{
-                borderWidth: 1,
-                borderColor: colors.outline,
-                borderRadius: 8,
-                padding: 10,
-              }}
+          <Text
+            disableTranslation
+            style={[styles.dropHint, { color: colors.onSurfaceVariant }]}
+          >
+            {loading
+              ? tr(en.edir.memberImport.reading)
+              : fileName && sizeLabel
+                ? tr(en.edir.memberImport.uploaded, { size: sizeLabel })
+                : tr(en.edir.memberImport.xlsxLimit)}
+          </Text>
+          {fileName && !loading ? (
+            <Text
+              disableTranslation
+              style={[styles.link, { color: colors.primary }]}
             >
-              <Text disableTranslation style={{ color: colors.onSurface }}>
-                {household.name} · {household.role}
+              {tr(en.edir.memberImport.chooseAnotherFile)}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        {ready && !loading ? (
+          <View style={styles.stats}>
+            <Stat
+              label={tr(en.edir.memberImport.householdHeads)}
+              value={households.length}
+            />
+            <Stat
+              label={tr(en.edir.memberImport.familyMembers)}
+              value={familyCount}
+            />
+          </View>
+        ) : null}
+
+        {customTypeError ? (
+          <Banner message={customTypeError} tone="danger" compact />
+        ) : null}
+        {error ? (
+          <Banner
+            message={`${tr(en.edir.memberImport.workbookNeedsAttention)} ${error}`}
+            tone="warning"
+          />
+        ) : null}
+        {!loading && fileName && !error && !ready ? (
+          <Banner message={tr(en.edir.memberImport.noRows)} tone="warning" />
+        ) : null}
+
+        {ready && !loading ? (
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+                paddingTop: 10,
+              },
+            ]}
+          >
+            <View style={styles.previewHeader}>
+              <Text
+                disableTranslation
+                style={[styles.previewTitle, { color: colors.onSurface }]}
+              >
+                {tr(en.edir.memberImport.preview)}
               </Text>
               <Text
                 disableTranslation
-                style={{ color: colors.onSurfaceVariant, fontSize: 11 }}
+                style={[styles.rowMeta, { color: colors.onSurfaceVariant }]}
               >
-                {household.phone} · {household.familyMembers.length} family
-                members
+                {tr(en.edir.memberImport.firstHouseholds, {
+                  count: Math.min(previewCount, households.length),
+                })}
               </Text>
             </View>
-          ))}
-          {households.length > 10 ? (
-            <Text
-              disableTranslation
-              style={{ color: colors.onSurfaceVariant, fontSize: 11 }}
-            >
-              Showing 10 of {households.length} households.
-            </Text>
-          ) : null}
+            {households.slice(0, previewCount).map((household, index) => (
+              <View key={household.householdKey}>
+                {index > 0 ? <Divider /> : null}
+                <View style={styles.row}>
+                  <View
+                    style={[
+                      styles.avatar,
+                      { backgroundColor: colors.primaryContainer },
+                    ]}
+                  >
+                    <Text
+                      disableTranslation
+                      style={[styles.avatarText, { color: colors.primary }]}
+                    >
+                      {initialsOf(household.name)}
+                    </Text>
+                  </View>
+                  <View style={styles.headerCopy}>
+                    <Text
+                      disableTranslation
+                      numberOfLines={1}
+                      style={[styles.rowName, { color: colors.onSurface }]}
+                    >
+                      {household.name}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      numberOfLines={1}
+                      style={[
+                        styles.rowMeta,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {[
+                        roleLabel(household.role),
+                        tr(en.edir.memberImport.familyCount, {
+                          count: household.familyMembers.length,
+                        }),
+                      ].join(" · ")}
+                    </Text>
+                  </View>
+                  <CircleCheck
+                    size={18}
+                    color={toneColors(theme, "success").fg}
+                  />
+                </View>
+              </View>
+            ))}
+            {households.length > previewCount ? (
+              <>
+                <Divider />
+                <Text
+                  disableTranslation
+                  style={[styles.more, { color: colors.onSurfaceVariant }]}
+                >
+                  {tr(en.edir.memberImport.andMore, {
+                    count: households.length - previewCount,
+                  })}
+                </Text>
+              </>
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        {onClose ? (
+          <View style={{ flex: 2 }}>
+            <Button
+              title={tr(en.common.cancel)}
+              onPress={onClose}
+              disabled={busy}
+              mode={buttonMode.OUTLINE}
+              textColor={colors.primary}
+              style={{ marginBottom: 0 }}
+            />
+          </View>
+        ) : null}
+        <View style={{ flex: 3 }}>
+          <Button
+            title={
+              busy
+                ? tr(en.edir.memberImport.importing)
+                : ready
+                  ? tr(en.edir.memberImport.importCount, {
+                      count: households.length,
+                    })
+                  : tr(en.edir.memberImport.importMembers)
+            }
+            onPress={() => void submit()}
+            loading={busy}
+            disabled={busy || loading || !ready}
+            mode={buttonMode.CONTAINED}
+            style={{ marginBottom: 0, borderRadius: 10 }}
+            contentStyle={{ height: 40 }}
+            labelStyle={{ fontSize: scale(12), marginVertical: 0 }}
+          />
         </View>
-      ) : fileName && !error ? (
-        <Text
-          disableTranslation
-          style={{ color: colors.onSurfaceVariant, fontSize: 12 }}
-        >
-          No household rows found. Add household heads to the Households sheet
-          and choose the workbook again.
-        </Text>
-      ) : null}
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Button
-          title={translateKey(en.common.cancel, "common.cancel")}
-          onPress={onClose}
-          disabled={busy}
-          mode={buttonMode.TEXT}
-          textColor={colors.onSurfaceVariant}
-          style={{ flex: 1 }}
-        />
-        <Button
-          title={busy ? "Importing..." : `Import ${households.length || "members"}`}
-          onPress={() => void submit()}
-          loading={busy}
-          disabled={busy || loading || households.length === 0}
-          mode={buttonMode.CONTAINED}
-          style={{ flex: 1 }}
-        />
       </View>
-    </ScrollView>
+    </View>
   );
 }
+
+function initialsOf(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toLocaleUpperCase())
+      .join("") || "?"
+  );
+}
+
+function roleLabel(role: string) {
+  return role.charAt(0) + role.slice(1).toLocaleLowerCase();
+}
+
+function Divider() {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: colors.outlineVariant,
+      }}
+    />
+  );
+}
+
+function Step({
+  number,
+  title,
+  hint,
+  action,
+}: {
+  number: number;
+  title: string;
+  hint: string;
+  action?: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.step}>
+      <View
+        style={[
+          styles.stepNumber,
+          { backgroundColor: colors.primaryContainer },
+        ]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.stepNumberText, { color: colors.primary }]}
+        >
+          {number}
+        </Text>
+      </View>
+      <View style={styles.headerCopy}>
+        <Text
+          disableTranslation
+          style={[styles.stepTitle, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.stepHint, { color: colors.onSurfaceVariant }]}
+        >
+          {hint}
+        </Text>
+      </View>
+      {action}
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.stat,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <Text
+        disableTranslation
+        style={[styles.statLabel, { color: colors.onSurfaceVariant }]}
+      >
+        {label}
+      </Text>
+      <Text
+        disableTranslation
+        style={[styles.statValue, { color: colors.onSurface }]}
+      >
+        {value.toLocaleString()}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 12, paddingBottom: 20, gap: 10 },
+  headerCopy: { flex: 1, minWidth: 0, gap: 2 },
+  card: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12 },
+  step: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  stepNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepNumberText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  stepTitle: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  stepHint: { fontSize: scale(10.5), lineHeight: scale(14) },
+  smallButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    minHeight: 32,
+  },
+  smallButtonText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  dropzone: {
+    alignItems: "center",
+    gap: 3,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+  },
+  dropTitle: {
+    marginTop: 4,
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  dropHint: { fontSize: scale(10.5) },
+  link: {
+    marginTop: 2,
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  stats: { flexDirection: "row", gap: 8 },
+  stat: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 2,
+  },
+  statValue: { fontSize: scale(16), fontFamily: "PlusJakartaSansBold" },
+  statLabel: { fontSize: scale(10.5) },
+  previewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  previewTitle: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 7,
+  },
+  avatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansBold" },
+  rowName: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  rowMeta: { fontSize: scale(10) },
+  more: { fontSize: scale(10), textAlign: "center", paddingVertical: 7 },
+  footer: {
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+});
