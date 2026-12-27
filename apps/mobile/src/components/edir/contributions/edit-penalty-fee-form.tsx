@@ -3,14 +3,12 @@ import {
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import { Text } from "@/src/components/ui/text";
-import {
-  TextArea,
-  TextInput,
-  textInputMode,
-} from "@/src/components/ui/text-inputs";
+import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
 import Toast from "@/src/utils/toast";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Info, Lock } from "lucide-react-native";
+import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { DateField } from "../date-field";
@@ -21,7 +19,6 @@ import {
 } from "./contribution-data";
 import {
   customTypeFor,
-  formatEtb,
   obligationTypeName,
   type PenaltyFeeCategory,
   type CustomObligationAmount,
@@ -34,6 +31,53 @@ type PenaltyEditValues = {
   reason: string;
   dueDate: string;
 };
+
+// Read-only field: label over a grey box with a lock icon.
+function LockedField({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.locked}>
+      <Text
+        disableTranslation
+        style={[styles.fieldLabel, { color: colors.onSurface }]}
+      >
+        {i18n.t(translateKey(label))}
+      </Text>
+      <View
+        style={[
+          styles.lockedBox,
+          {
+            borderColor: colors.outlineVariant,
+            backgroundColor: colors.surfaceVariant,
+          },
+        ]}
+      >
+        <Lock size={16} color={colors.onSurfaceVariant} />
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.lockedValue, { color: colors.onSurfaceVariant }]}
+        >
+          {value}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function DueDateField(props: {
+  label: string;
+  value?: string;
+  onChangeText?: (value: string) => void;
+  error?: boolean;
+  errorMessage?: string;
+}) {
+  return (
+    <View style={styles.dueDate}>
+      <DateField compact {...props} />
+    </View>
+  );
+}
 
 export function EditPenaltyFeeForm({
   scope,
@@ -52,10 +96,7 @@ export function EditPenaltyFeeForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const invalidate = useInvalidateContributions(scope);
-  const customType = customTypeFor(
-    category.reason,
-    customObligationAmounts,
-  );
+  const customType = customTypeFor(category.reason, customObligationAmounts);
   const initialReason = customType
     ? (category.reason?.slice(customType.name.length + 2) ?? "")
     : (category.reason ?? "");
@@ -75,7 +116,7 @@ export function EditPenaltyFeeForm({
     },
     {
       name: "dueDate",
-      element: DateField,
+      element: DueDateField,
       props: { label: translateKey(en.edir.contributions.dueDate) },
     },
   ];
@@ -84,9 +125,7 @@ export function EditPenaltyFeeForm({
     setError("");
     const parsed = EdirValidation.OneOffObligationUpdate.safeParse(values);
     if (!parsed.success || !category.batchId) {
-      setError(
-        translateKey(en.edir.contributions.reviewPenaltyFeeDetails),
-      );
+      setError(translateKey(en.edir.contributions.reviewPenaltyFeeDetails));
       return;
     }
 
@@ -114,6 +153,8 @@ export function EditPenaltyFeeForm({
     <FormWrapper<PenaltyEditValues>
       headerTitle={translateKey(en.edir.contributions.editPenalty)}
       headerShown={!bottomSheetMode}
+      backInHeader={!bottomSheetMode}
+      keyboardAvoidingEnabled={!bottomSheetMode}
       submitButtonPosition={bottomSheetMode ? "footer" : "header"}
       defaultValues={{
         reason: initialReason,
@@ -128,39 +169,69 @@ export function EditPenaltyFeeForm({
       onSuccess={() => {}}
       onError={() => {}}
       topElement={
-        <View
-          style={{
-            borderRadius: 12,
-            padding: 12,
-            gap: 12,
-            backgroundColor: colors.surfaceVariant,
-          }}
-        >
-          <TextInput
-            label={translateKey(en.edir.penaltyFeeType)}
-            mode={textInputMode.OUTLINE}
+        <View style={styles.lockedRow}>
+          <LockedField
+            label={en.edir.penaltyFeeType}
             value={obligationTypeName(
               category.type,
               category.reason,
               customObligationAmounts,
             )}
-            disabled
           />
-          <TextInput
-            label={translateKey(en.edir.contributions.amountEtb)}
-            mode={textInputMode.OUTLINE}
-            value={formatEtb(category.amount)}
-            disabled
+          <LockedField
+            label={en.common.amount}
+            value={`${Number(category.amount).toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB`}
           />
         </View>
       }
       bottomElement={
-        error ? (
-          <Text disableTranslation style={{ color: colors.error }}>
-            {error}
-          </Text>
-        ) : null
+        <View style={styles.bottom}>
+          <View
+            style={[styles.note, { backgroundColor: colors.primaryContainer }]}
+          >
+            <Info size={18} color={colors.primary} />
+            <Text
+              disableTranslation
+              style={[styles.noteText, { color: colors.primary }]}
+            >
+              {i18n.t(
+                translateKey(en.edir.contributions.editPenaltyFixedNotice),
+              )}
+            </Text>
+          </View>
+          {error ? (
+            <Text disableTranslation style={{ color: colors.error }}>
+              {error}
+            </Text>
+          ) : null}
+        </View>
       }
     />
   );
 }
+
+const styles = StyleSheet.create({
+  lockedRow: { flexDirection: "row", gap: 8, marginBottom: 4 },
+  locked: { flex: 1, minWidth: 0, gap: 6 },
+  fieldLabel: { fontSize: scale(12), fontFamily: "PlusJakartaSansMedium" },
+  lockedBox: {
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  lockedValue: { flex: 1, fontSize: scale(13) },
+  dueDate: { marginTop: 10 },
+  bottom: { gap: 8, paddingTop: 12, paddingBottom: 12 },
+  note: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    borderRadius: 12,
+    padding: 12,
+  },
+  noteText: { flex: 1, fontSize: scale(11.5), lineHeight: scale(17) },
+});

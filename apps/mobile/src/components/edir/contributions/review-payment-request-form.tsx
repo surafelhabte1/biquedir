@@ -1,4 +1,5 @@
-import { InfoRow } from "@/src/components/common/workspace-components";
+import i18n from "@/i18n";
+import { Banner, toneColors } from "@/src/components/ui/design-kit";
 import {
   FormWrapper,
   type FieldConfig,
@@ -6,8 +7,14 @@ import {
 import { Text } from "@/src/components/ui/text";
 import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
 import Toast from "@/src/utils/toast";
-import { useState } from "react";
-import { View } from "react-native";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import {
+  defaultModalProps,
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
+import { useState, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { z } from "zod";
@@ -19,14 +26,35 @@ import {
 import { DecisionField, type ReviewDecision } from "./decision-field";
 import { EvidencePreview } from "./evidence-preview";
 import {
-  formatDate,
-  formatEtb,
+  formatDateTime,
   paymentMethodLabel,
   type Obligation,
   type PaymentRequest,
 } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+
+const tr = (key: string) => i18n.t(translateKey(key));
+
+const formatAmount = (value?: string | number | null) =>
+  `${Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB`;
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+type DetailRow = {
+  key: string;
+  label: string;
+  value: string;
+  color?: string;
+  highlight?: boolean;
+};
 
 type ReviewValues = { decision: ReviewDecision; reviewNote: string };
 
@@ -62,13 +90,151 @@ export function ReviewPaymentRequestForm({
   obligation: Obligation | null;
   onDone: () => Promise<void>;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const [saving, setSaving] = useState(false);
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
   const requested = Number(request.amount);
   const outstanding = Number(obligation?.outstandingAmount ?? 0);
   const paid = Number(obligation?.allocatedAmount ?? 0);
   const cannotApprove =
     !obligation || requested > outstanding || outstanding <= 0;
+
+  const success = toneColors(theme, "success").fg;
+  const memberName =
+    request.memberName ?? obligation?.memberName ?? tr(en.equb.member.member);
+  const amountRows: DetailRow[] = [
+    {
+      key: "total",
+      label: en.edir.contributions.obligationTotal,
+      value: obligation ? formatAmount(obligation.amount) : "-",
+    },
+    {
+      key: "paid",
+      label: en.edir.contributions.paidSoFar,
+      value: obligation ? formatAmount(paid) : "-",
+    },
+    {
+      key: "before",
+      label: en.edir.contributions.balanceBeforeApproval,
+      value: obligation ? formatAmount(outstanding) : "-",
+    },
+    {
+      key: "reported",
+      label: en.edir.contributions.amountReportedAsPaid,
+      value: formatAmount(requested),
+      highlight: true,
+    },
+    {
+      key: "after",
+      label: en.edir.contributions.balanceAfterApproval,
+      value: obligation
+        ? formatAmount(Math.max(0, outstanding - requested))
+        : "-",
+      color: success,
+    },
+  ];
+  const detailRows: DetailRow[] = [
+    {
+      key: "method",
+      label: en.edir.contributions.paymentMethod,
+      value: paymentMethodLabel(request.paymentMethod),
+    },
+    {
+      key: "date",
+      label: en.edir.contributions.datePaid,
+      value: formatDateTime(request.paidAt),
+    },
+    ...(request.externalReference
+      ? [
+          {
+            key: "reference",
+            label: en.common.reference,
+            value: request.externalReference,
+          },
+        ]
+      : []),
+    ...(request.memberNote
+      ? [
+          {
+            key: "note",
+            label: en.edir.contributions.memberNote,
+            value: request.memberNote,
+          },
+        ]
+      : []),
+  ];
+
+  function renderRows(rows: DetailRow[], footer?: ReactNode) {
+    return (
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        {rows.map((row, index) => {
+          const next = rows[index + 1];
+          const divider =
+            Boolean(footer) || index < rows.length - 1
+              ? !row.highlight && !next?.highlight
+              : false;
+          return (
+            <View
+              key={row.key}
+              style={[
+                styles.row,
+                row.highlight && [
+                  styles.highlightRow,
+                  { backgroundColor: colors.primaryContainer },
+                ],
+                divider && {
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.outline,
+                },
+              ]}
+            >
+              <Text
+                disableTranslation
+                style={[
+                  styles.rowLabel,
+                  {
+                    color: row.highlight
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                  },
+                  row.highlight && styles.highlightLabel,
+                ]}
+              >
+                {tr(row.label)}
+              </Text>
+              <Text
+                disableTranslation
+                style={[
+                  styles.rowValue,
+                  {
+                    color:
+                      row.color ??
+                      (row.highlight ? colors.primary : colors.onSurface),
+                  },
+                  row.highlight && styles.highlightValue,
+                ]}
+              >
+                {row.value}
+              </Text>
+            </View>
+          );
+        })}
+        {footer ? <View style={styles.cardFooter}>{footer}</View> : null}
+      </View>
+    );
+  }
 
   const fields: FieldConfig<ReviewValues>[] = [
     {
@@ -88,6 +254,42 @@ export function ReviewPaymentRequestForm({
       },
     },
   ];
+
+  function confirmReview(values: ReviewValues) {
+    if (saving) return;
+    const approving = values.decision === "APPROVED";
+    const options = { name: memberName, amount: formatAmount(requested) };
+    openConfirmationModal({
+      title: tr(
+        approving
+          ? en.edir.contributions.confirmApprovePaymentTitle
+          : en.edir.contributions.confirmRejectPaymentTitle,
+      ),
+      content: i18n.t(
+        translateKey(
+          approving
+            ? en.edir.contributions.confirmApprovePaymentMessage
+            : en.edir.contributions.confirmRejectPaymentMessage,
+        ),
+        options,
+      ),
+      okButtonText: tr(
+        approving
+          ? en.edir.contributions.approve
+          : en.edir.contributions.reject,
+      ),
+      cancelButtonText: tr(en.common.cancel),
+      onOk: () => void save(values),
+      onCancel: () => {},
+    });
+    openModal({
+      ...defaultModalProps,
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+      header: { show: false, showCloseIcon: false },
+    });
+  }
 
   async function save(values: ReviewValues) {
     const parsed = EdirValidation.PaymentRequestReview.safeParse({
@@ -115,7 +317,40 @@ export function ReviewPaymentRequestForm({
 
   return (
     <FormWrapper<ReviewValues>
-      headerTitle={translateKey(en.edir.contributions.reviewPaymentRequest)}
+      backInHeader
+      headerTitle={
+        <View style={styles.headerRow}>
+          <View
+            style={[
+              styles.avatar,
+              { backgroundColor: colors.primaryContainer },
+            ]}
+          >
+            <Text
+              disableTranslation
+              style={[styles.avatarText, { color: colors.primary }]}
+            >
+              {initials(memberName)}
+            </Text>
+          </View>
+          <View style={styles.memberCopy}>
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.memberName, { color: colors.onPrimary }]}
+            >
+              {memberName}
+            </Text>
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.caption, { color: colors.onPrimary }]}
+            >
+              {`${tr(en.edir.contributions.submitted)} ${formatDateTime(request.submittedAt)}`}
+            </Text>
+          </View>
+        </View>
+      }
       defaultValues={{
         decision: cannotApprove ? "REJECTED" : "APPROVED",
         reviewNote: "",
@@ -125,107 +360,82 @@ export function ReviewPaymentRequestForm({
       buttonTitle={translateKey(en.edir.contributions.submitReview)}
       loading={saving}
       disabled={saving}
-      onSubmit={(values) => void save(values)}
+      onSubmit={confirmReview}
       onSuccess={() => {}}
       onError={() => {}}
       topElement={
-        <View style={{ gap: 12 }}>
-          <View
-            style={{
-              borderRadius: 12,
-              padding: 12,
-              gap: 2,
-              backgroundColor: colors.surfaceVariant,
-            }}
-          >
-            <Text
-              disableTranslation
-              style={{
-                color: colors.onSurface,
-                fontFamily: "PlusJakartaSansSemiBold",
-                fontSize: scale(13),
-              }}
-            >
-              {request.memberName ??
-                obligation?.memberName ??
-                translateKey(en.equb.member.member)}
-              {request.memberNumber ? ` · #${request.memberNumber}` : ""}
-            </Text>
-            <Text
-              disableTranslation
-              style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-            >
-              {translateKey(
-                en.edir.contributions.submitted,
-                "edir.contributions.submitted",
-              )}{" "}
-              {formatDate(request.submittedAt)}
-            </Text>
-          </View>
-          <View>
-            <InfoRow
-              label={translateKey(en.edir.contributions.obligationTotal)}
-              value={obligation ? formatEtb(obligation.amount) : "Unavailable"}
-            />
-            <InfoRow
-              label={translateKey(en.edir.contributions.paidSoFar)}
-              value={obligation ? formatEtb(paid) : "-"}
-            />
-            <InfoRow
-              label={translateKey(en.edir.contributions.balanceBeforeApproval)}
-              value={obligation ? formatEtb(outstanding) : "-"}
-            />
-            <InfoRow
-              label={translateKey(en.edir.contributions.amountReportedAsPaid)}
-              value={formatEtb(requested)}
-            />
-            <InfoRow
-              label={translateKey(en.edir.contributions.balanceAfterApproval)}
-              value={
-                obligation
-                  ? formatEtb(Math.max(0, outstanding - requested))
-                  : "-"
-              }
-            />
-            <InfoRow
-              label={translateKey(en.edir.contributions.paymentMethod)}
-              value={paymentMethodLabel(request.paymentMethod)}
-            />
-            <InfoRow
-              label={translateKey(en.edir.contributions.datePaid)}
-              value={formatDate(request.paidAt)}
-            />
-            {request.externalReference ? (
-              <InfoRow
-                label={translateKey(en.common.reference)}
-                value={request.externalReference}
+        <View style={styles.top}>
+          {renderRows(amountRows)}
+          {renderRows(
+            detailRows,
+            request.evidenceFileId ? (
+              <EvidencePreview
+                tenantId={scope.tenantId}
+                fileId={request.evidenceFileId}
+                filename={request.evidenceFilename}
+                variant="box"
               />
-            ) : null}
-            {request.memberNote ? (
-              <InfoRow
-                label={translateKey(en.edir.contributions.memberNote)}
-                value={request.memberNote}
-              />
-            ) : null}
-          </View>
-          {request.evidenceFileId ? (
-            <EvidencePreview
-              tenantId={scope.tenantId}
-              fileId={request.evidenceFileId}
-              filename={request.evidenceFilename}
-            />
-          ) : null}
+            ) : null,
+          )}
+
           {cannotApprove ? (
-            <Text style={{ color: colors.error, fontSize: scale(12) }}>
-              {translateKey(
+            <Banner
+              tone="danger"
+              message={tr(
                 en.edir.contributions
                   .theReportedPaymentIsGreaterThanTheCurrentRemainingBalanceDoNotApproveItRejectTheRequestOrResolveTheRecordedBalanceFirst,
               )}
-            </Text>
+            />
           ) : null}
         </View>
       }
-      bottomElement={<View style={{ height: 24 }} />}
+      bottomElement={<View style={{ height: 12 }} />}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  top: { gap: 10, marginBottom: 10 },
+  card: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    overflow: "hidden",
+  },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: scale(11.5), fontFamily: "PlusJakartaSansBold" },
+  memberCopy: { flexShrink: 1, minWidth: 0, gap: 1 },
+  memberName: { fontSize: scale(15), fontFamily: "PlusJakartaSansBold" },
+  caption: { fontSize: scale(10.5), opacity: 0.85 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 9,
+    borderStyle: "dashed",
+  },
+  highlightRow: {
+    marginHorizontal: -14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  rowLabel: { fontSize: scale(11.5) },
+  highlightLabel: { fontFamily: "PlusJakartaSansSemiBold" },
+  rowValue: {
+    flexShrink: 1,
+    textAlign: "right",
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  highlightValue: { fontSize: scale(14.5), fontFamily: "PlusJakartaSansBold" },
+  cardFooter: { paddingTop: 10, paddingBottom: 10 },
+});

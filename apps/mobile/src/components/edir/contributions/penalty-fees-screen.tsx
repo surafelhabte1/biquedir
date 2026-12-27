@@ -1,30 +1,19 @@
+import { router } from "expo-router";
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import { Index as Loading } from "@/src/components/common/loading";
-import {
-  Index as ContextMenu,
-  type MenuItemtype,
-} from "@/src/components/common/menu";
+import { Chips } from "@/src/components/ui/design-kit";
+import i18n from "@/i18n";
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
-import { MoreVertical, PlusCircle } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
-import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
-import { AddPenaltyFeeForm } from "./add-penalty-fee-form";
-import {
-  useContributions,
-  useInvalidateContributions,
-  type ContributionScope,
-} from "./contribution-data";
+import { useContributions, type ContributionScope } from "./contribution-data";
 import { usePenaltyFeeDraftStore } from "./penalty-fee-draft.store";
 import { openPenaltyFeeCategory } from "./contribution-routes";
-import { openPenaltyMemberSelectionSheet } from "./penalty-member-selection-screen";
 import { PenaltyCategoryCard } from "./penalty-category-card";
 import {
   categoryTotals,
   customTypeFor,
-  localDate,
   obligationTypeName,
   penaltyFeeTypeOptions,
   type PenaltyFeeCategory,
@@ -46,91 +35,46 @@ type CategoryItem = {
 export function PenaltyFeesScreen({
   scope,
   actions,
+  active = true,
+  registerAddAction,
 }: {
   scope: ContributionScope;
   actions: AvailableActions | null;
+  /** Whether this tab is the one showing. */
+  active?: boolean;
+  /** Registers "Add penalty fee" with the workspace header. */
+  registerAddAction?: (onPress?: () => void) => void;
 }) {
-  const { colors } = useTheme();
   const canRead =
     Boolean(scope.workspaceId) && actions?.readContributions === true;
   const canRecord = actions?.recordContributions === true;
   const contributions = useContributions(scope, canRead);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const closeBottomSheet = useBottomSheetStore(
-    (state) => state.closeBottomSheet,
-  );
-  const invalidate = useInvalidateContributions(scope);
-  const setDraft = usePenaltyFeeDraftStore((state) => state.setDraft);
-  const setMembershipIds = usePenaltyFeeDraftStore(
-    (state) => state.setMembershipIds,
-  );
+  const [typeFilter, setTypeFilter] = useState("ALL");
   const clearDraft = usePenaltyFeeDraftStore((state) => state.clearDraft);
   const { penaltyCategories, pending, customObligationAmounts, members } =
     contributions.index;
 
-  function presentMemberSelection() {
-    const draft = usePenaltyFeeDraftStore.getState().draft;
-    if (!draft) return;
-    openPenaltyMemberSelectionSheet({
-      members,
-      selectedMembershipIds: draft.membershipIds,
-      onConfirm: (membershipIds) => {
-        setMembershipIds(membershipIds);
-        presentAddForm();
-      },
-      onCancel: presentAddForm,
-      onClose: clearDraft,
-    });
-  }
-
-  function presentAddForm() {
-    const draft = usePenaltyFeeDraftStore.getState().draft;
-    if (!draft) return;
-    openBottomSheet({
-      title: translateKey(en.edir.contributions.addPenaltyFee),
-      snapPoints: ["85%"],
-      scrollableContent: true,
-      children: (
-        <AddPenaltyFeeForm
-          scope={scope}
-          members={members}
-          obligationAmounts={contributions.index.obligationAmounts}
-          customObligationAmounts={customObligationAmounts}
-          initialValues={{
-            type: draft.type,
-            amount: draft.amount,
-            reason: draft.reason,
-            dueDate: draft.dueDate,
-          }}
-          bottomSheetMode
-          onSelectMembers={presentMemberSelection}
-          onDone={async () => {
-            await invalidate();
-            closeBottomSheet();
-          }}
-        />
-      ),
-      onClose: clearDraft,
-      containerStyle: {
-        header: { paddingHorizontal: 10 },
-        body: { paddingHorizontal: 10 },
-      },
-    });
-  }
-
   function openAddForm() {
     if (!canRecord || members.length === 0) return;
-    setDraft({
-      type: "PENALTY",
-      amount: "",
-      reason: "",
-      dueDate: localDate(),
-      membershipIds: members.map((member) => member.membershipId),
-    });
-    presentAddForm();
+    // Start from a fresh draft; the form seeds it with every member selected.
+    clearDraft();
+    router.push("/edir/contributions/add-penalty-fee");
   }
+
+  // Header action: registered while this tab shows; the ref keeps the
+  // registered callback stable across renders.
+  const openAddFormRef = useRef(openAddForm);
+  openAddFormRef.current = openAddForm;
+  const canAdd = canRecord && members.length > 0;
+  useEffect(() => {
+    if (!registerAddAction) return;
+    registerAddAction(
+      active && canAdd ? () => openAddFormRef.current() : undefined,
+    );
+    return () => registerAddAction(undefined);
+  }, [active, canAdd, registerAddAction]);
 
   const items = useMemo<CategoryItem[]>(
     () =>
@@ -172,16 +116,29 @@ export function PenaltyFeesScreen({
     [customObligationAmounts],
   );
 
-  const actionItems: MenuItemtype[] = canRecord
-    ? [
-        {
-          title: translateKey(en.edir.addPenaltyFee),
-          value: "add-penalty-fee",
-          leadingIcon: <PlusCircle size={18} color={colors.onSurfaceVariant} />,
-          onPress: openAddForm,
-        },
-      ]
-    : [];
+  // Only offer chips for fee types that actually have records.
+  const typeChips = useMemo(
+    () => [
+      {
+        value: "ALL",
+        label: i18n.t(translateKey(en.edir.contributions.allTypes)),
+      },
+      ...typeOptions
+        .filter((option) =>
+          items.some((item) => matchesType(item, option.value)),
+        )
+        .map((option) => ({
+          value: option.value,
+          label: i18n.t(option.label),
+        })),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, typeOptions],
+  );
+  const visibleItems =
+    typeFilter === "ALL"
+      ? items
+      : items.filter((item) => matchesType(item, typeFilter));
 
   function matchesType(item: CategoryItem, value: string) {
     if (value.startsWith("CUSTOM:")) {
@@ -228,8 +185,8 @@ export function PenaltyFeesScreen({
   return (
     <View style={styles.screen}>
       <SearchableFilterListScreen<CategoryItem>
-        items={items}
-        totalCount={items.length}
+        items={visibleItems}
+        totalCount={visibleItems.length}
         page={page}
         pageSize={pageSize}
         onPageChange={setPage}
@@ -249,21 +206,19 @@ export function PenaltyFeesScreen({
             .searchByTypeReasonOrMemberOrOpenFiltersToChooseAType,
         )}
         searchPromptIcon="search"
-        filterLabel={translateKey(en.edir.penaltyFeeType)}
-        filterSheetTitle={translateKey(en.edir.filterByPenaltyFeeType)}
-        filterOptions={typeOptions}
-        allFilterValue="ALL"
-        allFilterLabel={translateKey(en.edir.allPenaltyFeeTypes)}
-        collapsible
-        headerActions={
-          actionItems.length ? (
-            <ContextMenu
-              items={actionItems}
-              headerTitle={translateKey(en.edir.penaltyFees)}
-              disabled={contributions.isLoading || members.length === 0}
-              icon={<MoreVertical size={20} color={colors.onSurfaceVariant} />}
-              style={{ width: 40, height: 40, alignItems: "center" }}
-              showCloseIcon={true}
+        collapsible={false}
+        compactToolbar
+        hideCountSummary
+        itemGap={6}
+        toolbarActions={
+          typeChips.length > 2 ? (
+            <Chips
+              options={typeChips}
+              value={typeFilter}
+              onChange={(value) => {
+                setTypeFilter(value);
+                setPage(1);
+              }}
             />
           ) : null
         }

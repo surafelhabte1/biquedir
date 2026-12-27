@@ -53,8 +53,7 @@ export default function AddObligationMembersRoute() {
           );
         }
         const openMemberSelection = () => {
-          const draft =
-            usePenaltyFeeDraftStore.getState().existingFeeDraft;
+          const draft = usePenaltyFeeDraftStore.getState().existingFeeDraft;
           const assignedIds = new Set(
             category.members.map((member) => member.membershipId),
           );
@@ -63,9 +62,7 @@ export default function AddObligationMembersRoute() {
               (member) => !assignedIds.has(member.membershipId),
             ),
             selectedMembershipIds:
-              draft?.batchId === category.batchId
-                ? draft.membershipIds
-                : [],
+              draft?.batchId === category.batchId ? draft.membershipIds : [],
             onConfirm: (membershipIds) => {
               setExistingFeeMembershipIds(membershipIds);
               closeBottomSheet();
@@ -78,6 +75,9 @@ export default function AddObligationMembersRoute() {
             scope={context.scope}
             category={category}
             activeMembers={context.contributions.index.members}
+            customObligationAmounts={
+              context.contributions.index.customObligationAmounts
+            }
             onSelectMembers={openMemberSelection}
             onDone={async () => router.back()}
           />

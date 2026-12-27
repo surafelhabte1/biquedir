@@ -11,6 +11,7 @@ export default function MemberObligationRoute() {
   return (
     <MemberContributionRouteShell
       title={translateKey(en.edir.contributions.paymentDetails)}
+      formHeader
     >
       {(context) => (
         <MemberObligationDetailScreen

@@ -1,260 +1,217 @@
-import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { CalendarDays, X } from "lucide-react-native";
-import { useTheme } from "react-native-paper";
-import { Text } from "@/src/components/ui/text";
-import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { statusColors as lightStatusColors } from "@/src/themes/light-theme";
-import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
 import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { CalendarDays, Check, SlidersHorizontal, X } from "lucide-react-native";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
+import { Text } from "@/src/components/ui/text";
+import {
+  Chips,
+  IconTile,
+  Pill,
+  type Tone,
+} from "@/src/components/ui/design-kit";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import {
+  defaultModalProps,
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
 import { useMemberContributionScheduleStore } from "@/src/store/member-contribution-schedule.store";
-import { ContributionTabs, type ContributionTab } from "./contribution-tabs";
+import type { ContributionTab } from "./contribution-tabs";
 import type { MemberContributionRouteContext } from "./member-contribution-route-shell";
-import { MemberContributionRow } from "./member-contribution-row";
 import {
-  formatDate,
-  formatEtb,
   matchesPaymentStatusFilter,
   pendingRequestsByObligation,
   paymentStatusFor,
-  paymentStatusOptions,
   type Obligation,
   type PaymentStatus,
 } from "./types";
 import { openMemberContributionObligation } from "./contribution-routes";
+import {
+  amount,
+  feeTitle,
+  feeVisual,
+  isCancelled,
+  longDate,
+  paidOf,
+  periodTitle,
+  shortDate,
+  statusVisual,
+} from "./member-obligation-ui";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import { SearchBox, SegmentTabs } from "../meeting/meeting-ui";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import i18n from "@/i18n";
 
-type MemberObligationItem = {
-  id: string;
-  name: string;
-  status: PaymentStatus;
-  searchText: string;
-  obligation: Obligation;
-};
+const tr = (key: string, opts?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), opts);
 
-function ContributionScheduleCards({
-  schedules,
-  onDismiss,
+type StatusFilter =
+  "ALL" | "UNPAID" | "PENDING" | "PARTIAL" | "OVERDUE" | "PAID";
+
+function SummaryCard({
+  label,
+  value,
+  color,
 }: {
-  schedules: MemberContributionRouteContext["data"]["schedules"];
-  onDismiss: (workspaceId: string) => void;
+  label: string;
+  value: number;
+  color: string;
 }) {
-  const { colors, dark } = useTheme();
-  const warning = (dark ? darkStatusColors : lightStatusColors).warning;
-  const upcomingSchedules = schedules.filter(
-    (schedule) => schedule.nextContributionDate,
-  );
-  if (!upcomingSchedules.length) return null;
-
+  const { colors } = useTheme();
   return (
-    <View style={styles.scheduleCards}>
-      {upcomingSchedules.map((schedule) => (
-        <View
-          key={schedule.workspaceId}
-          style={[
-            styles.scheduleCard,
-            {
-              backgroundColor: `${warning.bgColor}33`,
-              borderColor: warning.bgColor,
-            },
-          ]}
-        >
-          <View style={styles.scheduleHeading}>
-            <CalendarDays size={18} color={warning.textColor} />
-            <View style={styles.scheduleTitle}>
-              <Text
-                disableTranslation
-                variant="labelLarge"
-                style={{ color: warning.textColor }}
-              >
-                {i18n.t(
-                  translateKey(en.edir.contributions.contributionSchedule),
-                )}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={i18n.t(translateKey(en.common.close))}
-              hitSlop={8}
-              onPress={() => onDismiss(schedule.workspaceId)}
-              style={styles.dismissButton}
-            >
-              <X size={18} color={warning.textColor} />
-            </Pressable>
-          </View>
-          <View style={styles.scheduleValues}>
-            <View style={styles.scheduleMetric}>
-              <Text
-                disableTranslation
-                variant="labelSmall"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {i18n.t(translateKey(en.edir.memberOverview.nextDueDate))}
-              </Text>
-              <Text
-                disableTranslation
-                variant="bodyMedium"
-                style={{
-                  color: colors.onSurface,
-                  fontFamily: "PlusJakartaSansSemiBold",
-                }}
-              >
-                {formatDate(schedule.nextContributionDate)}
-              </Text>
-            </View>
-            <View style={styles.scheduleMetric}>
-              <Text
-                disableTranslation
-                variant="labelSmall"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {i18n.t(translateKey(en.edir.contributions.amountEtb))}
-              </Text>
-              <Text
-                disableTranslation
-                variant="bodyMedium"
-                style={{
-                  color: colors.onSurface,
-                  fontFamily: "PlusJakartaSansSemiBold",
-                }}
-              >
-                {formatEtb(schedule.amount)}
-              </Text>
-            </View>
-          </View>
-        </View>
-      ))}
+    <View
+      style={[
+        styles.summary,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <Text
+        disableTranslation
+        style={[styles.summaryLabel, { color: colors.onSurfaceVariant }]}
+      >
+        {label}
+      </Text>
+      <Text disableTranslation style={[styles.summaryValue, { color }]}>
+        {`${amount(value)} ETB`}
+      </Text>
     </View>
   );
 }
 
-function MemberObligationList({
-  obligations,
-  pending,
-  tab,
-  loading,
-  refreshing,
-  onRefresh,
+function ScheduleCard({
+  dueDate,
+  value,
+  onDismiss,
 }: {
-  obligations: Obligation[];
-  pending: ReturnType<typeof pendingRequestsByObligation>;
-  tab: ContributionTab;
-  loading: boolean;
-  refreshing: boolean;
-  onRefresh: () => void;
+  dueDate: string | null;
+  value: string;
+  onDismiss: () => void;
 }) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const isContributionsTab = tab === "contributions";
-  const items = useMemo<MemberObligationItem[]>(
-    () =>
-      obligations.map((obligation) => ({
-        id: obligation.obligationId,
-        name: obligation.memberName,
-        status: paymentStatusFor(obligation, pending),
-        searchText: [
-          obligation.memberName,
-          obligation.memberNumber,
-          obligation.workspaceName,
-          obligation.reason,
-          obligation.dueDate,
-        ]
-          .filter(Boolean)
-          .join(" "),
-        obligation,
-      })),
-    [obligations, pending],
-  );
-
+  const { colors } = useTheme();
+  const muted = { color: colors.onPrimary, opacity: 0.82 };
   return (
-    <SearchableFilterListScreen<MemberObligationItem>
-      items={items}
-      totalCount={items.length}
-      page={page}
-      pageSize={pageSize}
-      onPageChange={setPage}
-      onPageSizeChange={(size) => {
-        setPageSize(size);
-        setPage(1);
-      }}
-      defaultPageSize={10}
-      clientSidePagination
-      collapsible={true}
-      loading={loading}
-      searchLoadingMessage={i18n.t(
-        translateKey(en.edir.contributions.loadingContributions),
-      )}
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-      title={
-        isContributionsTab
-          ? i18n.t(translateKey(en.edir.contributions.myContributions))
-          : i18n.t(translateKey(en.edir.contributions.myPenaltyFees))
-      }
-      itemLabel={i18n.t(
-        translateKey(
-          isContributionsTab
-            ? en.edir.contributions.contributions
-            : en.edir.contributions.penaltyFees,
-        ),
-      )}
-      searchPlaceholder={i18n.t(
-        translateKey(en.edir.contributions.searchMyContributions),
-      )}
-      searchAccessibilityLabel={i18n.t(
-        translateKey(en.edir.contributions.searchMyContributions),
-      )}
-      filterLabel={i18n.t(translateKey(en.edir.contributions.paymentStatus))}
-      filterSheetTitle={i18n.t(
-        translateKey(en.edir.contributions.filterByPaymentStatus),
-      )}
-      filterOptions={paymentStatusOptions}
-      allFilterValue="ALL"
-      allFilterLabel={i18n.t(translateKey(en.edir.contributions.allStatuses))}
-      emptyTitle={
-        isContributionsTab
-          ? i18n.t(translateKey(en.edir.contributions.noMemberContributions))
-          : i18n.t(translateKey(en.edir.contributions.noMemberPenaltyFees))
-      }
-      emptyMessage={
-        isContributionsTab
-          ? i18n.t(
-              translateKey(
-                en.edir.contributions.noMemberContributionsDescription,
-              ),
-            )
-          : i18n.t(
-              translateKey(
-                en.edir.contributions.noMemberPenaltyFeesDescription,
-              ),
-            )
-      }
-      noResultsMessage={i18n.t(
-        translateKey(
-          isContributionsTab
-            ? en.edir.contributions.noMemberContributionsMatch
-            : en.edir.contributions.noMemberPenaltyFeesMatch,
-        ),
-      )}
-      matchesFilter={(item, value) =>
-        matchesPaymentStatusFilter(item.obligation, value, pending)
-      }
-      searchTextForItem={(item) => item.searchText}
-      renderItem={(item) => (
-        <MemberContributionRow
-          obligation={item.obligation}
-          status={item.status}
-          onPress={() => openMemberContributionObligation(item.id)}
-        />
-      )}
-    />
+    <View style={[styles.schedule, { backgroundColor: colors.primary }]}>
+      <View style={styles.scheduleCircle} />
+      <View style={styles.scheduleHead}>
+        <Text disableTranslation style={[styles.scheduleEyebrow, muted]}>
+          {tr(en.edir.contributions.contributionSchedule).toUpperCase()}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr(en.common.close)}
+          hitSlop={8}
+          onPress={onDismiss}
+        >
+          <X size={18} color={colors.onPrimary} />
+        </Pressable>
+      </View>
+      <View style={styles.scheduleValues}>
+        <View>
+          <Text disableTranslation style={[styles.scheduleLabel, muted]}>
+            {tr(en.edir.contributions.nextDueDate)}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.scheduleValue, { color: colors.onPrimary }]}
+          >
+            {longDate(dueDate)}
+          </Text>
+        </View>
+        <View style={styles.scheduleRight}>
+          <Text disableTranslation style={[styles.scheduleLabel, muted]}>
+            {tr(en.edir.contributions.scheduleAmount)}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.scheduleValue, { color: colors.onPrimary }]}
+          >
+            {`${amount(value)} ETB`}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function ObligationRow({
+  obligation,
+  status,
+  isContribution,
+  divider,
+}: {
+  obligation: Obligation;
+  status: PaymentStatus;
+  isContribution: boolean;
+  divider: boolean;
+}) {
+  const { colors } = useTheme();
+  const visual = statusVisual(obligation, status);
+  const fee = isContribution ? null : feeVisual(obligation);
+  const date = shortDate(obligation.dueDate);
+  const subtitle = !isContribution
+    ? tr(en.edir.contributions.dueAmount, {
+        date,
+        amount: amount(obligation.amount),
+      })
+    : status === "PAID"
+      ? tr(en.edir.contributions.duePaid, { date })
+      : status === "PENDING"
+        ? tr(en.edir.contributions.dueInReview, { date })
+        : tr(en.edir.contributions.dueLeft, {
+            date,
+            amount: amount(obligation.outstandingAmount),
+          });
+  const title = isContribution ? periodTitle(obligation) : feeTitle(obligation);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${visual.label}`}
+      onPress={() => openMemberContributionObligation(obligation.obligationId)}
+      android_ripple={{ color: colors.surfaceVariant }}
+      style={[
+        styles.row,
+        divider
+          ? {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: colors.outlineVariant,
+            }
+          : null,
+      ]}
+    >
+      <IconTile
+        icon={fee?.icon ?? CalendarDays}
+        tone={fee?.tone ?? visual.tone}
+        size={34}
+      />
+      <View style={styles.rowCopy}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.rowTitle, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.rowSub, { color: colors.onSurfaceVariant }]}
+        >
+          {subtitle}
+        </Text>
+      </View>
+      <View style={styles.trailing}>
+        <Pill label={visual.label} tone={visual.tone} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -263,6 +220,7 @@ export function MemberContributionsHomeScreen({
 }: {
   context: MemberContributionRouteContext;
 }) {
+  const { colors, dark } = useTheme();
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
   );
@@ -281,120 +239,367 @@ export function MemberContributionsHomeScreen({
   const [tab, setTab] = useState<ContributionTab>(
     requestedTab ?? "contributions",
   );
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("ALL");
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
   }, [requestedTab]);
 
-  const contributions = useMemo(
-    () =>
-      context.data.obligations.filter(
-        (obligation) => obligation.type === "REGULAR_CONTRIBUTION",
-      ),
-    [context.data.obligations],
+  const isContributions = tab === "contributions";
+  const pending = useMemo(
+    () => pendingRequestsByObligation(context.data.paymentRequests),
+    [context.data.paymentRequests],
   );
-  const penaltyFees = useMemo(
+  const obligations = useMemo(
     () =>
-      context.data.obligations.filter(
-        (obligation) => obligation.type !== "REGULAR_CONTRIBUTION",
-      ),
-    [context.data.obligations],
+      context.data.obligations
+        .filter((obligation) =>
+          isContributions
+            ? obligation.type === "REGULAR_CONTRIBUTION"
+            : obligation.type !== "REGULAR_CONTRIBUTION",
+        )
+        .sort((a, b) => b.dueDate.localeCompare(a.dueDate)),
+    [context.data.obligations, isContributions],
   );
-  const pending = useMemo(() => {
-    return pendingRequestsByObligation(context.data.paymentRequests);
-  }, [context.data.paymentRequests]);
+  const term = search.trim().toLocaleLowerCase();
+  const visible = obligations.filter((obligation) => {
+    if (status !== "ALL" && isCancelled(obligation)) return false;
+    if (
+      status !== "ALL" &&
+      !matchesPaymentStatusFilter(obligation, status, pending)
+    )
+      return false;
+    if (!term) return true;
+    return [
+      obligation.workspaceName,
+      obligation.reason,
+      obligation.dueDate,
+      shortDate(obligation.dueDate),
+      isContributions ? periodTitle(obligation) : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(term);
+  });
+  const year = String(new Date().getFullYear());
+  const unpaidFees = obligations.filter(
+    (obligation) =>
+      !isCancelled(obligation) && Number(obligation.outstandingAmount) > 0,
+  );
+  const paidThisYear = obligations.filter(
+    (obligation) =>
+      paidOf(obligation) > 0 && obligation.dueDate.startsWith(year),
+  );
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  const schedules = context.data.schedules.filter(
+    (schedule) =>
+      schedule.nextContributionDate &&
+      !dismissedScheduleKeys.includes(
+        `${context.tenantId}:${schedule.workspaceId}`,
+      ),
+  );
 
   function confirmDismissSchedule(workspaceId: string) {
     openConfirmationModal({
-      title: i18n.t(translateKey(en.common.confirmation)),
-      content: i18n.t(
-        translateKey(en.edir.contributions.hideScheduleCardConfirmation),
-      ),
-      okButtonText: i18n.t(translateKey(en.common.hide)),
-      cancelButtonText: i18n.t(translateKey(en.common.cancel)),
+      title: tr(en.common.confirmation),
+      content: tr(en.edir.contributions.hideScheduleCardConfirmation),
+      okButtonText: tr(en.common.hide),
+      cancelButtonText: tr(en.common.cancel),
       onOk: () => dismissSchedule(`${context.tenantId}:${workspaceId}`),
       onCancel: () => {},
     });
     openModal({
+      ...defaultModalProps,
       content: <ConfirmationModal />,
       showLoadingSpin: false,
       widthPercent: 90,
     });
   }
 
+  const statusOptions: { value: StatusFilter; label: string }[] = [
+    { value: "ALL", label: tr(en.edir.contributions.allStatuses) },
+    { value: "UNPAID", label: tr(en.edir.contributions.unpaid) },
+    { value: "PENDING", label: tr(en.edir.contributions.inReview) },
+    { value: "PARTIAL", label: tr(en.edir.contributions.partial) },
+    { value: "OVERDUE", label: tr(en.edir.contributions.overdue) },
+    { value: "PAID", label: tr(en.edir.contributions.paid3) },
+  ];
+
+  const openStatusFilter = () =>
+    openBottomSheet({
+      title: tr(en.edir.contributions.filterByStatus),
+      snapPoints: "auto",
+      fitToContents: true,
+      scrollableContent: false,
+      containerStyle: {
+        header: { paddingHorizontal: 0 },
+        body: { paddingHorizontal: 20 },
+      },
+      children: (
+        <View style={styles.sheet}>
+          {statusOptions.map((option) => {
+            const selected = option.value === status;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  setStatus(option.value);
+                  closeBottomSheet();
+                }}
+                style={[
+                  styles.sheetRow,
+                  { borderBottomColor: colors.outlineVariant },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.sheetText,
+                    { color: selected ? colors.primary : colors.onSurface },
+                  ]}
+                >
+                  {option.label}
+                </Text>
+                {selected ? <Check size={18} color={colors.primary} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ),
+    });
+
   return (
-    <View style={{ flex: 1 }}>
-      <ContributionTabs
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={context.refreshing}
+          onRefresh={context.onRefresh}
+          tintColor={colors.primary}
+        />
+      }
+    >
+      <SegmentTabs
         value={tab}
-        onChange={setTab}
-        contributions={
-          <View style={{ flex: 1 }}>
-            <ContributionScheduleCards
-              schedules={context.data.schedules.filter(
-                (schedule) =>
-                  !dismissedScheduleKeys.includes(
-                    `${context.tenantId}:${schedule.workspaceId}`,
-                  ),
-              )}
-              onDismiss={confirmDismissSchedule}
+        onChange={(next) => {
+          setTab(next);
+          setStatus("ALL");
+        }}
+        options={[
+          {
+            value: "contributions",
+            label: tr(en.edir.contributions.myContributions),
+          },
+          {
+            value: "penalty-fees",
+            label: tr(en.edir.contributions.myPenaltyFees),
+          },
+        ]}
+      />
+      {isContributions
+        ? schedules.map((schedule) => (
+            <ScheduleCard
+              key={schedule.workspaceId}
+              dueDate={schedule.nextContributionDate}
+              value={schedule.amount}
+              onDismiss={() => confirmDismissSchedule(schedule.workspaceId)}
             />
-            <MemberObligationList
-              obligations={contributions}
-              pending={pending}
-              tab="contributions"
-              loading={context.loading}
-              refreshing={context.refreshing}
-              onRefresh={context.onRefresh}
+          ))
+        : null}
+      {isContributions ? (
+        <>
+          <SearchBox
+            value={search}
+            onChangeText={setSearch}
+            placeholder={tr(en.edir.contributions.searchByEdirOrDueDate)}
+          />
+          <Chips options={statusOptions} value={status} onChange={setStatus} />
+        </>
+      ) : (
+        <>
+          <View style={styles.summaries}>
+            <SummaryCard
+              label={tr(en.edir.contributions.unpaidLabel)}
+              value={unpaidFees.reduce(
+                (sum, item) => sum + (Number(item.outstandingAmount) || 0),
+                0,
+              )}
+              color={colors.error}
+            />
+            <SummaryCard
+              label={tr(en.edir.contributions.paidThisYear)}
+              value={paidThisYear.reduce((sum, item) => sum + paidOf(item), 0)}
+              color={dark ? "#81C995" : "#1E7A3C"}
             />
           </View>
-        }
-        penaltyFees={
-          <MemberObligationList
-            obligations={penaltyFees}
-            pending={pending}
-            tab="penalty-fees"
-            loading={context.loading}
-            refreshing={context.refreshing}
-            onRefresh={context.onRefresh}
-          />
-        }
-      />
-    </View>
+          <View style={styles.searchRow}>
+            <SearchBox
+              value={search}
+              onChangeText={setSearch}
+              placeholder={tr(en.edir.contributions.searchPenaltyFees)}
+              style={styles.searchFlex}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr(en.edir.contributions.filterByStatus)}
+              onPress={openStatusFilter}
+              style={[
+                styles.filterButton,
+                {
+                  backgroundColor:
+                    status === "ALL" ? colors.surface : colors.primary,
+                  borderColor:
+                    status === "ALL" ? colors.outlineVariant : colors.primary,
+                },
+              ]}
+            >
+              <SlidersHorizontal
+                size={18}
+                color={status === "ALL" ? colors.onSurface : colors.onPrimary}
+              />
+            </Pressable>
+          </View>
+        </>
+      )}
+      {visible.length ? (
+        <View
+          style={[
+            styles.list,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.outlineVariant,
+            },
+          ]}
+        >
+          {visible.map((obligation, index) => (
+            <ObligationRow
+              key={obligation.obligationId}
+              obligation={obligation}
+              status={paymentStatusFor(obligation, pending)}
+              isContribution={isContributions}
+              divider={index > 0}
+            />
+          ))}
+        </View>
+      ) : null}
+      {visible.length && !isContributions ? (
+        <Text
+          disableTranslation
+          style={[styles.footerNote, { color: colors.onSurfaceVariant }]}
+        >
+          {tr(en.edir.contributions.penaltyFeesFooter)}
+        </Text>
+      ) : null}
+      {visible.length ? null : (
+        <View style={styles.empty}>
+          <Text
+            disableTranslation
+            style={[styles.emptyText, { color: colors.onSurfaceVariant }]}
+          >
+            {term || status !== "ALL"
+              ? tr(
+                  isContributions
+                    ? en.edir.contributions.noMemberContributionsMatch
+                    : en.edir.contributions.noMemberPenaltyFeesMatch,
+                )
+              : tr(
+                  isContributions
+                    ? en.edir.contributions.noMemberContributions
+                    : en.edir.contributions.noMemberPenaltyFees,
+                )}
+          </Text>
+        </View>
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  scheduleCards: {
-    width: "100%",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 8,
+  content: { padding: 12, paddingBottom: 24, gap: 10 },
+  schedule: {
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+    overflow: "hidden",
   },
-  scheduleCard: {
-    width: "100%",
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    gap: 8,
+  scheduleCircle: {
+    position: "absolute",
+    right: -40,
+    top: -30,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
-  scheduleHeading: {
+  scheduleHead: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    justifyContent: "space-between",
   },
-  dismissButton: {
-    padding: 4,
-  },
-  scheduleTitle: {
-    flex: 1,
-    gap: 1,
+  scheduleEyebrow: {
+    fontSize: scale(10),
+    fontFamily: "PlusJakartaSansBold",
+    letterSpacing: 0.8,
   },
   scheduleValues: {
     flexDirection: "row",
-    gap: 12,
+    justifyContent: "space-between",
+    alignItems: "flex-end",
   },
-  scheduleMetric: {
+  scheduleRight: { alignItems: "flex-end" },
+  scheduleLabel: { fontSize: scale(10.5) },
+  scheduleValue: { fontSize: scale(18), fontFamily: "PlusJakartaSansBold" },
+  list: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  rowCopy: { flex: 1, minWidth: 0, gap: 1 },
+  rowTitle: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  rowSub: { fontSize: scale(10.5) },
+  trailing: { marginLeft: "auto", alignSelf: "center" },
+  empty: { paddingVertical: 32, alignItems: "center" },
+  summaries: { flexDirection: "row", gap: 8 },
+  summary: {
     flex: 1,
-    gap: 2,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 1,
   },
+  summaryLabel: { fontSize: scale(10) },
+  summaryValue: { fontSize: scale(15), fontFamily: "PlusJakartaSansBold" },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  searchFlex: { flex: 1 },
+  filterButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  footerNote: { fontSize: scale(10.5), textAlign: "center", marginTop: 2 },
+  sheet: { paddingBottom: 16 },
+  sheetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sheetText: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansSemiBold" },
+  emptyText: { fontSize: scale(11.5), textAlign: "center" },
 });

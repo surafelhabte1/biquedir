@@ -1,5 +1,4 @@
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
-import { StaticSelect } from "@/src/components/common/static-select";
 import {
   FormWrapper,
   type FieldConfig,
@@ -8,7 +7,7 @@ import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import Toast from "@/src/utils/toast";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { z } from "zod";
@@ -18,19 +17,25 @@ import { translateKey } from "@/i18n/translationUtil";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { DateField } from "../date-field";
 import { TimeField } from "../time-field";
+import { PaymentMethodSegment } from "./payment-method-segment";
+import { Banner, IconTile } from "@/src/components/ui/design-kit";
+import { CalendarDays } from "lucide-react-native";
+import {
+  amount as formatAmount,
+  feeTitle,
+  feeVisual,
+  longDate,
+  periodTitle,
+} from "./member-obligation-ui";
 import {
   createMemberPaymentRequest,
   useInvalidateMemberContributions,
 } from "./member-contribution-data";
 import {
   addisDateTimeIso,
-  evidenceHint,
-  formatDate,
-  formatEtb,
   isTransfer,
   localDate,
   localTime,
-  paymentMethodOptions,
   type Obligation,
   type PaymentMethod,
 } from "./types";
@@ -81,6 +86,16 @@ function requestSchema(maxAmount: number) {
       evidenceFileId: z.string(),
     })
     .superRefine((values, context) => {
+      if (
+        isTransfer(values.paymentMethod) &&
+        !values.externalReference.trim()
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["externalReference"],
+          message: translateKey(en.edir.contributions.transactionIdRequired),
+        });
+      }
       const paidAt = addisDateTimeIso(values.paidDate, values.paidTime);
       if (paidAt && Date.parse(paidAt) > Date.now()) {
         context.addIssue({
@@ -115,6 +130,7 @@ export function MemberPaymentRequestForm({
   const fields: FieldConfig<RequestValues>[] = [
     {
       name: "amount",
+      className: "mb-3",
       element: TextInput,
       props: {
         label: translateKey(en.edir.contributions.amountPaidEtb),
@@ -124,31 +140,32 @@ export function MemberPaymentRequestForm({
     },
     {
       name: "paymentMethod",
-      element: StaticSelect,
+      className: "mb-3",
+      element: PaymentMethodSegment,
       props: {
         label: translateKey(en.edir.contributions.paymentMethod),
-        placeholder: translateKey(en.edir.contributions.selectAPaymentMethod),
-        headerTitle: translateKey(en.edir.contributions.selectPaymentMethod),
-        options: paymentMethodOptions,
       },
     },
     {
       name: "paidDate",
+      className: "mb-3",
       element: DateField,
       props: { label: translateKey(en.edir.contributions.datePaymentWasMade) },
     },
     {
       name: "paidTime",
+      className: "mb-3",
       element: TimeField,
       props: { label: translateKey(en.edir.contributions.timePaymentWasMade) },
     },
     {
       name: "externalReference",
+      className: "mb-3",
       element: TextInput,
       dependsOn: "paymentMethod",
       showIf: (method) => isTransfer(String(method)),
       props: {
-        label: translateKey(en.edir.contributions.transactionIdOptional),
+        label: translateKey(en.edir.contributions.transactionId),
         placeholder: translateKey(en.edir.contributions.eGTxn123456),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
@@ -156,6 +173,7 @@ export function MemberPaymentRequestForm({
     },
     {
       name: "evidenceFileId",
+      className: "mb-3",
       element: EvidenceUploadField,
       dependsOn: "paymentMethod",
       showIf: (method) => isTransfer(String(method)),
@@ -166,7 +184,6 @@ export function MemberPaymentRequestForm({
       element: TextInput,
       props: {
         label: translateKey(en.edir.contributions.noteForAdministrator),
-        placeholder: translateKey(en.edir.contributions.addPaymentDetails),
         mode: textInputMode.OUTLINE,
         multiline: true,
         maxLength: 1000,
@@ -192,9 +209,7 @@ export function MemberPaymentRequestForm({
     };
     const parsed = EdirValidation.MemberPaymentRequestCreate.safeParse(payload);
     if (!parsed.success) {
-      setError(
-        translateKey(en.edir.contributions.reviewPaymentRequestDetails),
-      );
+      setError(translateKey(en.edir.contributions.reviewPaymentRequestDetails));
       return;
     }
 
@@ -219,12 +234,9 @@ export function MemberPaymentRequestForm({
   }
 
   const now = new Date();
-  const hints = paymentMethodOptions
-    .map((option) => {
-      const hint = evidenceHint(option.value);
-      return hint ? `${i18n.t(option.label)}: ${i18n.t(hint)}` : null;
-    })
-    .filter(Boolean);
+  const isContribution = obligation.type === "REGULAR_CONTRIBUTION";
+  const visual = isContribution ? null : feeVisual(obligation);
+  const title = isContribution ? periodTitle(obligation) : feeTitle(obligation);
 
   return (
     <FormWrapper<RequestValues>
@@ -241,60 +253,75 @@ export function MemberPaymentRequestForm({
       schema={requestSchema(maxAmount)}
       fields={fields}
       buttonTitle={translateKey(en.edir.contributions.submitPaymentRequest)}
-      onCancel={bottomSheetMode ? onDone : undefined}
       loading={saving}
       disabled={saving || uploading}
       onSubmit={(values) => void submit(values)}
       onSuccess={() => {}}
       onError={() => {}}
       headerShown={!bottomSheetMode}
-      submitButtonPosition={bottomSheetMode ? "footer" : "header"}
+      backInHeader={!bottomSheetMode}
+      backgroundColor={colors.background}
+      submitButtonPosition="footer"
+      horizontalPadding={20}
       topElement={
-        <View
-          style={{
-            borderRadius: 12,
-            padding: 12,
-            gap: 5,
-            backgroundColor: colors.surfaceVariant,
-          }}
-        >
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold" }}
+        <View style={styles.top}>
+          <View
+            style={[
+              styles.summary,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
           >
-            {obligation.workspaceName
-              ? `${obligation.workspaceName} · ${obligation.memberName}`
-              : obligation.memberName}
-          </Text>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-          >
-            {translateKey(en.edir.contributions.dueDate)}{" "}
-            {formatDate(obligation.dueDate)} ·{" "}
-            {translateKey(en.edir.contributions.availableToReport)}{" "}
-            {formatEtb(maxAmount)}
-          </Text>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-          >
-            {translateKey(
-              en.edir.contributions.paymentRequestHelpText,
+            <IconTile
+              icon={visual?.icon ?? CalendarDays}
+              tone={visual?.tone ?? "primary"}
+              size={36}
+            />
+            <View style={styles.summaryCopy}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.summaryTitle, { color: colors.onSurface }]}
+              >
+                {title}
+              </Text>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.summarySub, { color: colors.onSurfaceVariant }]}
+              >
+                {i18n.t(translateKey(en.edir.contributions.dueOn), {
+                  date: longDate(obligation.dueDate),
+                })}
+              </Text>
+            </View>
+            <View style={styles.summaryRight}>
+              <Text
+                disableTranslation
+                style={[styles.summarySub, { color: colors.onSurfaceVariant }]}
+              >
+                {i18n.t(translateKey(en.edir.contributions.toPay))}
+              </Text>
+              <Text
+                disableTranslation
+                style={[styles.summaryAmount, { color: colors.onSurface }]}
+              >
+                {`${formatAmount(maxAmount)} ETB`}
+              </Text>
+            </View>
+          </View>
+          <Banner
+            compact
+            message={i18n.t(
+              translateKey(en.edir.contributions.paymentRequestGuide),
             )}
-          </Text>
+          />
         </View>
       }
       bottomElement={
-        <View style={{ gap: 8, paddingBottom: 24 }}>
-          {hints.length ? (
-            <Text
-              disableTranslation
-              style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-            >
-              {hints.join("\n")}
-            </Text>
-          ) : null}
+        <View style={styles.bottom}>
           {error ? (
             <Text disableTranslation style={{ color: colors.error }}>
               {error}
@@ -305,3 +332,21 @@ export function MemberPaymentRequestForm({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+  },
+  top: { gap: 8, marginTop: -4 },
+  summaryCopy: { flex: 1, minWidth: 0, gap: 1 },
+  summaryTitle: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  summarySub: { fontSize: scale(10.5) },
+  summaryRight: { alignItems: "flex-end", gap: 1 },
+  summaryAmount: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+  bottom: { gap: 6, paddingTop: 4, paddingBottom: 24 },
+});

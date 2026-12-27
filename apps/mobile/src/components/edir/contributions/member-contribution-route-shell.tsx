@@ -1,4 +1,6 @@
 import { Index as Header } from "@/src/components/common/header";
+import { NotificationBellIcon } from "@/src/components/common/notification-center";
+import { router } from "expo-router";
 import {
   WorkspaceLoading,
   WorkspaceMessage,
@@ -23,11 +25,14 @@ export function MemberContributionRouteShell({
   title,
   showBackIcon = true,
   formHeader = false,
+  workspaceHeader = false,
   children,
 }: {
   title: string;
   showBackIcon?: boolean;
   formHeader?: boolean;
+  /** Tab home: organization initials and name with the notification bell. */
+  workspaceHeader?: boolean;
   children: (context: MemberContributionRouteContext) => ReactNode;
 }) {
   const { colors } = useTheme();
@@ -42,7 +47,9 @@ export function MemberContributionRouteShell({
   if (!isMember) {
     content = (
       <WorkspaceMessage
-        title={translateKey(en.edir.contributions.memberContributionsUnavailable)}
+        title={translateKey(
+          en.edir.contributions.memberContributionsUnavailable,
+        )}
         description={translateKey(
           en.edir.contributions.memberPortalAccessRequired,
         )}
@@ -89,7 +96,28 @@ export function MemberContributionRouteShell({
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title={title} showBackIcon={showBackIcon} />
+      <Header
+        title={title}
+        showBackIcon={showBackIcon}
+        workspace={workspaceHeader ? { name: title } : undefined}
+        actions={
+          workspaceHeader && tenantId
+            ? [
+                {
+                  icon: (
+                    <NotificationBellIcon
+                      tenantId={tenantId}
+                      color={colors.onPrimary}
+                    />
+                  ),
+                  onPress: () => router.push("/notifications"),
+                  animated: false,
+                  accessibilityLabel: translateKey(en.notifications.title),
+                },
+              ]
+            : []
+        }
+      />
       {content}
     </View>
   );

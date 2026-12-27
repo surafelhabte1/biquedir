@@ -1,7 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  FormRouteMessage,
-} from "@/src/components/edir/contributions/contribution-route-shell";
+import { FormRouteMessage } from "@/src/components/edir/contributions/contribution-route-shell";
 import { MemberPaymentRequestForm } from "@/src/components/edir/contributions/member-payment-request-form";
 import { MemberContributionRouteShell } from "@/src/components/edir/contributions/member-contribution-route-shell";
 import { translateKey } from "@/i18n/translationUtil";
@@ -28,6 +26,24 @@ export default function MemberPaymentRequestRoute() {
               )}
               description={translateKey(
                 en.edir.contributions.thisContributionRecordCouldNotBeFound,
+              )}
+            />
+          );
+        }
+
+        if (
+          obligation.canRequestPayment === false ||
+          obligation.status === "CANCELLED" ||
+          obligation.status === "VOID"
+        ) {
+          return (
+            <FormRouteMessage
+              header={header}
+              title={translateKey(
+                en.edir.contributions.paymentRequestUnavailable,
+              )}
+              description={translateKey(
+                en.edir.contributions.onlyHeadCanRequestPayment,
               )}
             />
           );

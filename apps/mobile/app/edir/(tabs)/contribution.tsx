@@ -13,6 +13,7 @@ export default function EdirContributionRoute() {
       <MemberContributionRouteShell
         title={tenant.name ?? translateKey(en.tabs.contribution)}
         showBackIcon={false}
+        workspaceHeader
       >
         {(context) => <MemberContributionsHomeScreen context={context} />}
       </MemberContributionRouteShell>
@@ -22,10 +23,11 @@ export default function EdirContributionRoute() {
   return (
     <EdirWorkspaceRoute
       selectedTab="contribution"
-      renderContent={({ data, tenantId }) => (
+      renderContent={({ data, tenantId, registerAddPenaltyFeeAction }) => (
         <ContributionsHomeScreen
           scope={{ tenantId, workspaceId: data.workspace?.workspaceId ?? "" }}
           actions={data.actions}
+          registerAddPenaltyFeeAction={registerAddPenaltyFeeAction}
         />
       )}
     />

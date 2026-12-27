@@ -1,9 +1,9 @@
 import {
   FormWrapper,
   type FieldConfig,
+  type FormWrapperRef,
 } from "@/src/components/forms/form-wrapper";
 import i18n from "@/i18n";
-import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import {
   TextArea,
@@ -12,12 +12,14 @@ import {
 } from "@/src/components/ui/text-inputs";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import {
+  defaultModalProps,
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
 import Toast from "@/src/utils/toast";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { ChevronRight, UserPlus } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { z } from "zod";
@@ -45,6 +47,121 @@ type PenaltyFeeValues = {
 const customPrefix = "CUSTOM_OBLIGATION:";
 const emptyMembershipIds: string[] = [];
 
+const amountPattern = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/;
+
+// Amount (typed for "Other", fixed from Amount settings otherwise) beside the
+// due date. Bound to `dueDate`; the amount goes through the form ref.
+function AmountDueDateField({
+  value,
+  onChangeText,
+  error,
+  errorMessage,
+  amountEditable,
+  amountValue,
+  onAmountChange,
+  amountError,
+  bottomSheetInput,
+}: {
+  value?: string;
+  onChangeText?: (value: string) => void;
+  error?: boolean;
+  errorMessage?: string;
+  amountEditable: boolean;
+  amountValue: string;
+  onAmountChange: (value: string) => void;
+  amountError?: string;
+  bottomSheetInput?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.amountDue}>
+      <View style={styles.amountDueRow}>
+        <View style={styles.amountDueCell}>
+          {amountEditable ? (
+            <TextInput
+              label={translateKey(en.common.amount)}
+              mode={textInputMode.OUTLINE}
+              keyboardType="decimal-pad"
+              value={amountValue}
+              onChangeText={onAmountChange}
+              error={Boolean(amountError)}
+              bottomSheetInput={bottomSheetInput}
+              right={() => (
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.fixedAmountUnit,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  ETB
+                </Text>
+              )}
+            />
+          ) : (
+            <View style={styles.fixedAmount}>
+              <Text
+                disableTranslation
+                style={[styles.fieldLabel, { color: colors.onSurfaceVariant }]}
+              >
+                {i18n.t(translateKey(en.common.amount))}
+              </Text>
+              <View
+                style={[
+                  styles.fixedAmountBox,
+                  {
+                    borderColor: colors.outline,
+                    backgroundColor: colors.surfaceVariant,
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.fixedAmountValue, { color: colors.onSurface }]}
+                >
+                  {amountValue
+                    ? Number(amountValue).toLocaleString(undefined, {
+                        maximumFractionDigits: 2,
+                      })
+                    : "-"}
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[
+                    styles.fixedAmountUnit,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  ETB
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+        <View style={styles.amountDueCell}>
+          <DateField
+            compact
+            label={translateKey(en.edir.contributions.dueDate)}
+            value={value}
+            onChangeText={onChangeText}
+            error={error}
+          />
+        </View>
+      </View>
+      {amountError ? (
+        <Text disableTranslation style={{ color: colors.error }}>
+          {amountError}
+        </Text>
+      ) : null}
+      {error && errorMessage ? (
+        <Text disableTranslation style={{ color: colors.error }}>
+          {errorMessage}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function penaltyFeeSchema(options: FeeTypeOption[]) {
   return z
     .object({
@@ -70,18 +187,7 @@ function penaltyFeeSchema(options: FeeTypeOption[]) {
     .superRefine((values, context) => {
       const option = options.find((item) => item.value === values.type);
       if (values.type === "OTHER") {
-        if (
-          !/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/.test(values.amount) ||
-          Number(values.amount) <= 0
-        ) {
-          context.addIssue({
-            code: "custom",
-            path: ["amount"],
-            message: translateKey(
-              en.edir.contributions.enterAnAmountGreaterThanZero,
-            ),
-          });
-        }
+        // Hand-entered amount: checked in confirmSave, shown under the amount box.
       } else if (!option?.amount || Number(option.amount) <= 0) {
         context.addIssue({
           code: "custom",
@@ -103,6 +209,7 @@ export function AddPenaltyFeeForm({
   initialValues,
   bottomSheetMode = false,
   onSelectMembers,
+  onCancel,
   onDone,
 }: {
   scope: ContributionScope;
@@ -112,11 +219,14 @@ export function AddPenaltyFeeForm({
   initialValues?: PenaltyFeeValues;
   bottomSheetMode?: boolean;
   onSelectMembers: () => void;
+  onCancel?: () => void;
   onDone: () => Promise<void>;
 }) {
   const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [amountError, setAmountError] = useState("");
+  const formRef = useRef<FormWrapperRef<PenaltyFeeValues>>(null);
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
   );
@@ -166,6 +276,19 @@ export function AddPenaltyFeeForm({
     }
   }, [defaultValues, members, setDraft]);
 
+  const draftType = usePenaltyFeeDraftStore(
+    (state) => state.draft?.type ?? defaultValues.type,
+  );
+  const draftAmount = usePenaltyFeeDraftStore(
+    (state) => state.draft?.amount ?? defaultValues.amount,
+  );
+  const amountEditable = draftType === "OTHER";
+  const shownAmount = amountEditable
+    ? draftAmount
+    : (typeOptions.find((item) => item.value === draftType)?.amount ?? "");
+  const totalToCollect =
+    (Number(shownAmount) || 0) * selectedMembershipIds.length;
+
   const handleValuesChange = useCallback(
     (values: PenaltyFeeValues) => setDraftValues(values),
     [setDraftValues],
@@ -174,15 +297,17 @@ export function AddPenaltyFeeForm({
   const fields: FieldConfig<PenaltyFeeValues>[] = [
     { name: "type", element: FeeTypeField, props: { options: typeOptions } },
     {
-      name: "amount",
-      element: TextInput,
-      dependsOn: "type",
-      showIf: (type) => type === "OTHER",
+      name: "dueDate",
+      element: AmountDueDateField,
       props: {
-        label: `${translateKey(en.common.amount)}`,
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
+        amountEditable,
+        amountValue: shownAmount,
+        amountError,
         bottomSheetInput: bottomSheetMode,
+        onAmountChange: (next: string) => {
+          setAmountError("");
+          formRef.current?.setValue("amount", next);
+        },
       },
     },
     {
@@ -201,11 +326,6 @@ export function AddPenaltyFeeForm({
         maxLength: 1000,
         bottomSheetInput: bottomSheetMode,
       },
-    },
-    {
-      name: "dueDate",
-      element: DateField,
-      props: { label: translateKey(en.edir.contributions.dueDate) },
     },
   ];
 
@@ -266,6 +386,15 @@ export function AddPenaltyFeeForm({
 
   function confirmSave(values: PenaltyFeeValues) {
     setError("");
+    if (
+      values.type === "OTHER" &&
+      (!amountPattern.test(values.amount.trim()) || Number(values.amount) <= 0)
+    ) {
+      setAmountError(
+        translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+      );
+      return;
+    }
     if (selectedMembershipIds.length === 0) {
       setError(translateKey(en.edir.contributions.selectAtLeastOneMember));
       return;
@@ -286,6 +415,7 @@ export function AddPenaltyFeeForm({
       onCancel: () => {},
     });
     openModal({
+      ...defaultModalProps,
       content: <ConfirmationModal />,
       showLoadingSpin: false,
       widthPercent: 90,
@@ -295,10 +425,15 @@ export function AddPenaltyFeeForm({
 
   return (
     <FormWrapper<PenaltyFeeValues>
+      ref={formRef}
       headerTitle={translateKey(en.edir.contributions.addPenaltyFee)}
       headerShown={!bottomSheetMode}
+      backInHeader={!bottomSheetMode}
       submitButtonPosition={bottomSheetMode ? "footer" : "header"}
       onValuesChange={handleValuesChange}
+      keyboardAvoidingEnabled={!bottomSheetMode}
+      cancelButtonTitle={onCancel ? translateKey(en.common.cancel) : undefined}
+      onCancel={onCancel}
       defaultValues={defaultValues}
       schema={penaltyFeeSchema(typeOptions)}
       fields={fields}
@@ -308,55 +443,88 @@ export function AddPenaltyFeeForm({
       onSubmit={confirmSave}
       onSuccess={() => {}}
       onError={() => {}}
-      topElement={
-        <Text
-          disableTranslation
-          className="rounded-xl p-3"
-          style={{
-            fontSize: scale(12),
-            backgroundColor: colors.surfaceVariant,
-            color: colors.onSurfaceVariant,
-          }}
-        >
-          {translateKey(
-            en.edir
-              .allActiveMembersAreSelectedInitiallyUnselectMembersWhoShouldNotReceiveThisFee,
-          )}
-        </Text>
-      }
       bottomElement={
-        <View style={{ gap: 8, paddingBottom: 8 }}>
+        <View style={styles.bottom}>
           <Text
             disableTranslation
-            style={{
-              color: colors.onSurfaceVariant,
-              fontSize: scale(12),
-              textAlign: "center",
-            }}
+            style={[styles.fieldLabel, { color: colors.onSurface }]}
           >
-            {i18n.t(
-              translateKey(
-                selectedMembershipIds.length === 1
-                  ? en.edir.contributions.oneMemberSelected
-                  : en.edir.contributions.multipleMembersSelected,
-              ),
-              { count: selectedMembershipIds.length },
-            )}
+            {i18n.t(translateKey(en.common.members))}
           </Text>
-          <Button
-            title={translateKey(
-              selectedMembershipIds.length > 0
-                ? en.edir.contributions.reviewAndEditSelectedMembers
-                : en.edir.contributions.addMembers,
-            )}
+          <Pressable
+            accessibilityRole="button"
             onPress={() => {
               setError("");
               onSelectMembers();
             }}
-            mode={buttonMode.OUTLINE}
-            style={{ marginBottom: 0 }}
-            textColor={colors.primary}
-          />
+            style={[
+              styles.membersRow,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.membersIcon,
+                { backgroundColor: colors.primaryContainer },
+              ]}
+            >
+              <UserPlus size={20} color={colors.primary} />
+            </View>
+            <View style={styles.membersCopy}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.membersTitle, { color: colors.onSurface }]}
+              >
+                {selectedMembershipIds.length
+                  ? i18n.t(
+                      translateKey(
+                        selectedMembershipIds.length === 1
+                          ? en.edir.contributions.oneMemberSelected
+                          : en.edir.contributions.multipleMembersSelected,
+                      ),
+                      { count: selectedMembershipIds.length },
+                    )
+                  : i18n.t(translateKey(en.edir.contributions.addMembers))}
+              </Text>
+              {selectedMembershipIds.length ? (
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[
+                    styles.membersSub,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {i18n.t(
+                    translateKey(
+                      en.edir.contributions.reviewAndEditSelectedMembers,
+                    ),
+                  )}
+                </Text>
+              ) : null}
+            </View>
+            <ChevronRight size={18} color={colors.onSurfaceVariant} />
+          </Pressable>
+          <View
+            style={[styles.total, { backgroundColor: colors.surfaceVariant }]}
+          >
+            <Text
+              disableTranslation
+              style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}
+            >
+              {i18n.t(translateKey(en.edir.contributions.totalToCollect))}
+            </Text>
+            <Text
+              disableTranslation
+              style={[styles.totalValue, { color: colors.onSurface }]}
+            >
+              {`${totalToCollect.toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB`}
+            </Text>
+          </View>
           {error ? (
             <Text disableTranslation style={{ color: colors.error }}>
               {error}
@@ -367,3 +535,52 @@ export function AddPenaltyFeeForm({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  amountDue: { marginTop: 10, gap: 4 },
+  amountDueRow: { flexDirection: "row", gap: 8, alignItems: "flex-end" },
+  amountDueCell: { flex: 1, minWidth: 0 },
+  fixedAmount: { gap: 6 },
+  fieldLabel: { fontSize: scale(12), fontFamily: "PlusJakartaSansMedium" },
+  fixedAmountBox: {
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  fixedAmountValue: { fontSize: scale(14) },
+  fixedAmountUnit: { fontSize: scale(11.5) },
+  bottom: { gap: 8, paddingTop: 4, paddingBottom: 8 },
+  membersRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  membersIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  membersCopy: { flex: 1, minWidth: 0, gap: 1 },
+  membersTitle: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  membersSub: { fontSize: scale(11) },
+  total: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  totalLabel: { fontSize: scale(12) },
+  totalValue: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
+});

@@ -1,38 +1,36 @@
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
-import { StaticSelect } from "@/src/components/common/static-select";
 import {
   FormWrapper,
   type FieldConfig,
+  type FormWrapperRef,
 } from "@/src/components/forms/form-wrapper";
 import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import Toast from "@/src/utils/toast";
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { z } from "zod";
 import i18n from "@/i18n";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
-import { DateField } from "../date-field";
-import { TimeField } from "../time-field";
 import {
   recordContributionPayment,
   type ContributionScope,
 } from "./contribution-data";
 import {
   addisDateTimeIso,
-  evidenceHint,
   formatDate,
   formatEtb,
   isTransfer,
   localDate,
   localTime,
   paymentInputAmount,
-  paymentMethodOptions,
   type Obligation,
   type PaymentMethod,
 } from "./types";
+import { PaymentMethodSegment } from "./payment-method-segment";
+import { ReceivedDateTimeField } from "./received-date-time-field";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -87,6 +85,16 @@ function paymentSchema(outstanding: number) {
       evidenceFileId: z.string(),
     })
     .superRefine((values, context) => {
+      if (
+        isTransfer(values.paymentMethod) &&
+        !values.externalReference.trim()
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["externalReference"],
+          message: translateKey(en.edir.contributions.transactionIdRequired),
+        });
+      }
       const paidAt = addisDateTimeIso(values.paidDate, values.paidTime);
       if (paidAt && Date.parse(paidAt) > Date.now()) {
         context.addIssue({
@@ -114,6 +122,9 @@ export function RecordPaymentForm({
   headerShown?: boolean;
 }) {
   const { colors } = useTheme();
+  const formRef = useRef<FormWrapperRef<PaymentValues>>(null);
+  const [now] = useState(() => new Date());
+  const [paidTime, setPaidTime] = useState(() => localTime(now));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -132,23 +143,19 @@ export function RecordPaymentForm({
     },
     {
       name: "paymentMethod",
-      element: StaticSelect,
-      props: {
-        label: translateKey(en.edir.contributions.paymentMethod),
-        placeholder: translateKey(en.edir.contributions.selectAPaymentMethod),
-        headerTitle: translateKey(en.edir.contributions.selectPaymentMethod),
-        options: paymentMethodOptions,
-      },
+      element: PaymentMethodSegment,
+      props: { label: translateKey(en.edir.contributions.paymentMethod) },
     },
     {
       name: "paidDate",
-      element: DateField,
-      props: { label: translateKey(en.edir.contributions.receivedOn) },
-    },
-    {
-      name: "paidTime",
-      element: TimeField,
-      props: { label: translateKey(en.edir.contributions.receivedAt) },
+      element: ReceivedDateTimeField,
+      props: {
+        timeValue: paidTime,
+        onTimeChange: (time: string) => {
+          setPaidTime(time);
+          formRef.current?.setValue("paidTime", time);
+        },
+      },
     },
     {
       name: "externalReference",
@@ -156,7 +163,7 @@ export function RecordPaymentForm({
       dependsOn: "paymentMethod",
       showIf: (method) => isTransfer(String(method)),
       props: {
-        label: translateKey(en.edir.contributions.transactionIdOptional),
+        label: translateKey(en.edir.contributions.transactionId),
         placeholder: translateKey(en.edir.contributions.eGTxn123456),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
@@ -199,9 +206,7 @@ export function RecordPaymentForm({
       Toast.show({
         type: "success",
         text1: isContribution
-          ? translateKey(
-              en.edir.contributions.contributionPaymentRecorded,
-            )
+          ? translateKey(en.edir.contributions.contributionPaymentRecorded)
           : translateKey(en.edir.contributions.penaltyFeePaymentRecorded),
       });
       await onDone();
@@ -212,20 +217,19 @@ export function RecordPaymentForm({
     }
   }
 
-  const now = new Date();
-
   return (
     <FormWrapper<PaymentValues>
+      ref={formRef}
       headerTitle={translateKey(en.edir.contributions.recordPayment)}
       headerShown={headerShown}
+      // The bottom sheet handles the keyboard itself; a second avoider makes it jitter.
+      keyboardAvoidingEnabled={headerShown}
       submitButtonPosition={headerShown ? "header" : "footer"}
-      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
-      onCancel={onCancel}
       defaultValues={{
         amount: paymentInputAmount(obligation.outstandingAmount),
         paymentMethod: "CASH",
         paidDate: localDate(now),
-        paidTime: localTime(now),
+        paidTime,
         externalReference: "",
         evidenceFileId: "",
       }}
@@ -239,80 +243,79 @@ export function RecordPaymentForm({
       onError={() => {}}
       topElement={
         <View
-          style={{
-            borderRadius: 12,
-            padding: 12,
-            gap: 2,
-            backgroundColor: colors.surfaceVariant,
-          }}
+          style={[styles.summary, { backgroundColor: colors.surfaceVariant }]}
         >
+          <View style={styles.summaryCopy}>
+            <Text
+              disableTranslation
+              style={[
+                styles.summaryEyebrow,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {i18n.t(
+                translateKey(
+                  isContribution
+                    ? en.edir.contributions.outstandingContribution
+                    : en.edir.contributions.outstandingPenaltyFee,
+                ),
+              )}
+            </Text>
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.summaryTitle, { color: colors.onSurface }]}
+            >
+              {obligation.memberName}
+            </Text>
+            <Text
+              disableTranslation
+              style={[
+                styles.summaryCaption,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {i18n.t(translateKey(en.edir.contributions.dueOn), {
+                date: formatDate(obligation.dueDate),
+              })}
+            </Text>
+          </View>
           <Text
             disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+            style={[styles.summaryAmount, { color: colors.error }]}
           >
-            {isContribution
-              ? translateKey(en.edir.contributions.outstandingContribution)
-              : translateKey(en.edir.contributions.outstandingPenaltyFee)}
-          </Text>
-          <Text
-            disableTranslation
-            style={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(13),
-            }}
-          >
-            {obligation.memberName} · #{obligation.memberNumber}
-          </Text>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-          >
-            {translateKey(en.edir.contributions.due, "edir.contributions.due")}{" "}
-            {formatDate(obligation.dueDate)}{" "}
-            {translateKey(en.edir.contributions.balance)}{" "}
-            {formatEtb(outstanding)}
-          </Text>
-          <Text
-            disableTranslation
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-          >
-            {translateKey(
-              en.edir.contributions
-                .enterAnyAmountUpToTheBalanceYouCanRecordTheRestLater,
-            )}
+            {`${outstanding.toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB`}
           </Text>
         </View>
       }
       bottomElement={
-        <View style={{ gap: 6, paddingBottom: 24 }}>
-          <PaymentMethodHint />
-          {error ? (
-            <Text disableTranslation style={{ color: colors.error }}>
-              {error}
-            </Text>
-          ) : null}
-        </View>
+        error ? (
+          <Text
+            disableTranslation
+            style={{ color: colors.error, paddingBottom: 12 }}
+          >
+            {error}
+          </Text>
+        ) : (
+          <View style={{ height: 4 }} />
+        )
       }
     />
   );
 }
 
-// Static reminder of what evidence each transfer channel expects.
-function PaymentMethodHint() {
-  const { colors } = useTheme();
-  const hints = paymentMethodOptions
-    .map((option) => {
-      const hint = evidenceHint(option.value);
-      return hint ? `${i18n.t(option.label)}: ${i18n.t(hint)}` : null;
-    })
-    .filter(Boolean);
-  return (
-    <Text
-      disableTranslation
-      style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-    >
-      {hints.join("\n")}
-    </Text>
-  );
-}
+const styles = StyleSheet.create({
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  summaryCopy: { flex: 1, minWidth: 0, gap: 1 },
+  summaryEyebrow: { fontSize: scale(11) },
+  summaryTitle: { fontSize: scale(13.5), fontFamily: "PlusJakartaSansBold" },
+  summaryCaption: { fontSize: scale(11) },
+  summaryAmount: { fontSize: scale(16), fontFamily: "PlusJakartaSansBold" },
+});

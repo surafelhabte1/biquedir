@@ -5,32 +5,39 @@ import {
 } from "./contribution-data";
 import i18n from "@/i18n";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import {
-  InfoRow,
-  WorkspaceMessage,
-} from "@/src/components/common/workspace-components";
-import Button, { buttonMode } from "@/src/components/ui/button";
+import { WorkspaceMessage } from "@/src/components/common/workspace-components";
+import Button from "@/src/components/ui/button";
+import { Pill, toneColors } from "@/src/components/ui/design-kit";
 import { Text } from "@/src/components/ui/text";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { ContributionRouteContext } from "./contribution-route-shell";
 import { openReviewPaymentRequest } from "./contribution-routes";
 import { EvidencePreview } from "./evidence-preview";
 import { PaymentHistory } from "./payment-history";
-import { PaymentStatusBadge } from "./payment-status-badge";
 import { RecordPaymentForm } from "./record-payment-form";
 import {
   formatDate,
-  formatEtb,
+  formatDateTime,
   intervalName,
   obligationTypeName,
   paymentMethodLabel,
   paymentStatusFor,
+  paymentStatusLabel,
+  type Obligation,
+  type PaymentStatus,
 } from "./types";
 import { useState } from "react";
-import { Trash2 } from "lucide-react-native";
+import { UserMinus } from "lucide-react-native";
 import {
   useConfirmationModalStore,
   useModalStore,
@@ -40,6 +47,125 @@ import { getErrorMessage } from "@/src/utils/error-message";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
+const formatAmount = (value?: string | number | null) =>
+  `${Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB`;
+
+const statusTones = {
+  PAID: "success",
+  PARTIAL: "warning",
+  PENDING: "warning",
+  UNPAID: "danger",
+} as const satisfies Record<PaymentStatus, string>;
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+/** "Monthly contribution · Regular contribution", or fee type · reason. */
+function obligationTypeLine(
+  obligation: Obligation,
+  context: ContributionRouteContext,
+) {
+  const interval = intervalName(
+    obligation.scheduleInterval ?? null,
+    obligation.scheduleCustomIntervalDays,
+  );
+  const parts =
+    obligation.type === "REGULAR_CONTRIBUTION"
+      ? [
+          interval
+            ? i18n.t(translateKey(en.edir.contributions.intervalContribution), {
+                interval,
+              })
+            : null,
+          i18n.t(translateKey(en.edir.contributions.regularContribution)),
+        ]
+      : [
+          obligationTypeName(
+            obligation.type,
+            obligation.reason,
+            context.contributions.index.customObligationAmounts,
+          ),
+          obligation.reason || null,
+        ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** App bar title: member name over the contribution / fee type. */
+export function ObligationHeaderTitle({
+  context,
+  obligation,
+}: {
+  context: ContributionRouteContext;
+  obligation: Obligation;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.headerRow}>
+      <View
+        style={[
+          styles.headerAvatar,
+          { backgroundColor: colors.primaryContainer },
+        ]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.headerAvatarText, { color: colors.primary }]}
+        >
+          {initials(obligation.memberName)}
+        </Text>
+      </View>
+      <View style={styles.headerTitle}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.headerName, { color: colors.onPrimary }]}
+        >
+          {obligation.memberName}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.headerSub, { color: colors.onPrimary }]}
+        >
+          {obligationTypeLine(obligation, context)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** App bar payment status pill. */
+export function ObligationHeaderStatus({
+  context,
+  obligation,
+}: {
+  context: ContributionRouteContext;
+  obligation: Obligation;
+}) {
+  const status = paymentStatusFor(
+    obligation,
+    context.contributions.index.pending,
+  );
+  return (
+    <View style={styles.headerStatus}>
+      <Pill
+        label={
+          status === "PENDING"
+            ? i18n.t(translateKey(en.edir.contributions.inReview))
+            : paymentStatusLabel(status)
+        }
+        tone={statusTones[status]}
+      />
+    </View>
+  );
+}
+
 // One member's contribution or Penalty Fee: amounts, pending request and payment history.
 export function ObligationDetailScreen({
   context,
@@ -48,7 +174,9 @@ export function ObligationDetailScreen({
   context: ContributionRouteContext;
   obligationId: string;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const insets = useSafeAreaInsets();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -76,7 +204,6 @@ export function ObligationDetailScreen({
   }
   const memberObligation = obligation;
 
-  const status = paymentStatusFor(obligation, pending);
   const pendingRequest = pending.get(obligation.obligationId)?.[0] ?? null;
   const outstanding = Number(obligation.outstandingAmount);
   const canRecord = context.actions.recordContributions === true;
@@ -87,10 +214,6 @@ export function ObligationDetailScreen({
     context.actions.manageOneOffObligations === true;
   const hasPendingRequest = Boolean(
     pending.get(obligation.obligationId)?.length,
-  );
-  const interval = intervalName(
-    obligation.scheduleInterval ?? null,
-    obligation.scheduleCustomIntervalDays,
   );
 
   function openRecordPayment() {
@@ -187,214 +310,325 @@ export function ObligationDetailScreen({
     });
   }
 
-  return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}
-      >
-        <View style={styles.head}>
-          <View style={styles.copy}>
-            <Text
-              disableTranslation
-              style={[styles.title, { color: colors.onSurface }]}
-            >
-              {obligation.memberName}
-            </Text>
-            <Text
-              disableTranslation
-              style={[styles.caption, { color: colors.onSurfaceVariant }]}
-            >
-              #{obligation.memberNumber}
-            </Text>
-          </View>
-          <PaymentStatusBadge status={status} />
-        </View>
-        {isContribution ? (
-          <InfoRow
-            label={translateKey(en.tabs.contribution)}
-            value={
-              interval
-                ? i18n.t(
-                    translateKey(en.edir.contributions.intervalContribution),
-                    { interval },
-                  )
-                : translateKey(en.edir.contributions.regularContribution)
-            }
-          />
-        ) : (
-          <>
-            <InfoRow
-              label={translateKey(en.edir.penaltyFeeType)}
-              value={obligationTypeName(
-                obligation.type,
-                obligation.reason,
-                context.contributions.index.customObligationAmounts,
-              )}
-            />
-            <InfoRow
-              label={translateKey(
-                en.edir.contributions.reason2,
-                "edir.contributions.reason2",
-              )}
-              value={obligation.reason || "-"}
-            />
-          </>
-        )}
-        {obligation.periodStart && obligation.periodEnd ? (
-          <InfoRow
-            label={translateKey(en.edir.contributions.period)}
-            value={`${formatDate(obligation.periodStart)} – ${formatDate(obligation.periodEnd)}`}
-          />
-        ) : null}
-        <InfoRow
-          label={translateKey(en.edir.contributions.dueDate)}
-          value={`${formatDate(obligation.dueDate)}${obligation.collectionTime ? ` · ${obligation.collectionTime}` : ""}`}
-        />
-        <InfoRow
-          label={translateKey(
-            en.edir.contributions.amountEtb,
-            "edir.contributions.amountEtb",
-          )}
-          value={formatEtb(obligation.amount)}
-        />
-        <InfoRow
-          label={translateKey(en.edir.contributions.paidSoFar)}
-          value={formatEtb(obligation.allocatedAmount)}
-        />
-        {outstanding > 0 ? (
-          <InfoRow
-            label={translateKey(en.edir.contributions.remainingAmount)}
-            value={formatEtb(outstanding)}
-          />
-        ) : null}
-      </View>
+  const danger = toneColors(theme, "danger").fg;
+  const warningBorder = theme.dark
+    ? toneColors(theme, "warning").fg
+    : "#FACC15";
+  const facts: { key: string; label: string; value: string; color?: string }[] =
+    [
+      {
+        key: "due",
+        label: en.edir.contributions.dueDate,
+        value: `${formatDate(obligation.dueDate)}${obligation.collectionTime ? ` · ${obligation.collectionTime}` : ""}`,
+      },
+      {
+        key: "amount",
+        label: en.edir.contributions.amountEtb,
+        value: formatAmount(obligation.amount),
+      },
+      ...(outstanding > 0
+        ? [
+            {
+              key: "remaining",
+              label: en.edir.contributions.remainingAmount,
+              value: formatAmount(outstanding),
+              color: danger,
+            },
+          ]
+        : []),
+    ];
+  const requestRows = pendingRequest
+    ? [
+        {
+          key: "amount",
+          label: en.edir.contributions.amountSubmitted,
+          value: formatAmount(pendingRequest.amount),
+        },
+        {
+          key: "method",
+          label: en.edir.contributions.paymentMethod,
+          value: paymentMethodLabel(pendingRequest.paymentMethod),
+        },
+        {
+          key: "date",
+          label: en.edir.contributions.datePaid,
+          value: formatDateTime(pendingRequest.paidAt),
+        },
+        ...(pendingRequest.externalReference
+          ? [
+              {
+                key: "reference",
+                label: en.common.reference,
+                value: pendingRequest.externalReference,
+              },
+            ]
+          : []),
+        ...(pendingRequest.memberNote
+          ? [
+              {
+                key: "note",
+                label: en.edir.contributions.memberNote,
+                value: pendingRequest.memberNote,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const showRecordPayment = canRecord && !pendingRequest && outstanding > 0;
 
-      {pendingRequest ? (
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View
           style={[
             styles.card,
             {
-              backgroundColor: colors.secondaryContainer,
-              borderColor: colors.secondaryContainer,
+              backgroundColor: colors.surface,
+              borderColor: colors.outlineVariant,
             },
           ]}
         >
-          <Text
-            disableTranslation
+          <View style={styles.facts}>
+            {facts.map((fact) => (
+              <View
+                key={fact.key}
+                style={[styles.fact, fact.key === "due" && styles.factStart]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.factLabel, { color: colors.onSurfaceVariant }]}
+                >
+                  {i18n.t(translateKey(fact.label)).toLocaleUpperCase()}
+                </Text>
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[
+                    styles.factValue,
+                    { color: fact.color ?? colors.onSurface },
+                  ]}
+                >
+                  {fact.value}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {pendingRequest ? (
+          <View
             style={[
-              styles.sectionTitle,
-              { color: colors.onSecondaryContainer },
+              styles.card,
+              styles.pendingCard,
+              { backgroundColor: colors.surface, borderColor: warningBorder },
             ]}
           >
-            {translateKey(en.edir.contributions.pendingPaymentRequest)}
-          </Text>
-          <InfoRow
-            label={translateKey(en.edir.contributions.amountSubmitted)}
-            value={formatEtb(pendingRequest.amount)}
+            <Text
+              disableTranslation
+              style={[styles.sectionTitle, { color: colors.onSurface }]}
+            >
+              {i18n.t(
+                translateKey(en.edir.contributions.pendingPaymentRequest),
+              )}
+            </Text>
+            <View>
+              {requestRows.map((row) => (
+                <View
+                  key={row.key}
+                  style={[styles.row, { borderBottomColor: colors.outline }]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[
+                      styles.rowLabel,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {i18n.t(translateKey(row.label))}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[styles.rowValue, { color: colors.onSurface }]}
+                  >
+                    {row.value}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            {pendingRequest.evidenceFileId ? (
+              <EvidencePreview
+                tenantId={context.scope.tenantId}
+                fileId={pendingRequest.evidenceFileId}
+                filename={pendingRequest.evidenceFilename}
+                variant="box"
+              />
+            ) : null}
+            {canRecord ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  openReviewPaymentRequest(pendingRequest.requestId)
+                }
+                style={[
+                  styles.reviewButton,
+                  { backgroundColor: colors.primary },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.reviewText, { color: colors.onPrimary }]}
+                >
+                  {i18n.t(translateKey(en.edir.contributions.reviewPayment))}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        <PaymentHistory
+          tenantId={context.scope.tenantId}
+          payments={obligation.payments}
+          card
+        />
+
+        {canRemoveFeeMember ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmRemoveFeeMember}
+            disabled={removingFeeMember}
+            style={[
+              styles.removeButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: danger,
+                opacity: removingFeeMember ? 0.6 : 1,
+              },
+            ]}
+          >
+            {removingFeeMember ? (
+              <ActivityIndicator size="small" color={danger} />
+            ) : (
+              <UserMinus size={18} color={danger} />
+            )}
+            <Text
+              disableTranslation
+              style={[styles.removeText, { color: danger }]}
+            >
+              {i18n.t(
+                translateKey(en.edir.contributions.removeFeeMemberFromFee),
+              )}
+            </Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+
+      {showRecordPayment ? (
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+              paddingBottom: Math.max(insets.bottom, 12),
+            },
+          ]}
+        >
+          <Button
+            title={translateKey(en.edir.contributions.recordPayment)}
+            onPress={openRecordPayment}
+            style={styles.action}
           />
-          <InfoRow
-            label={translateKey(en.edir.contributions.paymentMethod)}
-            value={paymentMethodLabel(pendingRequest.paymentMethod)}
-          />
-          <InfoRow
-            label={translateKey(en.edir.contributions.datePaid)}
-            value={formatDate(pendingRequest.paidAt)}
-          />
-          {pendingRequest.externalReference ? (
-            <InfoRow
-              label={translateKey(en.common.reference)}
-              value={pendingRequest.externalReference}
-            />
-          ) : null}
-          {pendingRequest.memberNote ? (
-            <InfoRow
-              label={translateKey(en.edir.contributions.memberNote)}
-              value={pendingRequest.memberNote}
-            />
-          ) : null}
-          {pendingRequest.evidenceFileId ? (
-            <EvidencePreview
-              tenantId={context.scope.tenantId}
-              fileId={pendingRequest.evidenceFileId}
-              filename={pendingRequest.evidenceFilename}
-            />
-          ) : null}
         </View>
       ) : null}
-
-      <PaymentHistory
-        tenantId={context.scope.tenantId}
-        payments={obligation.payments}
-      />
-
-      {canRecord && pendingRequest ? (
-        <Button
-          title={translateKey(en.edir.contributions.reviewPayment)}
-          onPress={() => openReviewPaymentRequest(pendingRequest.requestId)}
-          style={styles.action}
-        />
-      ) : canRecord && outstanding > 0 ? (
-        <Button
-          title={translateKey(en.edir.contributions.recordPayment)}
-          onPress={openRecordPayment}
-          style={styles.action}
-        />
-      ) : null}
-      {canRemoveFeeMember ? (
-        <Button
-          title={translateKey(en.edir.contributions.removeFeeMemberFromFee)}
-          onPress={confirmRemoveFeeMember}
-          mode={buttonMode.OUTLINE}
-          tranparent
-          textColor={colors.error}
-          disabled={removingFeeMember}
-          loading={removingFeeMember}
-          style={{ ...styles.action, borderColor: colors.error }}
-        />
-      ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 12,
+    padding: 12,
+    paddingBottom: 24,
+    gap: 10,
   },
   card: {
     borderWidth: 1,
     borderRadius: 14,
-    padding: 14,
-    gap: 4,
-  },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
+    padding: 12,
     gap: 10,
-    marginBottom: 6,
   },
-  copy: {
-    flex: 1,
-    gap: 2,
+  pendingCard: { borderWidth: 1.5, gap: 8 },
+  caption: { fontSize: scale(11) },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  headerAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  title: {
-    fontSize: scale(15),
+  headerAvatarText: {
+    fontSize: scale(11.5),
     fontFamily: "PlusJakartaSansBold",
   },
-  sectionTitle: {
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansSemiBold",
-    marginBottom: 4,
+  headerTitle: { flexShrink: 1, minWidth: 0, gap: 1 },
+  headerName: { fontSize: scale(15), fontFamily: "PlusJakartaSansBold" },
+  headerSub: { fontSize: scale(10.5), opacity: 0.85 },
+  headerStatus: { marginRight: 12 },
+  facts: { flexDirection: "row", justifyContent: "space-evenly", gap: 8 },
+  fact: { flex: 1, alignItems: "center", gap: 2 },
+  factStart: { alignItems: "flex-start" },
+  factLabel: {
+    fontSize: scale(9.5),
+    fontFamily: "PlusJakartaSansBold",
+    letterSpacing: 0.6,
   },
-  caption: {
-    fontSize: scale(11),
+  factValue: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  sectionTitle: {
+    fontSize: scale(13.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderStyle: "dashed",
+  },
+  rowLabel: { fontSize: scale(11) },
+  rowValue: {
+    flexShrink: 1,
+    textAlign: "right",
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  reviewButton: {
+    minHeight: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  reviewText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  removeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  removeText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingTop: 10,
   },
   action: {
     marginBottom: 0,

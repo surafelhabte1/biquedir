@@ -4,7 +4,8 @@ import i18n from "@/i18n";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { ChevronRight } from "lucide-react-native";
 import { Button, Checkbox, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
@@ -81,6 +82,158 @@ export function BottomSheetMemberSelectField({
   );
 }
 
+function initialsOf(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+/**
+ * FormWrapper field element: one summary row (avatar stack, selected count)
+ * that opens the member selection sheet to review and edit the selection.
+ */
+export function SelectedMembersSummaryField({
+  label,
+  members,
+  value = [],
+  onChangeText,
+  errorMessage,
+}: {
+  label: string;
+  members: SelectableMember[];
+  value?: string[];
+  onChangeText?: (value: string[]) => void;
+  error?: boolean;
+  errorMessage?: string;
+}) {
+  const { colors } = useTheme();
+  const selected = members.filter((member) =>
+    value.includes(member.membershipId),
+  );
+  const shown = selected.slice(0, 2);
+  const extra = selected.length - shown.length;
+  const closeSelectionSheet = () =>
+    useBottomSheetStore.getState().closeBottomSheet();
+
+  function openSelectionSheet() {
+    openMemberSelectionSheet({
+      members,
+      selectedMembershipIds: value,
+      onConfirm: (membershipIds) => {
+        onChangeText?.(membershipIds);
+        closeSelectionSheet();
+      },
+      onCancel: closeSelectionSheet,
+    });
+  }
+
+  return (
+    <View style={styles.summaryField}>
+      <Text
+        disableTranslation
+        style={[styles.summaryLabel, { color: colors.onSurface }]}
+      >
+        {i18n.t(translateKey(label))}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={openSelectionSheet}
+        style={[
+          styles.summaryRow,
+          {
+            backgroundColor: colors.surface,
+            borderColor: errorMessage ? colors.error : colors.outlineVariant,
+          },
+        ]}
+      >
+        {selected.length ? (
+          <View style={styles.avatarStack}>
+            {shown.map((member, index) => (
+              <View
+                key={member.membershipId}
+                style={[
+                  styles.stackAvatar,
+                  {
+                    backgroundColor: colors.primaryContainer,
+                    borderColor: colors.surface,
+                    marginLeft: index === 0 ? 0 : -10,
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.stackText, { color: colors.primary }]}
+                >
+                  {initialsOf(member.memberName)}
+                </Text>
+              </View>
+            ))}
+            {extra > 0 ? (
+              <View
+                style={[
+                  styles.stackAvatar,
+                  {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.surface,
+                    marginLeft: -10,
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.stackText, { color: colors.onPrimary }]}
+                >
+                  {`+${extra}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        <View style={styles.summaryCopy}>
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            style={[styles.summaryTitle, { color: colors.onSurface }]}
+          >
+            {selected.length
+              ? i18n.t(
+                  translateKey(
+                    selected.length === 1
+                      ? en.edir.contributions.oneMemberSelected
+                      : en.edir.contributions.multipleMembersSelected,
+                  ),
+                  { count: selected.length },
+                )
+              : i18n.t(translateKey(en.edir.contributions.selectMembers))}
+          </Text>
+          {selected.length ? (
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.summarySub, { color: colors.onSurfaceVariant }]}
+            >
+              {i18n.t(
+                translateKey(
+                  en.edir.contributions.reviewAndEditSelectedMembers,
+                ),
+              )}
+            </Text>
+          ) : null}
+        </View>
+        <ChevronRight size={18} color={colors.onSurfaceVariant} />
+      </Pressable>
+      {errorMessage ? (
+        <Text disableTranslation style={{ color: colors.error }}>
+          {errorMessage}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 // FormWrapper field element: searchable multi-select of members, valued as
 // the selected membership ids.
 export function MemberSelectField({
@@ -130,7 +283,9 @@ export function MemberSelectField({
     <View style={styles.section}>
       <TextInput
         label={translateKey(en.members.searchMembers)}
-        placeholder={translateKey(en.edir.contributions.searchByMemberNameOrIndex)}
+        placeholder={translateKey(
+          en.edir.contributions.searchByMemberNameOrIndex,
+        )}
         mode={textInputMode.OUTLINE}
         value={search}
         onChangeText={setSearch}
@@ -140,7 +295,10 @@ export function MemberSelectField({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          {value.length.toLocaleString()} {translateKey(en.edir.contributions.of)} {members.length.toLocaleString()} {translateKey(en.edir.contributions.selected)}
+          {value.length.toLocaleString()}{" "}
+          {translateKey(en.edir.contributions.of)}{" "}
+          {members.length.toLocaleString()}{" "}
+          {translateKey(en.edir.contributions.selected)}
         </Text>
         <Button
           mode="text"
@@ -152,9 +310,7 @@ export function MemberSelectField({
           {allMatchingSelected
             ? i18n.t(translateKey(en.edir.contributions.clearMatching))
             : i18n.t(
-                translateKey(
-                  en.edir.contributions.selectAllMatchingMembers,
-                ),
+                translateKey(en.edir.contributions.selectAllMatchingMembers),
                 { count: matching.length.toLocaleString() },
               )}
         </Button>
@@ -165,7 +321,9 @@ export function MemberSelectField({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          {translateKey(en.edir.contributions.noMatchingMembersTryADifferentNameOrIndex)}
+          {translateKey(
+            en.edir.contributions.noMatchingMembersTryADifferentNameOrIndex,
+          )}
         </Text>
       ) : (
         matching.slice(0, visibleLimit).map((member) => {
@@ -210,12 +368,13 @@ export function MemberSelectField({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          {translateKey(
-            en.edir.contributions.showingTheFirst,
-          )} {visibleLimit} {translateKey(en.edir.contributions.of)} {matching.length.toLocaleString()}{" "}
+          {translateKey(en.edir.contributions.showingTheFirst)} {visibleLimit}{" "}
+          {translateKey(en.edir.contributions.of)}{" "}
+          {matching.length.toLocaleString()}{" "}
           {i18n.t(
             translateKey(
-              en.edir.contributions.matchingMembersSearchToNarrowTheListOrUseSelectAllMatching,
+              en.edir.contributions
+                .matchingMembersSearchToNarrowTheListOrUseSelectAllMatching,
             ),
           )}
         </Text>
@@ -230,6 +389,30 @@ export function MemberSelectField({
 }
 
 const styles = StyleSheet.create({
+  summaryField: { gap: 6, marginTop: 4 },
+  summaryLabel: { fontSize: scale(12), fontFamily: "PlusJakartaSansMedium" },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  avatarStack: { flexDirection: "row", alignItems: "center" },
+  stackAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stackText: { fontSize: scale(10), fontFamily: "PlusJakartaSansBold" },
+  summaryCopy: { flex: 1, minWidth: 0, gap: 1 },
+  summaryTitle: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  summarySub: { fontSize: scale(11) },
   bottomSheetField: {
     gap: 8,
   },

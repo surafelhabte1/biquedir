@@ -1,14 +1,16 @@
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import { Index as Loading } from "@/src/components/common/loading";
-import {
-  Index as ContextMenu,
-  type MenuItemtype,
-} from "@/src/components/common/menu";
+import { Text } from "@/src/components/ui/text";
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
 import Toast from "@/src/utils/toast";
-import { CalendarPlus, HandCoins, MoreVertical } from "lucide-react-native";
+import {
+  CalendarArrowDown,
+  FastForward,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
 import {
@@ -114,17 +116,20 @@ export function ContributionPeriodsScreen({
     }
   }
 
-  const actionItems: MenuItemtype[] = [
+  const actionButtons: {
+    key: string;
+    label: string;
+    icon: LucideIcon;
+    onPress: () => void;
+  }[] = [
     ...(canGenerate
       ? [
           {
-            title: translateKey(
-              en.edir.contributions.generateNextContributionEarly,
+            key: "generate",
+            label: i18n.t(
+              translateKey(en.edir.contributions.generateNextEarly),
             ),
-            value: "generate",
-            leadingIcon: (
-              <CalendarPlus size={18} color={colors.onSurfaceVariant} />
-            ),
+            icon: FastForward,
             onPress: () => void generate(),
           },
         ]
@@ -132,16 +137,47 @@ export function ContributionPeriodsScreen({
     ...(canCollectAdvance
       ? [
           {
-            title: translateKey(en.edir.contributions.collectInAdvance),
-            value: "collect-in-advance",
-            leadingIcon: (
-              <HandCoins size={18} color={colors.onSurfaceVariant} />
-            ),
+            key: "collect-in-advance",
+            label: i18n.t(translateKey(en.edir.contributions.collectInAdvance)),
+            icon: CalendarArrowDown,
             onPress: openAdvanceContributionPayment,
           },
         ]
       : []),
   ];
+
+  const actionRow = actionButtons.length ? (
+    <View style={styles.actions}>
+      {actionButtons.map((action) => {
+        const Icon = action.icon;
+        return (
+          <Pressable
+            key={action.key}
+            accessibilityRole="button"
+            onPress={action.onPress}
+            disabled={generating}
+            style={[
+              styles.action,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+                opacity: generating ? 0.6 : 1,
+              },
+            ]}
+          >
+            <Icon size={18} color={colors.primary} />
+            <Text
+              disableTranslation
+              numberOfLines={1}
+              style={[styles.actionText, { color: colors.onSurface }]}
+            >
+              {action.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  ) : null;
 
   if (!canRead) {
     return (
@@ -206,21 +242,8 @@ export function ContributionPeriodsScreen({
         clearSearchAccessibilityLabel={translateKey(
           en.edir.contributions.clearPeriodSearch,
         )}
-        collapsible
-        headerActions={
-          actionItems.length ? (
-            <ContextMenu
-              items={actionItems}
-              headerTitle={translateKey(
-                en.edir.contributions.contributionPeriods,
-              )}
-              disabled={generating}
-              icon={<MoreVertical size={20} color={colors.onSurfaceVariant} />}
-              style={{ width: 40, height: 40, alignItems: "center" }}
-              showCloseIcon={true}
-            />
-          ) : null
-        }
+        toolbarActions={actionRow}
+        toolbarActionsFirst
         matchesFilter={(item, value) => item.period.dueDate === value}
         emptyTitle={translateKey(en.edir.contributions.noContributionsRecorded)}
         emptyMessage={translateKey(
@@ -247,6 +270,7 @@ export function ContributionPeriodsScreen({
             collected={item.totals.collected}
             expected={item.totals.expected}
             paidCount={item.totals.paidCount}
+            current={item.id === items[0]?.id}
             onPress={() => openContributionPeriod(item.id)}
           />
         )}
@@ -259,4 +283,20 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  actions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  action: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+  },
+  actionText: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
 });

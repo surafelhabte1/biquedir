@@ -38,6 +38,8 @@ export type Obligation = {
   memberNumber: string;
   memberName: string;
   workspaceName?: string;
+  /** Member portal: false when this account is not the current household head. */
+  canRequestPayment?: boolean;
   type: string;
   reason: string | null;
   periodStart: string | null;
@@ -256,6 +258,14 @@ export function formatDate(value?: string | null) {
   return language() === "am"
     ? `${month} ${parts.day}፣ ${parts.year}`
     : `${month} ${parts.day}, ${parts.year}`;
+}
+
+/** Ethiopian month and year, e.g. "Tahsas 2019", for period titles. */
+export function formatMonthYear(value?: string | null) {
+  if (!value) return "-";
+  const parts = ethiopianDateParts(value);
+  if (!parts) return value;
+  return `${ethiopianMonthName(value)} ${parts.year}`;
 }
 
 export function formatWeekdayDate(value?: string | null) {

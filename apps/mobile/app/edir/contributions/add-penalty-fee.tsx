@@ -9,6 +9,7 @@ import { openPenaltyMemberSelectionSheet } from "@/src/components/edir/contribut
 import { usePenaltyFeeDraftStore } from "@/src/components/edir/contributions/penalty-fee-draft.store";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { router } from "expo-router";
+import { useEffect } from "react";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
@@ -26,6 +27,8 @@ function AddPenaltyFeeContent({
   );
   const { members, obligationAmounts, customObligationAmounts } =
     context.contributions.index;
+  // Leaving the screen (back or after saving) discards the draft.
+  useEffect(() => () => usePenaltyFeeDraftStore.getState().clearDraft(), []);
 
   if (context.actions.recordContributions !== true) {
     return (

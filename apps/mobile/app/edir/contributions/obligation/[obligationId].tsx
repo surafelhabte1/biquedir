@@ -1,6 +1,9 @@
 import { ContributionRouteShell } from "@/src/components/edir/contributions/contribution-route-shell";
-import { ObligationDetailScreen } from "@/src/components/edir/contributions/obligation-detail-screen";
-import { formatDate } from "@/src/components/edir/contributions/types";
+import {
+  ObligationDetailScreen,
+  ObligationHeaderStatus,
+  ObligationHeaderTitle,
+} from "@/src/components/edir/contributions/obligation-detail-screen";
 import { useLocalSearchParams } from "expo-router";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
@@ -11,16 +14,23 @@ export default function EdirContributionObligationRoute() {
   return (
     <ContributionRouteShell
       title={fallbackTitle}
+      animateBackIcon={false}
       titleForContext={(context) => {
         const obligation = context.contributions.index.obligations.find(
           (item) => item.obligationId === obligationId,
         );
         if (!obligation) return fallbackTitle;
-        const period =
-          obligation.periodStart && obligation.periodEnd
-            ? `${formatDate(obligation.periodStart)} – ${formatDate(obligation.periodEnd)}`
-            : formatDate(obligation.dueDate);
-        return ` #${obligation.memberNumber} . ${period}`;
+        return (
+          <ObligationHeaderTitle context={context} obligation={obligation} />
+        );
+      }}
+      headerRightForContext={(context) => {
+        const obligation = context.contributions.index.obligations.find(
+          (item) => item.obligationId === obligationId,
+        );
+        return obligation ? (
+          <ObligationHeaderStatus context={context} obligation={obligation} />
+        ) : null;
       }}
     >
       {(context) => (

@@ -1,13 +1,49 @@
 import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import {
+  IconTile,
+  toneColors,
+  type Tone,
+} from "@/src/components/ui/design-kit";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
-import { ChevronRight } from "lucide-react-native";
+import {
+  Clock,
+  Gavel,
+  HandHeart,
+  HeartPulse,
+  PartyPopper,
+  Receipt,
+  type LucideIcon,
+} from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { formatDate, formatEtb, type PenaltyFeeCategory } from "./types";
-import en from "@/i18n/locales/en.json";
-import { translateKey } from "@/i18n/translationUtil";
+import { formatDate, type PenaltyFeeCategory } from "./types";
+
+const tr = (key: string, options?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), options);
+
+const formatAmount = (value?: string | number | null) =>
+  Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+// Icon and tone per fee kind; late-contribution penalties get a clock.
+export function categoryVisual(category: PenaltyFeeCategory): {
+  icon: LucideIcon;
+  tone: Tone;
+} {
+  if (category.type === "PENALTY") {
+    return category.reason?.startsWith("Late payment penalty")
+      ? { icon: Clock, tone: "danger" }
+      : { icon: Gavel, tone: "danger" };
+  }
+  if (category.type === "ACCIDENT")
+    return { icon: HeartPulse, tone: "warning" };
+  if (category.type === "DONATION") return { icon: HandHeart, tone: "success" };
+  if (category.type === "EVENT") return { icon: PartyPopper, tone: "primary" };
+  return { icon: Receipt, tone: "neutral" };
+}
 
 export function PenaltyCategoryCard({
   category,
@@ -22,28 +58,33 @@ export function PenaltyCategoryCard({
   paidCount: number;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const total = category.members.length;
-  const progress = total ? paidCount / total : 0;
+  const progress = total ? Math.min(paidCount / total, 1) : 0;
+  const complete = total > 0 && paidCount >= total;
+  const visual = categoryVisual(category);
 
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={i18n.t(translateKey(en.edir.valueValueValueMembers), {
+      accessibilityLabel={tr(en.edir.valueValueValueMembers, {
         value0: typeName,
-        value1: category.reason || "No reason",
+        value1: category.reason || tr(en.edir.contributions.noReasonGiven),
         value2: total,
       })}
       onPress={onPress}
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
       ]}
     >
       <View style={styles.head}>
+        <IconTile icon={visual.icon} tone={visual.tone} size={34} />
         <View style={styles.copy}>
           <Text
             disableTranslation
+            numberOfLines={1}
             style={[styles.title, { color: colors.onSurface }]}
           >
             {typeName}
@@ -53,55 +94,60 @@ export function PenaltyCategoryCard({
             numberOfLines={2}
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {category.reason ||
-              translateKey(en.edir.contributions.noReasonGiven)}
+            {tr(en.edir.contributions.reasonMembers, {
+              reason:
+                category.reason || tr(en.edir.contributions.noReasonGiven),
+              count: total.toLocaleString(),
+            })}
           </Text>
         </View>
-        <ChevronRight size={18} color={colors.onSurfaceVariant} />
+        <Text disableTranslation style={styles.amountLine}>
+          <Text
+            disableTranslation
+            style={[styles.amount, { color: colors.onSurface }]}
+          >
+            {formatAmount(category.amount)}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.each, { color: colors.onSurface }]}
+          >
+            {` ${tr(en.edir.contributions.each)}`}
+          </Text>
+        </Text>
       </View>
 
-      <View style={styles.stats}>
-        <View>
-          <Text
-            disableTranslation
-            style={[styles.caption, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(en.edir.contributions.due, "edir.contributions.due")}{" "}
-            {formatDate(category.dueDate)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.value, { color: colors.onSurface }]}
-          >
-            {formatEtb(category.amount)}{" "}
-            {translateKey(en.edir.contributions.each)}
-          </Text>
-        </View>
-        <View style={styles.right}>
-          <Text
-            disableTranslation
-            style={[styles.caption, { color: colors.onSurfaceVariant }]}
-          >
-            {total.toLocaleString()}{" "}
-            {translateKey(en.edir.contributions.member)}
-            {total === 1 ? "" : "s"} · {formatEtb(collected)}{" "}
-            {translateKey(en.edir.contributions.collected)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.value, { color: colors.onSurface }]}
-          >
-            {paidCount.toLocaleString()}/{total.toLocaleString()}{" "}
-            {translateKey(en.edir.contributions.paid2)}
-          </Text>
-        </View>
+      <View style={styles.meta}>
+        <Text
+          disableTranslation
+          style={[styles.caption, { color: colors.onSurfaceVariant }]}
+        >
+          {tr(en.edir.contributions.dueOn, {
+            date: formatDate(category.dueDate),
+          })}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.caption, { color: colors.onSurfaceVariant }]}
+        >
+          {tr(en.edir.contributions.paidCollected, {
+            paid: paidCount.toLocaleString(),
+            collected: formatAmount(collected),
+          })}
+        </Text>
       </View>
 
       <View style={[styles.track, { backgroundColor: colors.surfaceVariant }]}>
         <View
           style={[
             styles.fill,
-            { width: `${progress * 100}%`, backgroundColor: colors.primary },
+            {
+              width: `${progress * 100}%`,
+              backgroundColor: complete
+                ? toneColors(theme, "success").fg
+                : colors.primary,
+            },
           ]}
         />
       </View>
@@ -113,46 +159,23 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderRadius: 14,
-    padding: 14,
-    gap: 12,
-    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
   },
-  head: {
+  head: { flexDirection: "row", alignItems: "center", gap: 10 },
+  copy: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  caption: { fontSize: scale(10.5) },
+  amountLine: { flexShrink: 0 },
+  amount: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  each: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansSemiBold" },
+  meta: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 10,
   },
-  copy: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: scale(14),
-    fontFamily: "PlusJakartaSansBold",
-  },
-  caption: {
-    fontSize: scale(11),
-  },
-  stats: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  right: {
-    alignItems: "flex-end",
-    flexShrink: 1,
-  },
-  value: {
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansSemiBold",
-  },
-  track: {
-    height: 6,
-    borderRadius: 6,
-    overflow: "hidden",
-  },
-  fill: {
-    height: "100%",
-    borderRadius: 6,
-  },
+  track: { height: 5, borderRadius: 5, overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 6 },
 });

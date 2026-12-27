@@ -4,7 +4,7 @@ import {
   WorkspaceMessage,
 } from "@/src/components/common/workspace-components";
 import Button, { buttonMode } from "@/src/components/ui/button";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
@@ -30,14 +30,17 @@ export function ContributionRouteShell({
   titleForContext,
   headerRightForContext,
   formHeader = false,
+  animateBackIcon,
   children,
 }: {
   title: string;
-  titleForContext?: (context: ContributionRouteContext) => string;
-  headerRightForContext?: (
+  titleForContext?: (
     context: ContributionRouteContext,
-  ) => ReactNode;
+  ) => string | ReactElement;
+  headerRightForContext?: (context: ContributionRouteContext) => ReactNode;
   formHeader?: boolean;
+  /** Pass false to show a still back button. */
+  animateBackIcon?: boolean;
   children: (context: ContributionRouteContext) => ReactNode;
 }) {
   const { colors } = useTheme();
@@ -61,7 +64,7 @@ export function ContributionRouteShell({
 
   let content: ReactNode;
   let headerRight: ReactNode = null;
-  let headerTitle = title;
+  let headerTitle: string | ReactElement = title;
   if (loading) {
     content = (
       <WorkspaceLoading
@@ -121,7 +124,12 @@ export function ContributionRouteShell({
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title={headerTitle} headerRight={headerRight} showBackIcon />
+      <Header
+        title={headerTitle}
+        headerRight={headerRight}
+        showBackIcon
+        animateBackIcon={animateBackIcon}
+      />
       {content}
     </View>
   );

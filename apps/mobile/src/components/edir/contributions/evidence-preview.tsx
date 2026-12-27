@@ -9,7 +9,7 @@ import {
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { blobToDataUri } from "@/src/utils/blob-to-data-uri";
-import { FileText } from "lucide-react-native";
+import { ExternalLink, FileText, Image } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -24,11 +24,14 @@ export function EvidencePreview({
   fileId,
   filename,
   label,
+  variant = "chip",
 }: {
   tenantId: string;
   fileId: string;
   filename?: string | null;
   label?: string;
+  /** `box`: full-width dashed row with an open icon, used inside detail cards. */
+  variant?: "chip" | "box";
 }) {
   const { colors } = useTheme();
   const [loading, setLoading] = useState(false);
@@ -106,20 +109,41 @@ export function EvidencePreview({
         }
         onPress={() => void open()}
         disabled={loading}
-        style={[styles.chip, { borderColor: colors.outline }]}
+        style={
+          variant === "box"
+            ? [
+                styles.box,
+                {
+                  borderColor: colors.primary,
+                  backgroundColor: colors.surfaceVariant,
+                },
+              ]
+            : [styles.chip, { borderColor: colors.outline }]
+        }
       >
         {loading ? (
           <ActivityIndicator size="small" color={colors.primary} />
+        ) : variant === "box" ? (
+          <Image size={20} color={colors.primary} />
         ) : (
           <FileText size={16} color={colors.primary} />
         )}
         <Text
           disableTranslation
           numberOfLines={1}
-          style={[styles.chipText, { color: colors.primary }]}
+          style={
+            variant === "box"
+              ? [styles.boxText, { color: colors.onSurface }]
+              : [styles.chipText, { color: colors.primary }]
+          }
         >
-          {displayLabel}
+          {variant === "box" && !label
+            ? translateKey(en.edir.contributions.viewEvidence)
+            : displayLabel}
         </Text>
+        {variant === "box" ? (
+          <ExternalLink size={18} color={colors.onSurfaceVariant} />
+        ) : null}
       </TouchableOpacity>
       <EvidencePreviewModal
         preview={preview}
@@ -140,6 +164,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     maxWidth: "100%",
+  },
+  box: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  boxText: {
+    flex: 1,
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
   },
   chipText: {
     fontSize: scale(11),
