@@ -180,9 +180,10 @@ export class MemberPortalService {
             status: string;
             workspaceName: string;
             obligationType: string;
+            reason: string | null;
           }>>`
             WITH obligation_payments AS (
-              SELECT o.due_date, o.created_at, o.amount, o.obligation_type, btrim(o.currency) AS currency,
+              SELECT o.due_date, o.created_at, o.amount, o.obligation_type, o.reason, btrim(o.currency) AS currency,
                 w.name AS workspace_name,
                 COALESCE(payment.paid_amount, 0) AS paid_amount
               FROM edir.contribution_obligation o
@@ -203,6 +204,7 @@ export class MemberPortalService {
               GREATEST(amount - paid_amount, 0)::text AS "outstandingAmount",
               currency,
               obligation_type AS "obligationType",
+              reason,
               CASE WHEN GREATEST(amount - paid_amount, 0) = 0 THEN 'PAID'
                    WHEN due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date THEN 'OVERDUE' ELSE 'DUE' END AS status,
               workspace_name AS "workspaceName"
@@ -1417,7 +1419,7 @@ export class MemberPortalService {
         where: { tenantId, edirMembershipRef: { is: { ...householdOf(context.userId!) } } },
         orderBy: [{ dueDate: "desc" }, { createdAt: "desc" }],
         include: {
-          edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, edirWorkspaceRef: { select: { name: true } } } },
+          edirMembershipRef: { select: { memberNumber: true, userId: true, currentHeadUserId: true, currentStatus: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, edirWorkspaceRef: { select: { name: true, status: true } } } },
           contributionScheduleRef: { select: { interval: true, customIntervalDays: true } },
           obligationIdentityRef: {
             include: {
@@ -1458,6 +1460,12 @@ export class MemberPortalService {
           memberNumber: row.edirMembershipRef.memberNumber,
           memberName: [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" "),
           workspaceName: row.edirMembershipRef.edirWorkspaceRef.name,
+          // Same rule as submitEdirPaymentRequest: an OPEN obligation of the current household head, on an active membership and workspace.
+          canRequestPayment:
+            (row.edirMembershipRef.currentHeadUserId ?? row.edirMembershipRef.userId) === context.userId &&
+            row.edirMembershipRef.currentStatus === "ACTIVE" &&
+            row.edirMembershipRef.edirWorkspaceRef.status === "ACTIVE" &&
+            row.status === "OPEN",
           type: row.obligationType,
           reason: row.reason,
           periodStart: row.periodStart?.toISOString().slice(0, 10) ?? null,
@@ -1692,7 +1700,9 @@ export class MemberPortalService {
           for (const relationship of membership.edirrelationshipByEdirMembershipId) {
             if (relationship.relatedUserId !== currentHead.userId && relationship.relatedUserId !== membership.userId) people.push({ userId: relationship.relatedUserId, name: name(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: relationship.lifeStatus === "DECEASED" || reported.has(`${membership.edirMembershipId}:${relationship.relatedUserId}`) });
           }
-          return { membershipId: membership.edirMembershipId, memberNumber: membership.memberNumber, memberName: name(currentHead), workspaceName: membership.edirWorkspaceRef.name, people };
+          // Only the current household head may report a death (see submitEdirDeathEvent).
+          const canReport = (membership.currentHeadUserId ?? membership.userId) === context.userId;
+          return { membershipId: membership.edirMembershipId, memberNumber: membership.memberNumber, memberName: name(currentHead), workspaceName: membership.edirWorkspaceRef.name, people, canReport };
         }),
         events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, subjectUserId: event.subjectUserId, canRemove: event.reportedByUserId === context.userId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.householdNameSnapshot ?? (event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "-"), workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? name(event.subjectUserRef) : "-"), dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
         cases: cases.map((item) => ({ caseId: item.benefitCaseId, eventId: item.deathEventId, membershipId: item.edirMembershipId, memberNumber: item.edirMembershipRef.memberNumber, workspaceName: item.edirMembershipRef.edirWorkspaceRef.name, memberName: item.deathEventRef?.householdNameSnapshot ?? "-", subjectName: item.deathEventRef?.subjectNameSnapshot ?? (item.deathEventRef?.subjectUserRef ? name(item.deathEventRef.subjectUserRef) : "-"), benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: item.edirbenefitapprovalByBenefitCaseId[0] ? { decision: item.edirbenefitapprovalByBenefitCaseId[0].decision, amount: item.edirbenefitapprovalByBenefitCaseId[0].approvedAmount?.toString() ?? null, currency: item.edirbenefitapprovalByBenefitCaseId[0].currency?.trim() ?? "ETB", note: (item.edirbenefitapprovalByBenefitCaseId[0].approvedValueJson as { note?: string } | null)?.note ?? null } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, paymentMethod: fulfillment.paymentMethod, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference, evidence: fulfillment.evidenceFileRef ? { fileId: fulfillment.evidenceFileRef.fileId, filename: fulfillment.evidenceFileRef.filename, mediaType: fulfillment.evidenceFileRef.mediaType } : null })) })),

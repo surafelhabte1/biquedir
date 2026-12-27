@@ -33,7 +33,7 @@ export interface EdirMemberDashboard {
     nextDueDate: string | null;
   }[];
   otherObligationSummary?: { openCount: number; outstandingAmount: string };
-  contributions: { dueDate: string; createdAt: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string; obligationType?: string }[];
+  contributions: { dueDate: string; createdAt: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string; obligationType?: string; reason?: string | null }[];
   upcomingMeetings: {
     meetingId: string;
     workspaceId: string;
