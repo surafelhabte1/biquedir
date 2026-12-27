@@ -170,7 +170,7 @@ export function PayoutSellTurnForm({
         title={available.seller ? "No eligible buyers" : "Winner unavailable"}
         description={
           available.seller
-            ? "No position has paid this round and is still waiting for a turn."
+            ? "No number has paid this round and is still waiting for a turn."
             : "Confirm the round's winner before selling the turn."
         }
       />

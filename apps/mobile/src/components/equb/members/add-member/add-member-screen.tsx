@@ -79,7 +79,7 @@ export function AddMemberScreen({ scope, cycle }: { scope: MembersScope; cycle: 
           title={translateKey(en.equb.members.thisCycleIsFull)}
           description={
             capacityState.positionsFull
-              ? `All ${capacityState.maximumPositions} positions are taken. To add more members, increase “Max positions” in Setup.`
+              ? `All ${capacityState.maximumPositions} numbers are taken. To add more members, increase “Max numbers” in Setup.`
               : `This EQUB plan allows up to ${readiness.data?.maximumParticipants} participants in a cycle.`
           }
         />

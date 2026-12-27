@@ -10,6 +10,7 @@ import { apiRequest, apiRequestWithResponse } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Key, type ReactNode, useEffect, useState } from "react";
 import {
+  Banknote,
   CheckCircle2,
   ChevronDown,
   Gavel,
@@ -21,8 +22,10 @@ import {
 import {
   IconTile,
   Pill,
+  ProgressBar,
   statusTone,
   toneColors,
+  type Tone,
 } from "@/src/components/ui/design-kit";
 import {
   KeyboardAvoidingView,
@@ -89,18 +92,15 @@ function getPenaltyTypeAndDescription(reason: string) {
   };
 }
 
-function DashedDivider() {
-  const { colors } = useTheme();
-  return (
-    <View style={componentStyles.dashedClip}>
-      <View
-        style={[componentStyles.dashedLine, { borderColor: colors.outline }]}
-      />
-    </View>
-  );
+/** Recorded and approved payments read as done (green). */
+function paymentStatusTone(status: string): Tone {
+  const key = status.toUpperCase();
+  if (key === "RECORDED" || key === "CONFIRMED" || key === "APPROVED")
+    return "success";
+  return statusTone(status);
 }
 
-/** Label on the left, value on the right, dashed divider below (approved design). */
+/** Label on the left, value on the right, hairline divider below. */
 function DetailRow({
   label,
   value,
@@ -140,7 +140,14 @@ function DetailRow({
           {accessory}
         </View>
       </View>
-      {divider ? <DashedDivider /> : null}
+      {divider ? (
+        <View
+          style={[
+            componentStyles.rowDivider,
+            { backgroundColor: colors.outlineVariant },
+          ]}
+        />
+      ) : null}
     </>
   );
 }
@@ -1101,6 +1108,17 @@ export function CollectionMemberDetails({
   const totalPaidAmount = paidAmount + additionalPaidAmount + penaltyPaidAmount;
   const totalOutstandingAmount =
     outstandingAmount + additionalOutstandingAmount + penaltyOutstandingAmount;
+  const roundOutstanding = outstandingAmount + additionalOutstandingAmount;
+  const roundDue = expectedAmount + additionalAmount;
+  const summaryPercent =
+    roundDue > 0
+      ? Math.round(
+          (Math.min(roundDue, paidAmount + additionalPaidAmount) / roundDue) *
+            100,
+        )
+      : 0;
+  const summaryTone: Tone =
+    roundOutstanding <= 0 && roundDue > 0 ? "success" : "primary";
   const paymentMap = new Map<
     string,
     EqubSavingPayment & { positions: number[] }
@@ -1407,7 +1425,7 @@ export function CollectionMemberDetails({
                   disableTranslation
                   style={[
                     componentStyles.headerInitials,
-                    { color: colors.primary },
+                    { color: colors.onPrimary },
                   ]}
                 >
                   {(member.personName || "?")
@@ -1549,51 +1567,118 @@ export function CollectionMemberDetails({
               <Text
                 disableTranslation
                 style={[
-                  styles.cardTitle,
-                  componentStyles.cardHeading,
-                  { color: colors.onSurface },
+                  componentStyles.summaryLabel,
+                  { color: colors.onSurfaceVariant },
                 ]}
               >
                 {translateKey(en.equb.collection.roundSummary)}
               </Text>
-              <View>
-                <DetailRow
-                  label={translateKey(en.equb.members.expectedContribution)}
-                  value={formatMoney(String(expectedAmount), currency)}
-                />
-                <DetailRow
-                  label={translateKey(en.equb.collection.additionalSaving)}
-                  value={formatMoney(String(additionalAmount), currency)}
-                />
-                <DetailRow
-                  label={translateKey(en.equb.collection.totalAmountPaid)}
-                  value={formatMoney(String(totalPaidAmount), currency)}
-                />
-                <DetailRow
-                  label={translateKey(en.equb.collection.outstandingAmount)}
-                  value={formatMoney(
-                    String(outstandingAmount + additionalOutstandingAmount),
-                    currency,
-                  )}
-                  valueColor={
-                    outstandingAmount + additionalOutstandingAmount > 0
-                      ? colors.error
-                      : undefined
-                  }
-                  divider={penaltyOutstandingAmount > 0}
-                />
-                {penaltyOutstandingAmount > 0 ? (
-                  <DetailRow
-                    label={translateKey(en.equb.collection.penaltyOutstanding)}
-                    value={formatMoney(
-                      String(penaltyOutstandingAmount),
-                      currency,
-                    )}
-                    valueColor={colors.error}
-                    divider={false}
-                  />
-                ) : null}
+              <View style={componentStyles.summaryTotalRow}>
+                <View style={componentStyles.summaryCopy}>
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.summarySub,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {translateKey(en.equb.collection.totalAmountPaid)}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.summaryTotal,
+                      { color: colors.onSurface },
+                    ]}
+                  >
+                    {formatMoney(String(totalPaidAmount), currency)}
+                  </Text>
+                </View>
+                <Text
+                  disableTranslation
+                  style={[
+                    componentStyles.summaryPercent,
+                    { color: toneColors(theme, summaryTone).fg },
+                  ]}
+                >
+                  {`${summaryPercent}%`}
+                </Text>
               </View>
+              <ProgressBar percent={summaryPercent} tone={summaryTone} />
+              <View
+                style={[
+                  componentStyles.amountStrip,
+                  componentStyles.summaryStrip,
+                  { backgroundColor: colors.surfaceVariant },
+                ]}
+              >
+                {[
+                  {
+                    label: translateKey(en.equb.members.expectedContribution),
+                    value: formatMoney(String(expectedAmount), currency),
+                  },
+                  {
+                    label: translateKey(en.equb.collection.additionalSaving),
+                    value: formatMoney(String(additionalAmount), currency),
+                  },
+                  {
+                    label: translateKey(en.equb.collection.outstandingAmount),
+                    value: formatMoney(String(roundOutstanding), currency),
+                    color: roundOutstanding > 0 ? colors.error : undefined,
+                  },
+                ].map((cell) => (
+                  <View key={cell.label} style={componentStyles.amountCell}>
+                    <Text
+                      disableTranslation
+                      numberOfLines={2}
+                      style={[
+                        componentStyles.amountLabel,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {cell.label}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      numberOfLines={1}
+                      style={[
+                        componentStyles.amountValue,
+                        { color: cell.color ?? colors.onSurface },
+                      ]}
+                    >
+                      {cell.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              {penaltyOutstandingAmount > 0 ? (
+                <View
+                  style={[
+                    componentStyles.penaltyNotice,
+                    { backgroundColor: colors.errorContainer },
+                  ]}
+                >
+                  <Gavel size={14} color={colors.error} />
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.penaltyNoticeLabel,
+                      { color: colors.error },
+                    ]}
+                  >
+                    {translateKey(en.equb.collection.penaltyOutstanding)}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.penaltyNoticeValue,
+                      { color: colors.error },
+                    ]}
+                  >
+                    {formatMoney(String(penaltyOutstandingAmount), currency)}
+                  </Text>
+                </View>
+              ) : null}
             </View>
             {collectionRequests.map((request) => (
               <View
@@ -1798,41 +1883,54 @@ export function CollectionMemberDetails({
                     {paidPayments.map((payment, index) => (
                       <View
                         key={payment.paymentId}
-                        style={componentStyles.paymentEntry}
+                        style={[
+                          componentStyles.paymentEntry,
+                          index > 0 && {
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                            borderTopColor: colors.outlineVariant,
+                          },
+                        ]}
                       >
-                        <DetailRow
-                          label={
-                            paidPayments.length > 1
-                              ? `Amount ${index + 1}`
-                              : "Amount"
-                          }
-                          value={formatMoney(
-                            payment.amount,
-                            payment.currency || currency,
-                          )}
-                        />
-                        {payment.paidAt ? (
-                          <DetailRow
-                            label={translateKey(en.equb.collection.paymentDate)}
-                            value={payment.paidAt.slice(0, 10)}
-                          />
-                        ) : null}
-                        {payment.paymentMethod ? (
-                          <DetailRow
-                            label={translateKey(
-                              en.edir.contributions.paymentMethod,
-                            )}
-                            value={paymentMethodLabel(payment.paymentMethod)}
-                          />
-                        ) : null}
-                        {payment.status ? (
-                          <DetailRow
-                            label={translateKey(
-                              en.edir.contributions.paymentStatus,
-                            )}
-                            value={formatStatus(payment.status)}
-                          />
-                        ) : null}
+                        <View style={componentStyles.paymentHead}>
+                          <IconTile icon={Banknote} tone="success" size={32} />
+                          <View style={componentStyles.summaryCopy}>
+                            <Text
+                              disableTranslation
+                              style={[
+                                componentStyles.paymentAmount,
+                                { color: colors.onSurface },
+                              ]}
+                            >
+                              {formatMoney(
+                                payment.amount,
+                                payment.currency || currency,
+                              )}
+                            </Text>
+                            <Text
+                              disableTranslation
+                              numberOfLines={1}
+                              style={[
+                                componentStyles.paymentMeta,
+                                { color: colors.onSurfaceVariant },
+                              ]}
+                            >
+                              {[
+                                payment.paidAt?.slice(0, 10),
+                                payment.paymentMethod
+                                  ? paymentMethodLabel(payment.paymentMethod)
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </Text>
+                          </View>
+                          {payment.status ? (
+                            <Pill
+                              tone={paymentStatusTone(payment.status)}
+                              label={formatStatus(payment.status)}
+                            />
+                          ) : null}
+                        </View>
                         {payment.source && payment.source !== "SAVING" ? (
                           <DetailRow
                             label={translateKey(en.equb.collection.paymentType)}
@@ -2277,15 +2375,15 @@ const componentStyles = StyleSheet.create({
     gap: 10,
   },
   headerAvatar: {
-    width: scale(38),
-    height: scale(38),
-    borderRadius: scale(19),
-    backgroundColor: "#FFFFFF",
+    width: scale(34),
+    height: scale(34),
+    borderRadius: scale(17),
+    backgroundColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     justifyContent: "center",
   },
   headerInitials: {
-    fontSize: scale(13),
+    fontSize: scale(12),
     fontFamily: "PlusJakartaSansBold",
   },
   headerName: {
@@ -2340,7 +2438,70 @@ const componentStyles = StyleSheet.create({
     marginTop: 8,
   },
   paymentEntry: {
-    marginBottom: 2,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  paymentHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingBottom: 4,
+  },
+  paymentAmount: {
+    fontSize: scale(14),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  paymentMeta: {
+    fontSize: scale(10.5),
+  },
+  summaryLabel: {
+    fontSize: scale(10.5),
+    fontFamily: "PlusJakartaSansBold",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  summaryTotalRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    marginTop: 4,
+    marginBottom: 6,
+  },
+  summarySub: {
+    fontSize: scale(11),
+  },
+  summaryTotal: {
+    fontSize: scale(22),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  summaryPercent: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansBold",
+    paddingBottom: 4,
+  },
+  summaryStrip: {
+    marginTop: 10,
+  },
+  penaltyNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 8,
+  },
+  penaltyNoticeLabel: {
+    flex: 1,
+    fontSize: scale(11.5),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  penaltyNoticeValue: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
   },
   penaltyRow: {
     flexDirection: "row",
@@ -2547,11 +2708,6 @@ const componentStyles = StyleSheet.create({
     paddingVertical: 12,
     gap: 4,
   },
-  cardHeading: {
-    fontSize: scale(13.5),
-    fontFamily: "PlusJakartaSansBold",
-    marginBottom: 2,
-  },
   content: {
     padding: 12,
     paddingBottom: 20,
@@ -2599,11 +2755,11 @@ const componentStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
   detailLabel: {
     flexShrink: 1,
-    fontSize: scale(12.5),
+    fontSize: scale(12),
   },
   detailValueWrap: {
     flexDirection: "row",
@@ -2615,18 +2771,8 @@ const componentStyles = StyleSheet.create({
   detailValue: {
     flexShrink: 1,
     textAlign: "right",
-    fontSize: scale(13),
-    fontFamily: "PlusJakartaSansBold",
-  },
-  dashedClip: {
-    height: 1,
-    overflow: "hidden",
-  },
-  dashedLine: {
-    height: 2,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderRadius: 1,
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansSemiBold",
   },
   copyInlineButton: {
     width: 26,

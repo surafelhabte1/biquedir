@@ -3,12 +3,7 @@ import { Pill, statusTone } from "@/src/components/ui/design-kit";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { ChevronRight } from "lucide-react-native";
-import {
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 
@@ -37,7 +32,8 @@ export function EqubMemberCard({
   onPress?: () => void;
   containerStyle?: StyleProp<ViewStyle>;
 }) {
-  const { colors } = useTheme();
+  // Solid blue initials when there is no photo, like the round screen.
+  const { colors, dark } = useTheme();
   const initials =
     name
       .split(/\s+/)
@@ -56,11 +52,14 @@ export function EqubMemberCard({
         />
       ) : (
         <View
-          style={[styles.avatar, { backgroundColor: colors.primaryContainer }]}
+          style={[
+            styles.avatar,
+            { backgroundColor: dark ? "#2B6CB0" : "#5691E8" },
+          ]}
         >
           <Text
             disableTranslation
-            style={[styles.initials, { color: colors.onPrimaryContainer }]}
+            style={[styles.initials, { color: "#FFFFFF" }]}
           >
             {initials}
           </Text>

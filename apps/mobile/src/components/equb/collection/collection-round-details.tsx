@@ -38,6 +38,10 @@ export function CollectionRoundDetails({
   onRefresh?: () => Promise<unknown>;
 }) {
   const theme = useTheme();
+  // Solid blue initials avatars, paired with the solid green status pills.
+  const warmBlue = theme.dark
+    ? { bg: "#2B6CB0", fg: "#FFFFFF" }
+    : { bg: "#5691E8", fg: "#FFFFFF" };
   const { colors } = theme;
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
@@ -128,14 +132,14 @@ export function CollectionRoundDetails({
                 <View
                   style={[
                     componentStyles.avatar,
-                    { backgroundColor: colors.primaryContainer },
+                    { backgroundColor: warmBlue.bg },
                   ]}
                 >
                   <Text
                     disableTranslation
                     style={[
                       componentStyles.avatarText,
-                      { color: colors.onPrimaryContainer },
+                      { color: warmBlue.fg },
                     ]}
                   >
                     {initialsOf(name)}

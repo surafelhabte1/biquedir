@@ -168,7 +168,7 @@ export function remainingParts(plan: SavingPlan) {
 export function sharesMessage(plan: SavingPlan) {
   const left = remainingParts(plan);
   if (left === 0) return { ok: true, text: "Shares add up to one full saving." };
-  if (left > 0) return { ok: false, text: `${fromParts(left)} of this position is still unassigned.` };
+  if (left > 0) return { ok: false, text: `${fromParts(left)} of this number is still unassigned.` };
   return { ok: false, text: `The shares add up to ${fromParts(SHARE_PARTS - left)}; they must add up to 1.0000.` };
 }
 

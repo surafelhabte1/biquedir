@@ -74,7 +74,7 @@ export function savingPlanSchema(mode: "add" | "edit") {
     if (mode === "add") {
       const needed = positionCountOf(plan);
       if (plan.positions.length !== needed) {
-        return fail(needed === 1 ? "Choose a position for this member." : `Choose ${needed} positions for this member.`);
+        return fail(needed === 1 ? "Choose a number for this member." : `Choose ${needed} numbers for this member.`);
       }
     }
   });

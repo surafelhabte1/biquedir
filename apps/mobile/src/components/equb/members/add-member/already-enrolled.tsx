@@ -32,7 +32,7 @@ export function AlreadyEnrolled({
           ),
           {
             value0: resolvedName(resolution),
-            value1: resolution.enrolledLabel ?? "a position",
+            value1: resolution.enrolledLabel ?? "a number",
           },
         )}
         action={

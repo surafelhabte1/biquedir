@@ -91,7 +91,7 @@ function reportRows(report: EqubReconciliationReport): CsvRow[] {
     [text("Member report")],
     [
       text("Member"),
-      text("Position"),
+      text("Number"),
       text(`Saved (${reconciliation.currency})`),
       text(`Received (${reconciliation.currency})`),
       text(`Outstanding (${reconciliation.currency})`),
@@ -109,7 +109,7 @@ function reportRows(report: EqubReconciliationReport): CsvRow[] {
     [text("Outstanding arrears")],
     [
       text("Member"),
-      text("Position"),
+      text("Number"),
       text(`Outstanding (${reconciliation.currency})`),
     ],
     ...arrears.map((member) => [
@@ -280,14 +280,14 @@ export function buildEqubReconciliationHtml(report: EqubReconciliationReport) {
   <section>
     <h2>Member report</h2>
     ${reportTable(
-      ["Member", "Position", "Saved", "Received", "Outstanding", "Income share"],
+      ["Member", "Number", "Saved", "Received", "Outstanding", "Income share"],
       memberRows,
     )}
   </section>
   <section>
     <h2>Outstanding arrears (${arrears.length} members · ${escapeHtml(money(closeout.steps.contributions.outstandingAmount))})</h2>
     ${reportTable(
-      ["Member", "Position", "Outstanding"],
+      ["Member", "Number", "Outstanding"],
       arrearsRows.length
         ? arrearsRows
         : [["No outstanding arrears", "—", money(0)]],

@@ -36,11 +36,29 @@ import { EvidencePreview } from "@/src/components/edir/contributions/evidence-pr
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import {
+  IconTile,
   Pill,
+  ProgressBar,
   statusTone,
   toneColors,
   type Tone,
 } from "@/src/components/ui/design-kit";
+import {
+  BadgeCheck,
+  CalendarDays,
+  Coins,
+  Hash,
+  IdCard,
+  PhoneCall,
+  Phone,
+  PieChart,
+  PiggyBank,
+  ShieldCheck,
+  Trophy,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from "lucide-react-native";
 import { memberStatus } from "../member-status";
 import { scale } from "react-native-size-matters";
 
@@ -213,23 +231,32 @@ export function MemberDetailsScreen({
     ? []
     : [
         {
+          icon: Phone,
           label: t(en.common.phone),
           value: row.phone ?? restricted("Not provided"),
           muted: !row.phone,
         },
         {
+          icon: PhoneCall,
           label: t(en.equb.members.additionalPhone),
           value: row.alternatePhone || "—",
           muted: !row.alternatePhone,
         },
         ...(row.identityType
-          ? [{ label: t(en.edir.identityType), value: row.identityType }]
+          ? [
+              {
+                icon: IdCard,
+                label: t(en.edir.identityType),
+                value: row.identityType,
+              },
+            ]
           : []),
       ];
   const profile: DetailItem[] = [
     ...contact,
-    { label: t(en.common.role), value: row.role ?? "Member" },
+    { icon: BadgeCheck, label: t(en.common.role), value: row.role ?? "Member" },
     {
+      icon: CalendarDays,
       label: t(en.equb.members.enrolled),
       value: row.joinedAt ? formatDate(row.joinedAt) : "Unavailable",
       muted: !row.joinedAt,
@@ -237,33 +264,41 @@ export function MemberDetailsScreen({
   ];
   const saving: DetailItem[] = [
     {
+      icon: Hash,
       label: t(en.equb.members.positions),
       value: `#${positions}`,
     },
     {
+      icon: Coins,
       label: t(en.equb.historyscreentsx.savingPerRound),
       value: savingLabel(row, cycle),
     },
     {
+      icon: PieChart,
       label: t(en.equb.members.shareOfPosition),
       value: formatShare(row.contributionFraction ?? 1),
     },
-    ...(row.shareHolders ?? []).map((holder) => ({
-      label: `Share holder · ${holder.personName ?? "Share holder"}`,
-      value: formatShare(Number(holder.contributionFraction)),
-    })),
     {
+      icon: Trophy,
       label: t(en.equb.members.winningRound),
       value: row.turnNo ? `Round ${row.turnNo}` : "Not assigned",
       muted: !row.turnNo,
     },
-    {
-      label: t(en.equb.members.payoutStatus),
-      value: "",
-      pill: payout,
-    },
+    ...(row.shareHolders ?? []).map((holder) => ({
+      icon: Users,
+      label: `Share holder · ${holder.personName ?? "Share holder"}`,
+      value: formatShare(Number(holder.contributionFraction)),
+    })),
   ];
   const outstanding = Number(row.outstandingAmount ?? 0);
+  const expectedTotal = Number(row.expectedContributions ?? 0);
+  const recordedTotal = Number(row.recordedContributions ?? 0);
+  const recordedPercent =
+    expectedTotal > 0
+      ? Math.round(
+          (Math.min(expectedTotal, recordedTotal) / expectedTotal) * 100,
+        )
+      : 0;
   const money = [
     {
       label: t(en.equb.members.statExpected),
@@ -298,12 +333,14 @@ export function MemberDetailsScreen({
       }
     >
       <View style={[styles.hero, { backgroundColor: colors.primary }]}>
-        <View style={[styles.avatarRing, { backgroundColor: colors.surface }]}>
+        <View
+          style={[styles.avatarRing, { borderColor: "rgba(255,255,255,0.35)" }]}
+        >
           <MemberAvatar
             name={row.personName ?? "Member"}
             tenantId={scope.tenantId}
             avatarUri={row.avatarUri}
-            size={72}
+            size={56}
             editable={canEditAvatar}
             uploadUrl={`/api/equb/tenants/${encodeURIComponent(scope.tenantId)}/workspaces/${encodeURIComponent(scope.workspaceId)}/cycles/${encodeURIComponent(scope.cycleId)}/participants/${encodeURIComponent(participationId)}/avatar`}
             onAvatarUpdated={async () => {
@@ -325,63 +362,103 @@ export function MemberDetailsScreen({
             }}
           />
         </View>
-        <Text
-          disableTranslation
-          numberOfLines={2}
-          style={[styles.heroName, { color: colors.onPrimary }]}
-        >
-          {name}
-        </Text>
-        <View style={styles.heroPills}>
-          <View style={[styles.heroPill, { backgroundColor: colors.surface }]}>
-            <Text
-              disableTranslation
-              style={[styles.heroPillText, { color: colors.primary }]}
+        <View style={styles.heroCopy}>
+          <Text
+            disableTranslation
+            numberOfLines={2}
+            style={[styles.heroName, { color: colors.onPrimary }]}
+          >
+            {name}
+          </Text>
+          <View style={styles.heroPills}>
+            <View
+              style={[
+                styles.heroPill,
+                { backgroundColor: "rgba(255,255,255,0.18)" },
+              ]}
             >
-              {`${t(en.common.position)} #${positions}`}
-            </Text>
+              <Hash size={11} color={colors.onPrimary} strokeWidth={2.5} />
+              <Text
+                disableTranslation
+                style={[styles.heroPillText, { color: colors.onPrimary }]}
+              >
+                {`${t(en.common.position)} ${positions}`}
+              </Text>
+            </View>
+            <Pill
+              label={formatStatus(row.currentStatus)}
+              tone={statusTone(row.currentStatus)}
+            />
           </View>
-          <Pill
-            label={formatStatus(row.currentStatus)}
-            tone={statusTone(row.currentStatus)}
-          />
         </View>
       </View>
 
-      <View style={styles.stats}>
-        {money.map((item) => (
-          <View
-            key={item.label}
+      <View
+        style={[
+          styles.statsCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <View style={styles.statsRow}>
+          {money.map((item, index) => (
+            <View
+              key={item.label}
+              style={[
+                styles.stat,
+                index > 0 && {
+                  borderLeftWidth: StyleSheet.hairlineWidth,
+                  borderLeftColor: colors.outlineVariant,
+                },
+              ]}
+            >
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.statLabel, { color: colors.onSurfaceVariant }]}
+              >
+                {item.label}
+              </Text>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.statValue, { color: item.color }]}
+              >
+                {item.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.progressRow}>
+          <View style={styles.progressBar}>
+            <ProgressBar
+              percent={recordedPercent}
+              tone={outstanding > 0 ? "primary" : "success"}
+            />
+          </View>
+          <Text
+            disableTranslation
             style={[
-              styles.stat,
+              styles.progressText,
               {
-                backgroundColor: colors.surface,
-                borderColor: colors.outlineVariant,
+                color:
+                  outstanding > 0
+                    ? colors.primary
+                    : toneColors(theme, "success").fg,
               },
             ]}
           >
-            <Text
-              disableTranslation
-              numberOfLines={1}
-              style={[styles.statLabel, { color: colors.onSurfaceVariant }]}
-            >
-              {item.label}
-            </Text>
-            <Text
-              disableTranslation
-              numberOfLines={1}
-              style={[styles.statValue, { color: item.color }]}
-            >
-              {item.value}
-            </Text>
-          </View>
-        ))}
+            {`${recordedPercent}%`}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.cards}>
-        <DetailCard
+        <InfoGridCard
           title={t(en.equb.members.profile)}
-          description={t(en.equb.members.profileInThisOrganization)}
+          icon={UserRound}
           items={profile}
         >
           {row.identityValue ? (
@@ -397,14 +474,20 @@ export function MemberDetailsScreen({
               }
             />
           ) : null}
-        </DetailCard>
-        <DetailCard
+        </InfoGridCard>
+        <InfoGridCard
           title={t(en.equb.members.savingAndPositions)}
+          icon={PiggyBank}
           items={saving}
+          headerRight={<Pill label={payout.label} tone={payout.tone} />}
         />
         <ContributionHistory items={history.data} loading={history.isLoading} />
         {isCurrentChairperson ? (
-          <DetailCard title={t(en.equb.members.transferOwnership)} items={[]}>
+          <DetailCard
+            title={t(en.equb.members.transferOwnership)}
+            icon={ShieldCheck}
+            items={[]}
+          >
             <Button
               title={translateKey(en.equb.members.transferOwnership)}
               onPress={openTransferOwnership}
@@ -421,21 +504,111 @@ export function MemberDetailsScreen({
 }
 
 type DetailItem = {
+  icon?: LucideIcon;
   label: string;
   value: string;
   muted?: boolean;
   pill?: { label: string; tone: Tone };
 };
 
-// White card with a title and label / value rows split by dashed lines.
+// Card with an icon title and a two-column grid of icon tiles.
+function InfoGridCard({
+  title,
+  icon,
+  items,
+  headerRight,
+  children,
+}: {
+  title: string;
+  icon: LucideIcon;
+  items: DetailItem[];
+  headerRight?: ReactNode;
+  children?: ReactNode;
+}) {
+  const theme = useTheme();
+  const { colors } = theme;
+  const tint = toneColors(theme, "primary");
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
+    >
+      <View style={styles.cardHead}>
+        <IconTile icon={icon} tone="primary" size={28} />
+        <Text
+          disableTranslation
+          style={[
+            styles.cardTitle,
+            styles.cardHeadCopy,
+            { color: colors.onSurface },
+          ]}
+        >
+          {title}
+        </Text>
+        {headerRight}
+      </View>
+      <View style={styles.grid}>
+        {items.map((item, index) => {
+          const Icon = item.icon;
+          return (
+            <View
+              key={`${item.label}-${index}`}
+              style={[styles.tile, { backgroundColor: colors.surfaceVariant }]}
+            >
+              {Icon ? (
+                <View style={[styles.tileIcon, { backgroundColor: tint.bg }]}>
+                  <Icon size={13} color={tint.fg} strokeWidth={2.2} />
+                </View>
+              ) : null}
+              <View style={styles.tileCopy}>
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[styles.tileLabel, { color: colors.onSurfaceVariant }]}
+                >
+                  {item.label}
+                </Text>
+                {item.pill ? (
+                  <Pill label={item.pill.label} tone={item.pill.tone} />
+                ) : (
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[
+                      styles.tileValue,
+                      {
+                        color: item.muted
+                          ? colors.onSurfaceVariant
+                          : colors.onSurface,
+                      },
+                    ]}
+                  >
+                    {item.value}
+                  </Text>
+                )}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+// White card with an icon title and label / value rows split by hairlines.
 export function DetailCard({
   title,
   description,
+  icon,
   items,
   children,
 }: {
   title: string;
   description?: string;
+  icon?: LucideIcon;
   items: DetailItem[];
   children?: ReactNode;
 }) {
@@ -448,20 +621,26 @@ export function DetailCard({
       ]}
     >
       <View style={styles.cardHead}>
-        <Text
-          disableTranslation
-          style={[styles.cardTitle, { color: colors.onSurface }]}
-        >
-          {title}
-        </Text>
-        {description ? (
+        {icon ? <IconTile icon={icon} tone="primary" size={28} /> : null}
+        <View style={styles.cardHeadCopy}>
           <Text
             disableTranslation
-            style={[styles.cardDescription, { color: colors.onSurfaceVariant }]}
+            style={[styles.cardTitle, { color: colors.onSurface }]}
           >
-            {description}
+            {title}
           </Text>
-        ) : null}
+          {description ? (
+            <Text
+              disableTranslation
+              style={[
+                styles.cardDescription,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {description}
+            </Text>
+          ) : null}
+        </View>
       </View>
       {items.map((item, index) => (
         <View
@@ -469,8 +648,7 @@ export function DetailCard({
           style={[
             styles.detailRow,
             index < items.length - 1 && {
-              borderBottomWidth: 1,
-              borderStyle: "dashed",
+              borderBottomWidth: StyleSheet.hairlineWidth,
               borderBottomColor: colors.outlineVariant,
             },
           ]}
@@ -596,79 +774,129 @@ function TransferOwnershipContent({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: 32 },
+  content: { paddingBottom: 24 },
   hero: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingTop: 8,
-    paddingBottom: 52,
+    paddingTop: 4,
+    paddingBottom: 40,
     paddingHorizontal: 16,
-    gap: 8,
+    gap: 14,
   },
   avatarRing: {
-    padding: 3,
+    padding: 2,
     borderRadius: 999,
+    borderWidth: 2,
   },
+  heroCopy: { flex: 1, minWidth: 0, gap: 6 },
   heroName: {
     fontSize: scale(17),
     fontFamily: "PlusJakartaSansBold",
-    textAlign: "center",
   },
-  heroPills: { flexDirection: "row", gap: 6 },
+  heroPills: { flexDirection: "row", alignItems: "center", gap: 6 },
   heroPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
     borderRadius: 99,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
   heroPillText: {
     fontSize: scale(10.5),
     fontFamily: "PlusJakartaSansBold",
   },
-  stats: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: -36,
-    paddingHorizontal: 16,
+  statsCard: {
+    marginTop: -28,
+    marginHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: 12,
+    gap: 10,
   },
+  statsRow: { flexDirection: "row" },
   stat: {
     flex: 1,
     minWidth: 0,
-    borderWidth: 1,
-    borderRadius: 16,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 4,
+    gap: 3,
   },
-  statLabel: { fontSize: scale(10.5) },
+  statLabel: { fontSize: scale(10) },
   statValue: {
-    fontSize: scale(14),
+    fontSize: scale(13.5),
     fontFamily: "PlusJakartaSansBold",
   },
-  cards: { padding: 16, paddingTop: 12, gap: 12 },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+  },
+  progressBar: { flex: 1 },
+  progressText: {
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 4,
+  },
+  tile: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  tileIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tileCopy: { flex: 1, minWidth: 0, gap: 1 },
+  tileLabel: { fontSize: scale(9.5) },
+  tileValue: {
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  cards: { padding: 12, gap: 10 },
   card: {
     borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 4,
+    borderRadius: 16,
+    padding: 12,
+    gap: 6,
   },
-  cardHead: { gap: 2, marginBottom: 4 },
+  cardHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 4,
+  },
+  cardHeadCopy: { flex: 1, minWidth: 0, gap: 1 },
   cardTitle: {
-    fontSize: scale(14),
+    fontSize: scale(13.5),
     fontFamily: "PlusJakartaSansBold",
   },
-  cardDescription: { fontSize: scale(11) },
+  cardDescription: { fontSize: scale(10.5) },
   detailRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   detailLabel: { fontSize: scale(11.5) },
   detailValue: {
     flexShrink: 1,
     textAlign: "right",
     fontSize: scale(12),
-    fontFamily: "PlusJakartaSansBold",
+    fontFamily: "PlusJakartaSansSemiBold",
   },
 });

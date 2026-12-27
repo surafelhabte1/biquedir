@@ -153,7 +153,7 @@ export function useDrawState(
 
   // One status both officers and members read, explaining what to do next.
   const emptyMessage = allDrawn
-    ? "Draw complete — every position has won."
+    ? "Draw complete — every number has won."
     : noRoundOpen
       ? "Open the first round in Collection to begin."
       : selectedRound === null
@@ -166,11 +166,11 @@ export function useDrawState(
 
   const headLabel = upfront
     ? allDrawn
-      ? "All positions drawn"
+      ? "All numbers drawn"
       : `Drawn ${drawnCount} of ${rounds.length} · ${rounds.length - drawnCount} left`
     : !hasDrawableRound
       ? allDrawn
-        ? "All positions drawn"
+        ? "All numbers drawn"
         : noRoundOpen
           ? "No round open yet"
           : "No round open to draw"

@@ -18,10 +18,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import {
-  useLanguageSheet,
-  useLanguageThemeSummary,
-} from "@/src/components/common/language-switcher";
+import { useLanguageSheet } from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
 import { SignOutSection } from "@/src/components/common/sign-out-section";
 import { IconTile, type Tone } from "@/src/components/ui/design-kit";
@@ -38,8 +35,6 @@ type MoreItem = {
   requiresCycle?: boolean;
   /** Icon colour on the menu row. */
   tone?: Tone;
-  /** Show the description under the title on the menu row. */
-  showDescription?: boolean;
 };
 
 const items: MoreItem[] = [
@@ -89,7 +84,6 @@ const items: MoreItem[] = [
     description: translateKey(en.equb.reviewImportantActivityInYourEqub),
     icon: ClipboardList,
     path: "/equb/audit-log" as Href,
-    showDescription: true,
     tone: "neutral",
   },
   {
@@ -97,7 +91,6 @@ const items: MoreItem[] = [
     description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
-    showDescription: true,
     tone: "neutral",
   },
 ];
@@ -145,7 +138,6 @@ const memberItems: MoreItem[] = [
     description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
-    showDescription: true,
     tone: "neutral",
   },
 ];
@@ -160,7 +152,6 @@ export function More({
   const { colors } = useTheme();
   const { t } = useTranslation();
   const openLanguageSheet = useLanguageSheet();
-  const languageThemeSummary = useLanguageThemeSummary();
   const tenant = useTenantStore((state) => state.tenant);
   const { isChairperson } = useSubscriptionChairperson(
     tenant?.id,
@@ -226,10 +217,7 @@ export function More({
               ]}
             >
               {group.items.map(
-                (
-                  { title, description, icon, path, tone, showDescription },
-                  index,
-                ) => (
+                ({ title, description, icon, path, tone }, index) => (
                   <TouchableOpacity
                     key={title}
                     accessibilityRole="button"
@@ -247,7 +235,7 @@ export function More({
                       },
                     ]}
                   >
-                    <IconTile icon={icon} tone={tone ?? "primary"} size={40} />
+                    <IconTile icon={icon} tone={tone ?? "primary"} size={34} />
                     <View style={styles.copy}>
                       <Text
                         disableTranslation
@@ -255,18 +243,6 @@ export function More({
                       >
                         {title}
                       </Text>
-                      {showDescription ? (
-                        <Text
-                          disableTranslation
-                          numberOfLines={2}
-                          style={[
-                            styles.description,
-                            { color: colors.onSurfaceVariant },
-                          ]}
-                        >
-                          {description}
-                        </Text>
-                      ) : null}
                     </View>
                     <ChevronRight size={18} color={colors.onSurfaceVariant} />
                   </TouchableOpacity>
@@ -294,16 +270,10 @@ export function More({
             },
           ]}
         >
-          <IconTile icon={Globe} tone="primary" size={40} />
+          <IconTile icon={Globe} tone="primary" size={34} />
           <View style={styles.copy}>
             <Text style={[styles.title, { color: colors.onSurface }]}>
               {translateKey(en.more.languageTheme.title)}
-            </Text>
-            <Text
-              disableTranslation
-              style={[styles.description, { color: colors.onSurfaceVariant }]}
-            >
-              {languageThemeSummary}
             </Text>
           </View>
           <ChevronRight size={18} color={colors.onSurfaceVariant} />
@@ -334,23 +304,24 @@ const styles = StyleSheet.create({
   groupCard: {
     borderWidth: 1,
     borderRadius: 18,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
   row: {
-    minHeight: 68,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
+    gap: 10,
+    paddingVertical: 8,
   },
   item: {
-    minHeight: 68,
+    minHeight: 52,
     borderWidth: 1,
     borderRadius: 18,
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
   copy: {
     flex: 1,
@@ -359,9 +330,5 @@ const styles = StyleSheet.create({
   title: {
     fontSize: scale(12.5),
     fontFamily: "PlusJakartaSansSemiBold",
-  },
-  description: {
-    fontSize: scale(10.5),
-    lineHeight: scale(15),
   },
 });

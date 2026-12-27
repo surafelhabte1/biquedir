@@ -29,8 +29,8 @@ export function PositionPicker({
   const full = chosen.length >= needed;
   const hint = full
     ? needed === 1
-      ? "Position chosen."
-      : `All ${needed} positions chosen.`
+      ? "Number chosen."
+      : `All ${needed} numbers chosen.`
     : `Choose ${needed - chosen.length} more.`;
 
   return (
@@ -41,7 +41,7 @@ export function PositionPicker({
       >
         {needed === 1
           ? translateKey(en.common.position, "common.position")
-          : `Positions (choose ${needed})`}
+          : `Numbers (choose ${needed})`}
       </Text>
       {slots.length === 0 ? (
         <Text disableTranslation style={[styles.hint, { color: colors.error }]}>
@@ -66,8 +66,8 @@ export function PositionPicker({
                 accessibilityState={{ checked: isChosen, disabled: closed }}
                 accessibilityLabel={
                   holder
-                    ? `Position ${no}, held by ${holder.name}`
-                    : `Position ${no}`
+                    ? `Number ${no}, held by ${holder.name}`
+                    : `Number ${no}`
                 }
                 disabled={closed}
                 onPress={() => {

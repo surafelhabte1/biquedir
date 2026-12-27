@@ -264,8 +264,8 @@ export function MembersListScreen({
           style={[styles.emptyText, { color: colors.onSurfaceVariant }]}
         >
           {cycle.lifecycleStatus === "READY"
-            ? "Add a member and assign one or more positions in this cycle."
-            : "No positions have been enrolled in this cycle."}
+            ? "Add a member and assign one or more numbers in this cycle."
+            : "No numbers have been enrolled in this cycle."}
         </Text>
       ) : null}
     </View>
@@ -372,7 +372,8 @@ function MemberRow({
   last: boolean;
   hideContact: boolean;
 }) {
-  const { colors } = useTheme();
+  // Solid blue initials when there is no photo, like the round screen.
+  const { colors, dark } = useTheme();
   const name = member.personName ?? restricted;
   const initials =
     name
@@ -414,11 +415,14 @@ function MemberRow({
         />
       ) : (
         <View
-          style={[styles.avatar, { backgroundColor: colors.primaryContainer }]}
+          style={[
+            styles.avatar,
+            { backgroundColor: dark ? "#2B6CB0" : "#5691E8" },
+          ]}
         >
           <Text
             disableTranslation
-            style={[styles.initials, { color: colors.primary }]}
+            style={[styles.initials, { color: "#FFFFFF" }]}
           >
             {initials}
           </Text>

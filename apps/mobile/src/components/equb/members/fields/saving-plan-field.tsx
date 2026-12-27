@@ -126,7 +126,7 @@ export function SavingPlanField({
       ) : (
         <View style={{ marginTop: 4 }}>
           <StaticSelect
-            label={ownPositions.length > 1 ? "Position to move" : "Position"}
+            label={ownPositions.length > 1 ? "Number to move" : "Number"}
             placeholder={translateKey(en.equb.members.selectAPosition)}
             options={Array.from({ length: capacity }, (_, i) => i + 1).map(
               (no) => {

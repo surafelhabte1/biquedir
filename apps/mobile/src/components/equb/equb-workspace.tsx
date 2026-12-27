@@ -10,10 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
-  Banknote,
-  HandCoins,
-  Ellipsis,
-  LayoutGridCircles,
+  ListChevronsDownUp,
+  LayoutDashboard,
   PlusCircle,
   LoaderPinwheel,
 } from "lucide-react-native";
@@ -33,6 +31,8 @@ import {
   TAB_BAR_HEIGHT,
 } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
+import { PayoutTabIcon } from "./payout-tab-icon";
+import { CollectionTabIcon } from "./collection-tab-icon";
 import { EqubMemberOverview } from "./member-overview";
 import { More } from "./more";
 import { PayoutsScreen } from "./payouts/payouts-screen";
@@ -163,15 +163,15 @@ function EqubWorkspace() {
   const adminRoutes: EqubTab[] = [
     {
       key: "overview",
-      title: t(translateKey(en.tabs.overview)),
-      focusedIcon: () => <LayoutGridCircles color={colors.primary} />,
-      unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
+      title: t(translateKey(en.tabs.dashboard)),
+      focusedIcon: () => <LayoutDashboard color={colors.primary} />,
+      unfocusedIcon: () => <LayoutDashboard color={colors.primary} />,
     },
     {
       key: "collection",
       title: t(translateKey(en.common.collection, "common.collection")),
-      focusedIcon: () => <Banknote color={colors.primary} />,
-      unfocusedIcon: () => <Banknote color={colors.primary} />,
+      focusedIcon: () => <CollectionTabIcon color={colors.primary} bold />,
+      unfocusedIcon: () => <CollectionTabIcon color={colors.primary} />,
     },
     {
       key: "draw",
@@ -183,28 +183,28 @@ function EqubWorkspace() {
     {
       key: "payout",
       title: t(translateKey(en.equb.payout.payout, "equb.payout.payout")),
-      focusedIcon: () => <HandCoins color={colors.primary} />,
-      unfocusedIcon: () => <HandCoins color={colors.primary} />,
+      focusedIcon: () => <PayoutTabIcon color={colors.primary} />,
+      unfocusedIcon: () => <PayoutTabIcon color={colors.primary} />,
     },
     {
       key: "more",
       title: t(translateKey(en.tabs.more)),
-      focusedIcon: () => <Ellipsis color={colors.primary} />,
-      unfocusedIcon: () => <Ellipsis color={colors.primary} />,
+      focusedIcon: () => <ListChevronsDownUp color={colors.primary} />,
+      unfocusedIcon: () => <ListChevronsDownUp color={colors.primary} />,
     },
   ];
   const memberRoutes: EqubTab[] = [
     {
       key: "overview",
-      title: t(translateKey(en.tabs.overview)),
-      focusedIcon: () => <LayoutGridCircles color={colors.primary} />,
-      unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
+      title: t(translateKey(en.tabs.dashboard)),
+      focusedIcon: () => <LayoutDashboard color={colors.primary} />,
+      unfocusedIcon: () => <LayoutDashboard color={colors.primary} />,
     },
     {
       key: "collection",
       title: t(translateKey(en.common.collection, "common.collection")),
-      focusedIcon: () => <Banknote color={colors.primary} />,
-      unfocusedIcon: () => <Banknote color={colors.primary} />,
+      focusedIcon: () => <CollectionTabIcon color={colors.primary} bold />,
+      unfocusedIcon: () => <CollectionTabIcon color={colors.primary} />,
     },
     ...(data?.cycle
       ? [
@@ -219,8 +219,8 @@ function EqubWorkspace() {
     {
       key: "more",
       title: t(translateKey(en.tabs.more)),
-      focusedIcon: () => <Ellipsis color={colors.primary} />,
-      unfocusedIcon: () => <Ellipsis color={colors.primary} />,
+      focusedIcon: () => <ListChevronsDownUp color={colors.primary} />,
+      unfocusedIcon: () => <ListChevronsDownUp color={colors.primary} />,
     },
   ];
   const routes = isMemberView ? memberRoutes : adminRoutes;

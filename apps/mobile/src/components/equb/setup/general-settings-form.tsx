@@ -180,7 +180,7 @@ function generalSchema(planLimits?: EqubPlanLimits) {
             {
               value0: limits.maxSavingAmount.toFixed(2),
               value1: limits.plannedPositions,
-              value2: limits.plannedPositions === 1 ? "position" : "positions",
+              value2: limits.plannedPositions === 1 ? "number" : "numbers",
             },
           ),
         });
@@ -442,7 +442,7 @@ export function GeneralSettingsForm({
     {
       value0: limits.maxSavingAmount.toLocaleString(),
       value1: limits.plannedPositions,
-      value2: limits.plannedPositions === 1 ? "position" : "positions",
+      value2: limits.plannedPositions === 1 ? "number" : "numbers",
     },
   );
 

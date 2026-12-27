@@ -2,7 +2,8 @@ import { Text } from "@/src/components/ui/text";
 import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { Pill, toneColors } from "@/src/components/ui/design-kit";
+import { IconTile, toneColors } from "@/src/components/ui/design-kit";
+import { Check, Clock3, History, X } from "lucide-react-native";
 import { toIsoTimestamp } from "@/src/components/edir/contributions/types";
 import { formatAmount, type EqubContributionHistoryItem } from "../types";
 import en from "@/i18n/locales/en.json";
@@ -37,19 +38,12 @@ export function ContributionHistory({
       ]}
     >
       <View style={styles.head}>
+        <IconTile icon={History} tone="primary" size={28} />
         <Text
           disableTranslation
           style={[styles.title, { color: colors.onSurface }]}
         >
           {i18n.t(translateKey(en.equb.members.recentContributions))}
-        </Text>
-        <Text
-          disableTranslation
-          style={[styles.description, { color: colors.onSurfaceVariant }]}
-        >
-          {i18n.t(
-            translateKey(en.equb.members.theLatestFiveRoundsForThisPosition),
-          )}
         </Text>
       </View>
       {loading ? (
@@ -66,70 +60,68 @@ export function ContributionHistory({
           )}
         </Text>
       ) : (
-        latest.map((item, index) => {
-          const expected = Number(item.expectedAmount ?? 0);
-          const recorded = Number(item.recordedAmount ?? 0);
-          const lastPayment = item.payments[item.payments.length - 1];
-          const paidOn = shortDate(lastPayment?.paidAt);
-          const partial = recorded > 0 && recorded < expected;
-          const subtitle =
-            recorded > 0
-              ? `${i18n.t(translateKey(en.equb.members.statRecorded))}${paidOn ? ` ${paidOn}` : ""}`
-              : `${i18n.t(translateKey(en.equb.members.statExpected))} ${formatAmount(item.expectedAmount, item.currency)}`;
-          return (
-            <View
-              key={item.obligationId}
-              style={[
-                styles.row,
-                index < latest.length - 1 && {
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: colors.outlineVariant,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.round,
-                  { backgroundColor: colors.surfaceVariant },
-                ]}
-              >
-                <Text
-                  disableTranslation
-                  style={[styles.roundText, { color: colors.onSurfaceVariant }]}
-                >
-                  {item.dueSessionNo ? `R${item.dueSessionNo}` : "—"}
-                </Text>
-              </View>
-              <Text
-                disableTranslation
-                numberOfLines={1}
-                style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
-              >
-                {subtitle}
-              </Text>
-              {recorded > 0 ? (
-                <Text
-                  disableTranslation
+        <View style={styles.timeline}>
+          <View
+            style={[styles.track, { backgroundColor: colors.outlineVariant }]}
+          />
+          {[...latest].reverse().map((item) => {
+            const expected = Number(item.expectedAmount ?? 0);
+            const recorded = Number(item.recordedAmount ?? 0);
+            const lastPayment = item.payments[item.payments.length - 1];
+            const paidOn = shortDate(lastPayment?.paidAt);
+            const state =
+              recorded <= 0
+                ? "danger"
+                : recorded < expected
+                  ? "warning"
+                  : "success";
+            const tone = toneColors(theme, state);
+            const Icon =
+              state === "success" ? Check : state === "warning" ? Clock3 : X;
+            return (
+              <View key={item.obligationId} style={styles.step}>
+                <View
                   style={[
-                    styles.amount,
+                    styles.dot,
                     {
-                      color: partial
-                        ? toneColors(theme, "warning").fg
-                        : toneColors(theme, "success").fg,
+                      backgroundColor:
+                        state === "success" ? tone.fg : colors.surface,
+                      borderColor: tone.fg,
                     },
                   ]}
                 >
-                  {formatAmount(item.recordedAmount, item.currency)}
+                  <Icon
+                    size={14}
+                    strokeWidth={3}
+                    color={state === "success" ? "#FFFFFF" : tone.fg}
+                  />
+                </View>
+                <Text
+                  disableTranslation
+                  style={[styles.stepRound, { color: colors.onSurface }]}
+                >
+                  {item.dueSessionNo ? `R${item.dueSessionNo}` : "—"}
                 </Text>
-              ) : (
-                <Pill
-                  label={i18n.t(translateKey(en.equb.members.unpaid))}
-                  tone="danger"
-                />
-              )}
-            </View>
-          );
-        })
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[styles.stepAmount, { color: tone.fg }]}
+                >
+                  {recorded > 0
+                    ? formatAmount(item.recordedAmount, item.currency)
+                    : i18n.t(translateKey(en.equb.members.unpaid))}
+                </Text>
+                <Text
+                  disableTranslation
+                  numberOfLines={1}
+                  style={[styles.stepDate, { color: colors.onSurfaceVariant }]}
+                >
+                  {paidOn || " "}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
       )}
     </View>
   );
@@ -138,29 +130,42 @@ export function ContributionHistory({
 const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 2,
   },
-  head: { gap: 2, marginBottom: 6 },
-  title: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
-  description: { fontSize: scale(11) },
-  row: {
+  head: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingVertical: 10,
+    marginBottom: 4,
   },
-  round: {
-    minWidth: 34,
-    borderRadius: 99,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  title: { fontSize: scale(13.5), fontFamily: "PlusJakartaSansBold" },
+  timeline: {
+    flexDirection: "row",
+    marginTop: 6,
+  },
+  track: {
+    position: "absolute",
+    top: 13,
+    left: "10%",
+    right: "10%",
+    height: 2,
+    borderRadius: 1,
+  },
+  step: { flex: 1, minWidth: 0, alignItems: "center", gap: 3 },
+  dot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
     alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
   },
-  roundText: { fontSize: scale(10.5), fontFamily: "PlusJakartaSansBold" },
-  subtitle: { flex: 1, fontSize: scale(11.5) },
-  amount: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  stepRound: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  stepAmount: { fontSize: scale(9.5), fontFamily: "PlusJakartaSansBold" },
+  stepDate: { fontSize: scale(9) },
   muted: { fontSize: scale(11) },
 });
