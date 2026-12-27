@@ -1,25 +1,23 @@
 import {
   FormWrapper,
   type FieldConfig,
+  type FormWrapperRef,
 } from "@/src/components/forms/form-wrapper";
-import { StaticSelect } from "@/src/components/common/static-select";
-import {
-  TextArea,
-  textInputMode,
-} from "@/src/components/ui/text-inputs";
+import { Index as AppHeader } from "@/src/components/common/header";
+import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
-import Button, { buttonMode } from "@/src/components/ui/button";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import {
   useBottomSheetStore,
   type BottomSheetPropsType,
 } from "@/src/store/bottom-sheet.store";
 import {
+  defaultModalProps,
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
 import { PenaltyMemberSelectionScreen } from "@/src/components/edir/contributions/penalty-member-selection-screen";
-import {
+import React, {
   cloneElement,
   isValidElement,
   useEffect,
@@ -27,18 +25,24 @@ import {
   useRef,
   useState,
 } from "react";
-import { View } from "react-native";
+import { Dimensions, Pressable, StyleSheet, View } from "react-native";
+import { scale } from "react-native-size-matters";
+import { ChevronDown } from "lucide-react-native";
+import { Banner, toneColors } from "@/src/components/ui/design-kit";
 import { useTheme } from "react-native-paper";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
+import { formatLabel, type EventMembership } from "./events-support-model";
 import {
-  formatLabel,
-  type EventMembership,
-} from "./events-support-model";
-import { DateField } from "../../equb/collection/collection-payment-form";
+  DateField,
+  FieldError,
+  FieldLabel,
+} from "../../equb/collection/collection-payment-form";
 import { useBenefitMemberSearch } from "./events-support-data";
+import { formatWeekdayDate } from "../contributions/types";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 import { z } from "zod";
 
 const ReportEventSchema = EdirValidation.BenefitDeathEventCreate.extend({
@@ -65,45 +69,286 @@ type ReportEventFormProps = {
   serverDate?: string;
   initialValues?: ReportEventValues;
   initialSelectedMemberId?: string;
+  /** Screen mode (own route): shows a header with this back action and picks the member inline. */
+  onBack?: () => void;
+  /** Screen header title; defaults to "Record member event". */
+  title?: string;
+  /** Footer button label; defaults to "Record event". */
+  submitLabel?: string;
+  /** Info banner above the fields. */
+  notice?: string;
+  /** Members report for their own household: no member picker when there is only one. */
+  hideMemberPicker?: boolean;
 };
+
+/** Keeps membershipId in the form without showing a picker. */
+function HiddenField() {
+  return null;
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toLocaleUpperCase())
+    .join("");
 
 function ReportMemberPickerField({
   label,
   placeholder,
-  selectedLabel,
+  selectedName,
+  selectedNumber,
   onOpen,
   errorMessage,
 }: {
   label: string;
   placeholder: string;
-  selectedLabel: string;
+  selectedName?: string;
+  selectedNumber?: string;
   onOpen: () => void;
   errorMessage?: string;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const avatar = toneColors(theme, "primary");
 
   return (
-    <View className="gap-1">
-      <Text disableTranslation style={{ color: colors.onSurface }}>
-        {label}
-      </Text>
-      <Button
-        title={selectedLabel || placeholder}
+    <View style={formStyles.field}>
+      <FieldLabel>{label}</FieldLabel>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
         onPress={onOpen}
-        mode={buttonMode.OUTLINE}
-        textColor={colors.primary}
-        className="mb-0"
-      />
-      {errorMessage ? (
-        <Text disableTranslation style={{ color: colors.error }}>
-          {errorMessage}
+        style={[
+          formStyles.picker,
+          {
+            backgroundColor: colors.surface,
+            borderColor: errorMessage ? colors.error : colors.outlineVariant,
+          },
+        ]}
+      >
+        {selectedName ? (
+          <View style={[formStyles.avatar, { backgroundColor: avatar.bg }]}>
+            <Text
+              disableTranslation
+              style={[formStyles.avatarText, { color: avatar.fg }]}
+            >
+              {initials(selectedName)}
+            </Text>
+          </View>
+        ) : null}
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[
+            formStyles.pickerText,
+            {
+              color: selectedName ? colors.onSurface : colors.onSurfaceVariant,
+              fontFamily: selectedName
+                ? "PlusJakartaSansSemiBold"
+                : "PlusJakartaSans",
+            },
+          ]}
+        >
+          {selectedName
+            ? `${selectedName} · #${selectedNumber ?? ""}`
+            : placeholder}
+        </Text>
+        <ChevronDown size={18} color={colors.onSurfaceVariant} />
+      </Pressable>
+      <FieldError message={errorMessage} />
+    </View>
+  );
+}
+
+/** The household's people as a radio list (same value as the old select). */
+function PersonRadioList({
+  label,
+  options,
+  value,
+  onChangeText,
+  errorMessage,
+  disabled,
+  hint,
+}: {
+  label: string;
+  options: { value: string; name: string; relationship: string }[];
+  value?: string;
+  onChangeText?: (value: string) => void;
+  errorMessage?: string;
+  disabled?: boolean;
+  hint?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={formStyles.field}>
+      <FieldLabel>{label}</FieldLabel>
+      {options.length ? (
+        <View
+          accessibilityRole="radiogroup"
+          style={[
+            formStyles.radioCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: errorMessage ? colors.error : colors.outlineVariant,
+            },
+          ]}
+        >
+          {options.map((option, index) => {
+            const selected = option.value === value;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, disabled }}
+                accessibilityLabel={`${option.name}, ${option.relationship}`}
+                disabled={disabled}
+                onPress={() => onChangeText?.(option.value)}
+                style={[
+                  formStyles.radioRow,
+                  index > 0
+                    ? {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: colors.outlineVariant,
+                      }
+                    : undefined,
+                ]}
+              >
+                <View
+                  style={[
+                    formStyles.radio,
+                    {
+                      borderColor: selected ? colors.primary : colors.outline,
+                    },
+                  ]}
+                >
+                  {selected ? (
+                    <View
+                      style={[
+                        formStyles.radioDot,
+                        { backgroundColor: colors.primary },
+                      ]}
+                    />
+                  ) : null}
+                </View>
+                <View style={formStyles.radioCopy}>
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[formStyles.radioName, { color: colors.onSurface }]}
+                  >
+                    {option.name}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[
+                      formStyles.radioSub,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {option.relationship}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {hint ? (
+        <Text
+          disableTranslation
+          style={[formStyles.hint, { color: colors.onSurfaceVariant }]}
+        >
+          {hint}
+        </Text>
+      ) : null}
+      <FieldError message={errorMessage} />
+    </View>
+  );
+}
+
+/** Date of death with a standing hint underneath. */
+function DateOfDeathField(
+  props: React.ComponentProps<typeof DateField> & { hint?: string },
+) {
+  const { colors } = useTheme();
+  const { hint, ...rest } = props;
+  return (
+    <View style={formStyles.field}>
+      <DateField {...rest} />
+      {rest.value && !rest.errorMessage ? (
+        <Text
+          disableTranslation
+          style={[formStyles.ethiopian, { color: colors.primary }]}
+        >
+          = {formatWeekdayDate(rest.value)}
+        </Text>
+      ) : null}
+      {hint && !rest.errorMessage ? (
+        <Text
+          disableTranslation
+          style={[formStyles.hint, { color: colors.onSurfaceVariant }]}
+        >
+          {hint}
         </Text>
       ) : null}
     </View>
   );
 }
 
+const formStyles = StyleSheet.create({
+  picker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 54,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+  },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: scale(11), fontFamily: "PlusJakartaSansBold" },
+  pickerText: { flex: 1, minWidth: 0, fontSize: scale(13.5) },
+  radioCard: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16 },
+  radioRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 13,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  radioCopy: { flex: 1, minWidth: 0, gap: 2 },
+  radioName: { fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" },
+  radioSub: { fontSize: scale(11.5) },
+  hint: { fontSize: scale(11.5), marginTop: 6 },
+  ethiopian: {
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansSemiBold",
+    marginTop: 6,
+  },
+  field: { marginBottom: 18 },
+  screen: { flex: 1 },
+  notice: { marginTop: 12, marginBottom: 16 },
+});
+
 function ReportEventMemberSelectionScreen({
+  embedded = false,
   memberships,
   selectedMembershipId,
   tenantId,
@@ -111,6 +356,8 @@ function ReportEventMemberSelectionScreen({
   onConfirm,
   onCancel,
 }: {
+  /** Inside an auto-height sheet: content-sized, list capped and scrollable. */
+  embedded?: boolean;
   memberships: EventMembership[];
   selectedMembershipId: string;
   tenantId: string;
@@ -154,6 +401,10 @@ function ReportEventMemberSelectionScreen({
 
   return (
     <PenaltyMemberSelectionScreen
+      embedded={embedded}
+      listMaxHeight={
+        embedded ? Dimensions.get("window").height * 0.5 : undefined
+      }
       members={selectionMembers.map((member) => ({
         membershipId: member.membershipId,
         memberNumber: member.memberNumber,
@@ -202,7 +453,15 @@ export function ReportEventForm({
   serverDate,
   initialValues,
   initialSelectedMemberId,
+  onBack,
+  title,
+  submitLabel,
+  notice,
+  hideMemberPicker = false,
 }: ReportEventFormProps) {
+  const screenMode = Boolean(onBack);
+  const formRef = useRef<FormWrapperRef<ReportEventValues>>(null);
+  const [pickedMemberId, setPickedMemberId] = useState<string>();
   const { colors } = useTheme();
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -217,10 +476,11 @@ export function ReportEventForm({
   const reportFormSheetRef = useRef<BottomSheetPropsType | null>(null);
   const [knownMemberships, setKnownMemberships] = useState(memberships);
   const selectedMemberId =
+    pickedMemberId ??
     initialSelectedMemberId ??
-      initialValues?.membershipId ??
-      memberships[0]?.membershipId ??
-      "";
+    initialValues?.membershipId ??
+    memberships[0]?.membershipId ??
+    "";
   const initialMember = memberships.find(
     (member) => member.membershipId === selectedMemberId,
   );
@@ -230,7 +490,9 @@ export function ReportEventForm({
       initialValues?.subjectUserId ??
       initialMember?.people.find((person) => !person.reported)?.userId ??
       "",
-    dateOfDeath: initialValues?.dateOfDeath ?? "",
+    dateOfDeath:
+      initialValues?.dateOfDeath ??
+      (validServerDate && serverDate ? serverDate : ""),
     description: initialValues?.description ?? "",
   });
 
@@ -276,7 +538,9 @@ export function ReportEventForm({
     const nextMemberId = selectedMember?.membershipId ?? selectedMemberId;
     const resolvedSelectedMember =
       selectedMember ??
-      memberOptionRecords.find((member) => member.membershipId === nextMemberId);
+      memberOptionRecords.find(
+        (member) => member.membershipId === nextMemberId,
+      );
     const membershipsForForm = resolvedSelectedMember
       ? [
           ...formElement.props.memberships.filter(
@@ -305,7 +569,49 @@ export function ReportEventForm({
     reportFormSheetRef.current = null;
   };
 
+  // Screen mode: the picker opens in a sheet over the form; the form keeps its values.
+  const pickMemberInline = (member: EventMembership) => {
+    setKnownMemberships((current) => [
+      ...current.filter((item) => item.membershipId !== member.membershipId),
+      member,
+    ]);
+    if (member.membershipId !== selectedMemberId) {
+      setPickedMemberId(member.membershipId);
+      formRef.current?.setValue("membershipId", member.membershipId);
+      formRef.current?.setValue(
+        "subjectUserId",
+        member.people.find((person) => !person.reported)?.userId ?? "",
+      );
+    }
+    closeBottomSheet();
+  };
+
   const openMemberSelection = () => {
+    if (screenMode) {
+      useBottomSheetStore.getState().openBottomSheet({
+        title: translateKey(en.edir.eventsupport.selectAnEdirMember),
+        // Fit the sheet to its content; only the list scrolls.
+        snapPoints: "auto",
+        fitToContents: true,
+        scrollableContent: false,
+        children: (
+          <ReportEventMemberSelectionScreen
+            embedded
+            memberships={memberOptionRecords}
+            selectedMembershipId={selectedMemberId}
+            tenantId={tenantId}
+            workspaceId={workspaceId}
+            onConfirm={pickMemberInline}
+            onCancel={closeBottomSheet}
+          />
+        ),
+        containerStyle: {
+          header: { paddingHorizontal: 10 },
+          body: { paddingHorizontal: 10 },
+        },
+      });
+      return;
+    }
     reportFormSheetRef.current =
       useBottomSheetStore.getState().bottomSheetProps;
 
@@ -334,28 +640,29 @@ export function ReportEventForm({
   const fields: FieldConfig<ReportEventValues>[] = [
     {
       name: "membershipId",
-      element: ReportMemberPickerField,
+      element:
+        hideMemberPicker && memberOptionRecords.length <= 1
+          ? HiddenField
+          : ReportMemberPickerField,
       props: {
         label: translateKey(en.audit.recordTypes.edirMember),
         placeholder: translateKey(en.edir.eventsupport.selectAnEdirMember),
-        selectedLabel: selectedMember
-          ? `${selectedMember.memberNumber} · ${selectedMember.memberName}`
-          : "",
+        selectedName: selectedMember?.memberName,
+        selectedNumber: selectedMember?.memberNumber,
         onOpen: openMemberSelection,
       },
     },
     ...memberOptionRecords.map((member) => ({
       name: "subjectUserId" as const,
-      element: StaticSelect,
+      element: PersonRadioList,
       props: {
         label: translateKey(en.edir.eventsupport.personAffected2),
-        placeholder: translateKey(en.edir.eventsupport.selectThePersonAffected),
-        headerTitle: translateKey(en.edir.eventsupport.selectThePersonAffected),
         options: member.people
           .filter((person) => !person.reported)
           .map((person) => ({
             value: person.userId,
-            label: `${person.name} · ${formatLabel(person.relationship)}`,
+            name: person.name,
+            relationship: formatLabel(person.relationship),
           })),
         disabled: !member.people.some((person) => !person.reported),
         hint: member.people.some((person) => !person.reported)
@@ -369,9 +676,10 @@ export function ReportEventForm({
     })),
     {
       name: "dateOfDeath",
-      element: DateField,
+      element: DateOfDeathField,
       props: {
         label: translateKey(en.edir.eventsupport.dateOfDeath),
+        hint: translateKey(en.edir.eventsupport.deathDateCannotBeInTheFuture),
         placeholder: "YYYY-MM-DD",
         mode: textInputMode.OUTLINE,
         accessibilityLabel: translateKey(en.edir.eventsupport.dateOfDeath),
@@ -384,6 +692,7 @@ export function ReportEventForm({
       element: TextArea,
       props: {
         label: translateKey(en.edir.eventsupport.descriptionOptional),
+        placeholder: translateKey(en.edir.eventsupport.descriptionPlaceholder),
         mode: textInputMode.OUTLINE,
         numberOfLines: 4,
         maxLength: 2000,
@@ -417,16 +726,30 @@ export function ReportEventForm({
       return;
     }
 
+    const person = memberOptionRecords
+      .find((member) => member.membershipId === parsed.data.membershipId)
+      ?.people.find((item) => item.userId === parsed.data.subjectUserId);
     openConfirmationModal({
-      title: translateKey(en.edir.eventsupport.recordEvent),
-      content: translateKey(en.edir.eventsupport.confirmRecordMemberEvent),
-      okButtonText: translateKey(en.edir.eventsupport.recordEvent),
+      title: submitLabel
+        ? i18n.t(translateKey(en.edir.eventsupport.confirmReportTitle))
+        : translateKey(en.edir.eventsupport.recordEvent),
+      content:
+        submitLabel && person
+          ? i18n.t(translateKey(en.edir.eventsupport.confirmReportMessage), {
+              name: person.name,
+              relationship: formatLabel(person.relationship),
+              date: formatWeekdayDate(parsed.data.dateOfDeath),
+            })
+          : translateKey(en.edir.eventsupport.confirmRecordMemberEvent),
+      okButtonText:
+        submitLabel ?? translateKey(en.edir.eventsupport.recordEvent),
       cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: async () => {
         setSaving(true);
         try {
           await onSubmit(parsed.data);
-          closeBottomSheet();
+          if (onBack) onBack();
+          else closeBottomSheet();
         } catch (submitError) {
           setError(
             getErrorMessage(
@@ -441,6 +764,7 @@ export function ReportEventForm({
       onCancel: () => {},
     });
     openModal({
+      ...defaultModalProps,
       content: <ConfirmationModal />,
       showLoadingSpin: false,
       widthPercent: 90,
@@ -448,44 +772,61 @@ export function ReportEventForm({
   };
 
   return (
-    <View className="flex-1 px-1 pb-4">
-      <FormWrapper<ReportEventValues>
-        headerTitle={translateKey(en.workspace.recordMemberEvent)}
-        headerShown={false}
-        defaultValues={formValuesRef.current}
-        schema={ReportEventSchema}
-        fields={fields}
-        bottomElement={
-          error || !validServerDate ? (
-            <Text disableTranslation style={{ color: colors.error }}>
-              {error ||
-                translateKey(
-                  en.edir.eventsupport.serverDateUnavailable,
-                  "edir.eventsupport.serverDateUnavailable",
-                )}
-            </Text>
-          ) : undefined
-        }
-        buttonTitle={translateKey(en.edir.eventsupport.recordEvent)}
-        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
-        onCancel={closeBottomSheet}
-        submitButtonPosition="footer"
-        loading={saving}
-        disabled={
-          saving ||
-          !validServerDate ||
-          !memberOptionRecords.length ||
-          !memberOptionRecords.some((member) =>
-            member.people.some((person) => !person.reported),
-          )
-        }
-        onSubmit={(values) => void reportEvent(values)}
-        onValuesChange={(values) => {
-          formValuesRef.current = values;
-        }}
-        onSuccess={() => {}}
-        onError={() => {}}
-      />
+    <View style={formStyles.screen}>
+      {screenMode ? (
+        <View>
+          <AppHeader
+            title={title ?? translateKey(en.workspace.recordMemberEvent)}
+            onBackPress={onBack}
+            animateBackIcon={false}
+          />
+        </View>
+      ) : null}
+      <View style={formStyles.screen}>
+        <FormWrapper<ReportEventValues>
+          ref={formRef}
+          headerTitle={translateKey(en.workspace.recordMemberEvent)}
+          headerShown={false}
+          topElement={
+            notice ? (
+              <Banner message={notice} style={formStyles.notice} />
+            ) : undefined
+          }
+          defaultValues={formValuesRef.current}
+          schema={ReportEventSchema}
+          fields={fields}
+          bottomElement={
+            error || !validServerDate ? (
+              <Text disableTranslation style={{ color: colors.error }}>
+                {error ||
+                  translateKey(
+                    en.edir.eventsupport.serverDateUnavailable,
+                    "edir.eventsupport.serverDateUnavailable",
+                  )}
+              </Text>
+            ) : undefined
+          }
+          buttonTitle={
+            submitLabel ?? translateKey(en.edir.eventsupport.recordEvent)
+          }
+          submitButtonPosition="footer"
+          loading={saving}
+          disabled={
+            saving ||
+            !validServerDate ||
+            !memberOptionRecords.length ||
+            !memberOptionRecords.some((member) =>
+              member.people.some((person) => !person.reported),
+            )
+          }
+          onSubmit={(values) => void reportEvent(values)}
+          onValuesChange={(values) => {
+            formValuesRef.current = values;
+          }}
+          onSuccess={() => {}}
+          onError={() => {}}
+        />
+      </View>
     </View>
   );
 }

@@ -1,26 +1,17 @@
-import * as Clipboard from "expo-clipboard";
+import { scale } from "react-native-size-matters";
 import i18n from "@/i18n";
-import { InfoRow } from "@/src/components/common/workspace-components";
-import { Index as Loading } from "@/src/components/common/loading";
+import { getErrorMessage } from "@/src/utils/error-message";
+import Toast from "@/src/utils/toast";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { CollapsibleAccordion } from "@/src/components/ui/collapsible-accordion";
-import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import {
+  defaultModalProps,
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { apiRequest } from "@/src/services/api";
-import Toast from "@/src/utils/toast";
-import { getErrorMessage } from "@/src/utils/error-message";
-import { EvidencePreview } from "../contributions/evidence-preview";
-import {
-  AssignObligationForm,
-  AssignObligationHeader,
-} from "./assign-obligation-form";
 import {
   SupportPaymentForm,
   SupportPaymentHeader,
@@ -29,10 +20,8 @@ import {
   ReviewDeathReportForm,
   type DeathReportDecision,
 } from "./review-death-report-form";
-import { ReportInfo } from "./member-report-detail-screen";
 import {
   configuredSupportAmount,
-  formatLabel,
   reportHasFinancialSupport,
   type BenefitPageData,
   type DeathEvent,
@@ -42,13 +31,21 @@ import {
 } from "./events-support-model";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
-import { Copy, Plus, PlusCircle } from "lucide-react-native";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { toneColors } from "@/src/components/ui/design-kit";
+import { CircleEllipsis } from "lucide-react-native";
+import {
+  AssignedActivitiesCard,
+  assignmentMenuItems,
+  FinancialSupportCard,
+  ReportHeaderStatus,
+  ReportHeaderTitle,
+  reportStyles,
+} from "./report-detail-sections";
 import { useTheme } from "react-native-paper";
-import { TabScreen, Tabs, TabsProvider } from "react-native-paper-tabs";
-import { EmptyState } from "../../common/empty-state";
 import { router } from "expo-router";
-import { RemoveDeathReportForm } from "./remove-death-report-form";
+import { RemoveDeathReportModal } from "./remove-death-report-form";
 
 function remainingForCase(
   item: SupportCase,
@@ -71,328 +68,6 @@ function remainingForCase(
     : Math.max(0, supportTotal - paid);
 }
 
-async function copyText(value: string) {
-  try {
-    await Clipboard.setStringAsync(value);
-    Toast.show({
-      type: "success",
-      text1: translateKey(en.common.copiedToClipboard),
-    });
-  } catch (error) {
-    Toast.show({
-      type: "error",
-      text1: translateKey(en.common.couldNotCopyToClipboard),
-      text2: getErrorMessage(error, translateKey(en.common.somethingWentWrong)),
-    });
-  }
-}
-
-function AssignedActivitiesTab({
-  event,
-  assistance,
-  refreshing,
-  onRefresh,
-  canManage,
-  onAssign,
-  onEdit,
-  onRemove,
-}: {
-  event: DeathEvent;
-  assistance: EventAssistance[];
-  refreshing: boolean;
-  onRefresh: () => void;
-  canManage: boolean;
-  onAssign: () => void;
-  onEdit: (item: EventAssistance) => void;
-  onRemove: (item: EventAssistance) => void;
-}) {
-  const { colors } = useTheme();
-  const assignments = assistance
-    .filter((item) => item.eventId === event.eventId)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-
-  return (
-    <ScrollView
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-    >
-      {refreshing ? (
-        <View style={{ height: 56 }}>
-          <Loading
-            showLoadingSpin
-            loadingText={translateKey(en.common.loading)}
-          />
-        </View>
-      ) : (
-        <>
-          {canManage ? (
-            <Button
-              title={translateKey(en.edir.eventsupport.assignObligation)}
-              onPress={onAssign}
-              className="mb-0"
-              mode={buttonMode.OUTLINE}
-              textColor={colors.primary}
-              icon={() => <PlusCircle size={20} color={colors.primary} />}
-              iconPosition="leading"
-            />
-          ) : null}
-          {assignments.length === 0 ? (
-            <EmptyState
-              message={translateKey(en.edir.eventsupport.noAssignedActivities)}
-            />
-          ) : (
-            assignments.map((item, index) => (
-              <CollapsibleAccordion
-                key={item.assignmentId}
-                title={`#${item.memberNumber} · ${item.memberName}`}
-                defaultExpanded={index === 0}
-                containerStyle={{
-                  paddingHorizontal: 12,
-                  borderTopWidth: 0,
-                  borderWidth: 1,
-                  borderRadius: 16,
-                  borderColor: colors.outlineVariant,
-                  backgroundColor: colors.surface,
-                }}
-                headerStyle={{ minHeight: 48, paddingHorizontal: 4 }}
-                contentStyle={{ paddingHorizontal: 4, paddingBottom: 12 }}
-              >
-                <InfoRow
-                  label={translateKey(en.common.role)}
-                  value={
-                    item.assignmentRole === "COORDINATOR"
-                      ? translateKey(en.edir.eventsupport.coordinator)
-                      : translateKey(en.equb.member.member)
-                  }
-                />
-                <InfoRow
-                  label={translateKey(en.edir.eventsupport.activity)}
-                  value={formatLabel(item.activityType)}
-                />
-                <InfoRow
-                  label={translateKey(en.edir.eventsupport.activityDateAndTime)}
-                  value={
-                    item.scheduledDate
-                      ? new Date(item.scheduledDate).toLocaleString()
-                      : translateKey(en.edir.eventsupport.scheduleUnavailable)
-                  }
-                />
-                <InfoRow
-                  label={translateKey(en.edir.eventsupport.status)}
-                  value={formatLabel(item.status)}
-                />
-                {item.note ? (
-                  <InfoRow
-                    label={translateKey(en.edir.eventsupport.noteOptional)}
-                    value={item.note}
-                  />
-                ) : null}
-                {canManage && item.status === "ASSIGNED" ? (
-                  <View className="w-full flex-row justify-between gap-2 pt-2">
-                    <Button
-                      title={translateKey(en.common.edit)}
-                      onPress={() => onEdit(item)}
-                      mode={buttonMode.OUTLINE}
-                      textColor={colors.primary}
-                      style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
-                      contentStyle={{ height: 44 }}
-                    />
-                    <Button
-                      title={translateKey(en.common.remove)}
-                      onPress={() => onRemove(item)}
-                      mode={buttonMode.OUTLINE}
-                      textColor={colors.error}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        marginBottom: 0,
-                        borderColor: colors.error,
-                      }}
-                      contentStyle={{ height: 44 }}
-                    />
-                  </View>
-                ) : null}
-              </CollapsibleAccordion>
-            ))
-          )}
-        </>
-      )}
-    </ScrollView>
-  );
-}
-
-function FinancialSupportTab({
-  tenantId,
-  event,
-  data,
-  refreshing,
-  onRefresh,
-  canManage,
-  onRecordPayment,
-}: {
-  tenantId: string;
-  event: DeathEvent;
-  data: BenefitPageData;
-  refreshing: boolean;
-  onRefresh: () => void;
-  canManage: boolean;
-  onRecordPayment: (item: SupportCase, remainingAmount: number) => void;
-}) {
-  const { colors } = useTheme();
-  const linkedCases = data.cases
-    .filter((item) => item.eventId === event.eventId)
-    .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
-  const displayableCases = linkedCases.filter(
-    (item) =>
-      item.status !== "OPEN" ||
-      item.fulfillments.some(
-        (fulfillment) => fulfillment.status === "COMPLETED",
-      ),
-  );
-  const canRecordPayment =
-    canManage &&
-    event.status !== "PENDING_REVIEW" &&
-    event.status !== "REJECTED";
-  const payableCases = linkedCases.filter(
-    (item) =>
-      canRecordPayment &&
-      item.status !== "CANCELLED" &&
-      item.approval?.decision !== "REJECTED" &&
-      remainingForCase(item, event, data) > 0,
-  );
-
-  return (
-    <ScrollView
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-    >
-      {refreshing ? (
-        <View style={{ height: 56 }}>
-          <Loading
-            showLoadingSpin
-            loadingText={translateKey(en.common.loading)}
-          />
-        </View>
-      ) : (
-        <>
-          {payableCases.map((item) => (
-            <Button
-              key={`record-${item.caseId}`}
-              title={`${i18n.t(translateKey(en.edir.eventsupport.recordSupportPayment))}`}
-              onPress={() =>
-                onRecordPayment(item, remainingForCase(item, event, data))
-              }
-              className="mb-0"
-              mode={buttonMode.OUTLINE}
-              textColor={colors.primary}
-              icon={() => <PlusCircle size={20} color={colors.primary} />}
-              iconPosition="leading"
-            />
-          ))}
-          {displayableCases.length === 0 ? (
-            <EmptyState
-              message={translateKey(en.edir.eventsupport.noFinancialSupport)}
-            />
-          ) : (
-            displayableCases.map((item, index) => (
-              <CollapsibleAccordion
-                key={item.caseId}
-                title={formatLabel(item.benefitType)}
-                defaultExpanded={index === 0}
-                containerStyle={{
-                  paddingHorizontal: 12,
-                  borderTopWidth: 0,
-                  borderWidth: 1,
-                  borderRadius: 16,
-                  borderColor: colors.outlineVariant,
-                  backgroundColor: colors.surface,
-                }}
-                headerStyle={{ minHeight: 48, paddingHorizontal: 4 }}
-                contentStyle={{ paddingHorizontal: 4, paddingBottom: 12 }}
-              >
-                <InfoRow
-                  label={translateKey(en.edir.eventsupport.status)}
-                  value={formatLabel(item.status)}
-                />
-                {item.approval?.amount ? (
-                  <InfoRow
-                    label={translateKey(en.edir.eventsupport.approved)}
-                    value={`${item.approval.amount} ${item.approval.currency}`}
-                  />
-                ) : null}
-                {item.fulfillments.map((fulfillment, index) => (
-                  <View
-                    key={`${item.caseId}-${index}`}
-                    className="gap-1"
-                    style={{ borderTopColor: colors.outlineVariant }}
-                  >
-                    <InfoRow
-                      label={translateKey(en.edir.eventsupport.paymentAmount)}
-                      value={`${fulfillment.amount ?? "-"} ${fulfillment.currency}`}
-                    />
-                    {fulfillment.paymentMethod ? (
-                      <InfoRow
-                        label={translateKey(
-                          en.edir.contributions.paymentMethod,
-                        )}
-                        value={formatLabel(fulfillment.paymentMethod)}
-                      />
-                    ) : null}
-                    {fulfillment.date ? (
-                      <InfoRow
-                        label={translateKey(en.edir.eventsupport.reported)}
-                        value={new Date(fulfillment.date).toLocaleString()}
-                      />
-                    ) : null}
-                    {fulfillment.reference ? (
-                      <InfoRow
-                        label={translateKey(
-                          en.edir.eventsupport.transactionNumber,
-                        )}
-                        value={fulfillment.reference}
-                        rightAccessory={
-                          <TouchableOpacity
-                            accessibilityRole="button"
-                            accessibilityLabel={translateKey(
-                              en.edir.eventsupport.copyTransactionNumber,
-                            )}
-                            onPress={() =>
-                              void copyText(fulfillment.reference!)
-                            }
-                            className="h-8 w-8 items-center justify-center rounded-full"
-                            style={{
-                              backgroundColor: colors.primaryContainer,
-                            }}
-                          >
-                            <Copy size={15} color={colors.primary} />
-                          </TouchableOpacity>
-                        }
-                      />
-                    ) : null}
-                    {fulfillment.evidence ? (
-                      <View className="px-4 py-3">
-                        <EvidencePreview
-                          tenantId={tenantId}
-                          fileId={fulfillment.evidence.fileId}
-                          filename={fulfillment.evidence.filename}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-              </CollapsibleAccordion>
-            ))
-          )}
-        </>
-      )}
-    </ScrollView>
-  );
-}
-
 export function WorkspaceReportDetailScreen({
   tenantId,
   workspaceId,
@@ -412,7 +87,10 @@ export function WorkspaceReportDetailScreen({
   onRefresh: () => void;
   onChanged: () => Promise<void>;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const warning = toneColors(theme, "warning");
+  const insets = useSafeAreaInsets();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -433,26 +111,12 @@ export function WorkspaceReportDetailScreen({
 
   const removeOrCancelReport = () => {
     const requiresNote = reportHasFinancialSupport(data, event.eventId);
-    openBottomSheet({
-      title: (
-        <Text
-          disableTranslation
-          className="text-base"
-          style={{
-            color: colors.onSurface,
-            fontFamily: "PlusJakartaSansSemiBold",
-          }}
-        >
-          {translateKey(
-            requiresNote
-              ? en.edir.eventsupport.cancelReport
-              : en.edir.eventsupport.deleteReport,
-          )}
-        </Text>
-      ),
-      children: (
-        <RemoveDeathReportForm
-          event={event}
+    openModal({
+      ...defaultModalProps,
+      showLoadingSpin: false,
+      widthPercent: 90,
+      content: (
+        <RemoveDeathReportModal
           requiresNote={requiresNote}
           onSubmit={async (note) => {
             try {
@@ -477,51 +141,15 @@ export function WorkspaceReportDetailScreen({
           }}
         />
       ),
-      snapPoints: "auto",
-      fitToContents: true,
-      scrollableContent: false,
-      containerStyle: {
-        header: { paddingHorizontal: 5 },
-        body: { paddingHorizontal: 20 },
-      },
     });
   };
 
   const showAssignmentForm = (editAssignment?: EventAssistance) => {
-    openBottomSheet({
-      title: <AssignObligationHeader event={event} onBack={closeBottomSheet} />,
-      children: (
-        <AssignObligationForm
-          event={event}
-          assistance={data.eventAssistance ?? []}
-          tenantId={tenantId}
-          workspaceId={workspaceId}
-          serverDate={data.serverDate}
-          onBack={closeBottomSheet}
-          editAssignment={editAssignment}
-          onUpdate={async (input) => {
-            if (!editAssignment) return;
-            await apiRequest(
-              `${workspaceBase(tenantId, workspaceId)}/death-events/assistance/${encodeURIComponent(editAssignment.assignmentId)}`,
-              { method: "PATCH", data: input },
-            );
-            await onChanged();
-          }}
-          onSubmit={async (input) => {
-            await apiRequest(
-              `${workspaceBase(tenantId, workspaceId)}/death-events/${encodeURIComponent(event.eventId)}/assistance`,
-              { method: "POST", data: input },
-            );
-            await onChanged();
-          }}
-        />
-      ),
-      snapPoints: "auto",
-      scrollableContent: false,
-      fitToContents: true,
-      containerStyle: {
-        header: { paddingHorizontal: 15 },
-      },
+    router.push({
+      pathname: "/edir/events-support/assign/[eventId]",
+      params: editAssignment
+        ? { eventId: event.eventId, assignmentId: editAssignment.assignmentId }
+        : { eventId: event.eventId },
     });
   };
 
@@ -543,6 +171,7 @@ export function WorkspaceReportDetailScreen({
       onCancel: () => {},
     });
     openModal({
+      ...defaultModalProps,
       content: <ConfirmationModal />,
       showLoadingSpin: false,
       widthPercent: 90,
@@ -551,7 +180,7 @@ export function WorkspaceReportDetailScreen({
 
   const showPaymentForm = (remainingAmount: number) => {
     openBottomSheet({
-      title: <SupportPaymentHeader event={event} onBack={closeBottomSheet} />,
+      title: <SupportPaymentHeader event={event} />,
       children: (
         <SupportPaymentForm
           event={event}
@@ -570,6 +199,9 @@ export function WorkspaceReportDetailScreen({
       snapPoints: "auto",
       fitToContents: true,
       scrollableContent: true,
+      containerStyle: {
+        header: { paddingHorizontal: 16 },
+      },
     });
   };
 
@@ -578,15 +210,13 @@ export function WorkspaceReportDetailScreen({
       title: (
         <Text
           disableTranslation
-          className="text-base"
           style={{
             color: colors.onSurface,
-            fontFamily: "PlusJakartaSansSemiBold",
+            fontSize: scale(16),
+            fontFamily: "PlusJakartaSansBold",
           }}
         >
-          {decision === "CONFIRM"
-            ? translateKey(en.edir.eventsupport.confirmDeathReport)
-            : translateKey(en.edir.eventsupport.rejectDeathReport)}
+          {translateKey(en.edir.eventsupport.detail.reviewDeathReport)}
         </Text>
       ),
       children: (
@@ -602,115 +232,174 @@ export function WorkspaceReportDetailScreen({
           }}
         />
       ),
-      snapPoints: ["60%"],
+      snapPoints: "auto",
+      fitToContents: true,
+      scrollableContent: false,
+      containerStyle: {
+        header: { paddingHorizontal: 16 },
+        body: { paddingHorizontal: 16 },
+      },
     });
   };
+
+  const linkedCases = data.cases
+    .filter((item) => item.eventId === event.eventId)
+    .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
+  const activeCases = linkedCases.filter(
+    (item) =>
+      item.status !== "CANCELLED" && item.approval?.decision !== "REJECTED",
+  );
+  const displayableCases = linkedCases.filter(
+    (item) =>
+      item.status !== "OPEN" ||
+      item.fulfillments.some(
+        (fulfillment) => fulfillment.status === "COMPLETED",
+      ),
+  );
+  const totals = activeCases.reduce(
+    (sum, item) => {
+      const paid = Number(
+        item.paidAmount ??
+          item.fulfillments.reduce(
+            (total, payment) => total + Number(payment.amount ?? 0),
+            0,
+          ),
+      );
+      const remaining = remainingForCase(item, event, data);
+      return {
+        total: sum.total + paid + remaining,
+        paid: sum.paid + paid,
+        remaining: sum.remaining + remaining,
+      };
+    },
+    { total: 0, paid: 0, remaining: 0 },
+  );
+  const canRecordPayment =
+    canManageSupport &&
+    event.status !== "CANCELLED" &&
+    event.status !== "PENDING_REVIEW" &&
+    event.status !== "REJECTED";
+  const payableCase = canRecordPayment
+    ? activeCases.find((item) => remainingForCase(item, event, data) > 0)
+    : undefined;
+  // Removed assignments come back as CANCELLED; only active ones are shown.
+  const assignments = (data.eventAssistance ?? [])
+    .filter(
+      (item) => item.eventId === event.eventId && item.status !== "CANCELLED",
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const isPending = event.status === "PENDING_REVIEW";
+  const requiresCancelNote = reportHasFinancialSupport(data, event.eventId);
 
   return (
     <View className="flex-1">
       <Header
-        title={translateKey(en.edir.eventsupport.reportDetails)}
+        title={<ReportHeaderTitle event={event} />}
+        headerRight={<ReportHeaderStatus event={event} />}
         showBackIcon
       />
-      <View className="flex-1">
-        <TabsProvider defaultIndex={0}>
-          <Tabs
-            uppercase={false}
-            style={{
-              backgroundColor: colors.surfaceVariant,
-              borderRadius: 12,
-              overflow: "hidden",
-            }}
-            tabHeaderStyle={{ marginHorizontal: 16, marginTop: 8 }}
-            tabLabelStyle={{
-              fontFamily: "PlusJakartaSansMedium",
-              letterSpacing: 0,
-            }}
-          >
-            <TabScreen
-              label={i18n.t(translateKey(en.edir.eventsupport.reportDetails))}
+      <ScrollView
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        contentContainerStyle={reportStyles.scroll}
+      >
+        {canManageSupport && isPending ? (
+          <>
+            <View
+              accessibilityRole="alert"
+              style={[
+                reportStyles.reviewNotice,
+                { backgroundColor: warning.bg, borderColor: warning.fg },
+              ]}
             >
-              <ScrollView
-                refreshControl={
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                  />
-                }
-                contentContainerStyle={{
-                  padding: 16,
-                  paddingBottom: 24,
-                  gap: 12,
-                }}
+              <CircleEllipsis size={18} color={warning.fg} />
+              <Text
+                disableTranslation
+                style={[reportStyles.reviewNoticeText, { color: warning.fg }]}
               >
-                <ReportInfo event={event} />
-                {canCancelReport ? (
-                  <Button
-                    title={translateKey(
-                      reportHasFinancialSupport(data, event.eventId)
-                        ? en.edir.eventsupport.cancelReport
-                        : en.edir.eventsupport.deleteReport,
-                    )}
-                    mode={buttonMode.OUTLINE}
-                    textColor={colors.error}
-                    style={{ borderColor: colors.error }}
-                    onPress={removeOrCancelReport}
-                    className="mb-0"
-                  />
-                ) : null}
-                {canManageSupport && event.status === "PENDING_REVIEW" ? (
-                  <View className="flex-row gap-2">
-                    <Button
-                      title={translateKey(en.edir.eventsupport.confirmReport)}
-                      mode={buttonMode.OUTLINE}
-                      onPress={() => reviewReport("CONFIRM")}
-                      className="mb-0 flex-1"
-                    />
-                    <Button
-                      title={translateKey(en.edir.eventsupport.rejectReport)}
-                      onPress={() => reviewReport("REJECT")}
-                      className="mb-0 flex-1"
-                    />
-                  </View>
-                ) : null}
-              </ScrollView>
-            </TabScreen>
-            <TabScreen
-              label={i18n.t(
-                translateKey(en.edir.eventsupport.assignedActivities),
-              )}
+                {translateKey(en.edir.eventsupport.detail.pendingBanner)}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => reviewReport("CONFIRM")}
+              style={[
+                reportStyles.actionButton,
+                reportStyles.reviewButton,
+                { flex: 0, backgroundColor: colors.primary },
+              ]}
             >
-              <AssignedActivitiesTab
-                event={event}
-                assistance={data.eventAssistance ?? []}
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                canManage={canManageReport}
-                onAssign={() => showAssignmentForm()}
-                onEdit={(item) => showAssignmentForm(item)}
-                onRemove={removeAssignment}
-              />
-            </TabScreen>
-            <TabScreen
-              label={i18n.t(
-                translateKey(en.edir.eventsupport.financialSupport),
-              )}
+              <Text
+                disableTranslation
+                style={[
+                  reportStyles.actionText,
+                  reportStyles.reviewButtonText,
+                  { color: colors.onPrimary },
+                ]}
+              >
+                {translateKey(en.edir.eventsupport.detail.review)}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+        <FinancialSupportCard
+          tenantId={tenantId}
+          cases={displayableCases}
+          totals={totals}
+          onRecordPayment={
+            payableCase
+              ? () =>
+                  showPaymentForm(remainingForCase(payableCase, event, data))
+              : undefined
+          }
+        />
+        <AssignedActivitiesCard
+          assignments={assignments}
+          onAssign={canManageReport ? () => showAssignmentForm() : undefined}
+          menuItemsFor={(item) =>
+            canManageReport && item.status === "ASSIGNED"
+              ? assignmentMenuItems(
+                  colors,
+                  () => showAssignmentForm(item),
+                  () => removeAssignment(item),
+                )
+              : []
+          }
+        />
+      </ScrollView>
+      {canCancelReport ? (
+        <View
+          style={[
+            reportStyles.footer,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outlineVariant,
+              paddingBottom: 10 + insets.bottom,
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            onPress={removeOrCancelReport}
+            style={[
+              reportStyles.actionButton,
+              { flex: 0, backgroundColor: colors.error },
+            ]}
+          >
+            <Text
+              disableTranslation
+              style={[reportStyles.actionText, { color: colors.onError }]}
             >
-              <FinancialSupportTab
-                tenantId={tenantId}
-                event={event}
-                data={data}
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                canManage={canManageSupport && event.status !== "CANCELLED"}
-                onRecordPayment={(_item, remainingAmount) =>
-                  showPaymentForm(remainingAmount)
-                }
-              />
-            </TabScreen>
-          </Tabs>
-        </TabsProvider>
-      </View>
+              {translateKey(
+                requiresCancelNote
+                  ? en.edir.eventsupport.cancelReport
+                  : en.edir.eventsupport.deleteReport,
+              )}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }

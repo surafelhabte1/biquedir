@@ -1,96 +1,213 @@
-import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import {
   WorkspaceLoading,
   WorkspaceMessage,
 } from "@/src/components/common/workspace-components";
 import { Index as Header } from "@/src/components/common/header";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { NotificationBellIcon } from "@/src/components/common/notification-center";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
+import {
+  IconTile,
+  Pill,
+  ProgressBar,
+  type Tone,
+} from "@/src/components/ui/design-kit";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { router } from "expo-router";
-import { apiRequest } from "@/src/services/api";
-import { useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, PlusCircle } from "lucide-react-native";
+import {
+  Frown,
+  HeartHandshake,
+  Hourglass,
+  Plus,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useTheme } from "react-native-paper";
-import { EventDetails, EventDetailsHeader } from "./events-support-details";
-import { ReportEventForm } from "./report-event-form";
+import { scale } from "react-native-size-matters";
+import { useMemberEdirBenefits } from "./events-support-data";
 import {
-  memberBenefitsQueryKey,
-  useMemberEdirBenefits,
-} from "./events-support-data";
-import {
-  type EventGroup,
+  type DeathEvent,
   type SupportCaseRow,
   formatLabel,
 } from "./events-support-model";
 import { EvidencePreview } from "../contributions/evidence-preview";
+import {
+  Fab,
+  SearchBox,
+  SegmentTabs,
+  mediumDate,
+  monthDay,
+} from "../meeting/meeting-ui";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { getErrorMessage } from "@/src/utils/error-message";
 import i18n from "@/i18n";
 
-function MemberEventRow({
-  group,
+const tr = (key: string, opts?: Record<string, unknown>) =>
+  i18n.t(translateKey(key), opts);
+
+/** "5,000" or "1,250.5" */
+const amount = (value?: string | number | null) => {
+  const number = Number(value);
+  return (Number.isFinite(number) ? number : 0).toLocaleString("en", {
+    maximumFractionDigits: 2,
+  });
+};
+
+function eventVisual(status: string): { icon: LucideIcon; tone: Tone } {
+  if (status === "PENDING_REVIEW") return { icon: Hourglass, tone: "warning" };
+  if (status === "REJECTED" || status === "CANCELLED" || status === "REMOVED")
+    return { icon: Frown, tone: "neutral" };
+  return { icon: Frown, tone: "primary" };
+}
+
+function statusTone(status: string): Tone {
+  if (status === "PENDING_REVIEW" || status === "PENDING") return "warning";
+  if (["REJECTED", "CANCELLED", "REMOVED", "DENIED"].includes(status))
+    return "danger";
+  if (["CONFIRMED", "VERIFIED", "APPROVED", "PAID", "CLOSED"].includes(status))
+    return "success";
+  return "primary";
+}
+
+/** Rounded white card used for every row on this screen. */
+function RowCard({
   onPress,
+  label,
+  children,
 }: {
-  group: EventGroup;
   onPress: () => void;
+  label: string;
+  children: React.ReactNode;
 }) {
   const { colors } = useTheme();
-  const latest = group.events[0];
-  if (!latest) return null;
-
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${group.name}, ${latest.subjectName}, ${formatLabel(latest.status)}`}
+      accessibilityLabel={label}
       onPress={onPress}
-      className="rounded-2xl border p-3"
-      style={{
-        backgroundColor: colors.surface,
-        borderColor: colors.outlineVariant,
-      }}
+      android_ripple={{ color: colors.surfaceVariant }}
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+      ]}
     >
-      <View className="w-full flex-row items-center gap-3">
-        <CalendarDays size={20} color={colors.primary} />
-        <View className="flex-1 gap-3">
-          <Text
-            disableTranslation
-            style={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
-          >
-            {group.name}
-          </Text>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
-            #{group.memberNumber} · {latest.subjectName}
-          </Text>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
-            {translateKey(en.edir.eventsupport.latestReportDate)}:{" "}
-            {new Date(latest.reportedAt).toLocaleDateString()}
-          </Text>
-        </View>
-        <View
-          className="h-12 min-w-12 items-center justify-center rounded-full"
-          style={{ backgroundColor: colors.primaryContainer }}
+      {children}
+    </Pressable>
+  );
+}
+
+function RowHead({
+  icon,
+  tone,
+  title,
+  subtitle,
+  status,
+  statusTone: pillTone,
+}: {
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  subtitle: string;
+  status: string;
+  statusTone: Tone;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.head}>
+      <IconTile icon={icon} tone={tone} size={36} />
+      <View style={styles.headCopy}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[styles.title, { color: colors.onSurface }]}
         >
-          <Text
-            disableTranslation
-            style={{
-              color: colors.onPrimaryContainer,
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
-          >
-            {group.eventCount}
-          </Text>
-        </View>
+          {title}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={2}
+          style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
+        >
+          {subtitle}
+        </Text>
       </View>
-    </TouchableOpacity>
+      <View style={styles.trailing}>
+        <Pill label={status} tone={pillTone} />
+      </View>
+    </View>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: string;
+  color: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.figure}>
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={[styles.figureLabel, { color: colors.onSurfaceVariant }]}
+      >
+        {label}
+      </Text>
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={[styles.figureValue, { color }]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function MemberEventRow({
+  event,
+  relationship,
+  onPress,
+}: {
+  event: DeathEvent;
+  relationship?: string;
+  onPress: () => void;
+}) {
+  const visual = eventVisual(event.status);
+  const pending = event.status === "PENDING_REVIEW";
+  const title = relationship
+    ? `${event.subjectName} · ${formatLabel(relationship)}`
+    : event.subjectName;
+  return (
+    <RowCard onPress={onPress} label={`${title}, ${formatLabel(event.status)}`}>
+      <RowHead
+        icon={visual.icon}
+        tone={visual.tone}
+        title={title}
+        subtitle={
+          pending
+            ? tr(en.edir.eventsupport.reportWaitingForReview)
+            : tr(en.edir.eventsupport.latestReportOn, {
+                date: mediumDate(event.reportedAt),
+              })
+        }
+        status={formatLabel(event.status)}
+        statusTone={statusTone(event.status)}
+      />
+    </RowCard>
   );
 }
 
@@ -101,34 +218,73 @@ function MemberSupportCaseRow({
   item: SupportCaseRow;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
+  const approved = Number(item.approval?.amount ?? 0) || 0;
+  const paid =
+    item.paidAmount !== undefined
+      ? Number(item.paidAmount) || 0
+      : item.fulfillments.reduce(
+          (sum, row) => sum + (Number(row.amount) || 0),
+          0,
+        );
+  const remaining =
+    item.remainingAmount !== undefined
+      ? Number(item.remainingAmount) || 0
+      : Math.max(approved - paid, 0);
+  const reference = item.fulfillments.find((row) => row.reference)?.reference;
+  const decision = item.approval?.decision ?? item.status;
   return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${item.subjectName}, ${formatLabel(item.status)}`}
+    <RowCard
       onPress={onPress}
-      className="gap-3 rounded-2xl border p-3"
-      style={{
-        backgroundColor: colors.surface,
-        borderColor: colors.outlineVariant,
-      }}
+      label={`${formatLabel(item.benefitType)}, ${item.subjectName}`}
     >
+      <RowHead
+        icon={HeartHandshake}
+        tone="danger"
+        title={formatLabel(item.benefitType)}
+        subtitle={tr(en.edir.eventsupport.personAffected, {
+          name: item.subjectName,
+        })}
+        status={formatLabel(decision)}
+        statusTone={statusTone(decision)}
+      />
+      {approved > 0 ? (
+        <>
+          <View style={styles.figures}>
+            <Figure
+              label={tr(en.edir.eventsupport.approvedAmount)}
+              value={amount(approved)}
+              color={colors.onSurface}
+            />
+            <Figure
+              label={tr(en.edir.eventsupport.paidAmount)}
+              value={amount(paid)}
+              color={dark ? "#81C995" : "#1E7A3C"}
+            />
+            <Figure
+              label={tr(en.edir.eventsupport.remainingAmount)}
+              value={amount(remaining)}
+              color={remaining > 0 ? colors.error : colors.onSurface}
+            />
+          </View>
+          <ProgressBar percent={(paid / approved) * 100} />
+        </>
+      ) : null}
       <Text
         disableTranslation
-        style={{
-          color: colors.onSurface,
-          fontFamily: "PlusJakartaSansSemiBold",
-        }}
+        numberOfLines={1}
+        style={[styles.meta, { color: colors.onSurfaceVariant }]}
       >
-        {item.name}
+        {reference
+          ? tr(en.edir.eventsupport.referenceOpened, {
+              reference,
+              date: monthDay(item.openedAt),
+            })
+          : tr(en.edir.eventsupport.openedOn, {
+              date: mediumDate(item.openedAt),
+            })}
       </Text>
-      <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
-        #{item.memberNumber} · {item.subjectName}
-      </Text>
-      <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
-        {formatLabel(item.benefitType)} · {formatLabel(item.status)}
-      </Text>
-    </TouchableOpacity>
+    </RowCard>
   );
 }
 
@@ -145,48 +301,15 @@ export function MemberEdirEventsSupport({
   const tenant = useTenantStore((state) => state.tenant);
   const isMember = tenant?.audience === "MEMBER";
   const query = useMemberEdirBenefits(tenantId, isMember);
-  const queryClient = useQueryClient();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [tab, setTab] = useState<"cases" | "events" | null>(
+    showOpenCases ? "cases" : null,
+  );
+  const [search, setSearch] = useState("");
   const openedFocusRef = useRef<string | null>(null);
-  const openFocusedEventRef = useRef<(group: EventGroup) => void>(() => {});
+  const openFocusedEventRef = useRef<(event: DeathEvent) => void>(() => {});
   const data = query.data;
 
-  const eventGroups = useMemo(() => {
-    const groups = new Map<string, EventGroup>();
-    const events = [...(data?.events ?? [])].sort(
-      (a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt),
-    );
-    for (const event of events) {
-      const key = event.membershipId ?? event.eventId;
-      const current = groups.get(key);
-      if (current) {
-        current.events.push(event);
-        current.eventCount += 1;
-        continue;
-      }
-      const name =
-        event.householdNameWhenRecorded || event.memberName || "EDIR member";
-      groups.set(key, {
-        kind: "EVENT_GROUP",
-        id: key,
-        name,
-        status: event.status,
-        searchText: `${name} ${event.memberNumber} ${event.subjectName} ${event.description ?? ""}`,
-        membershipId: event.membershipId,
-        memberNumber: event.memberNumber,
-        eventCount: 1,
-        events: [event],
-      });
-    }
-    return [...groups.values()].map((group) => ({
-      ...group,
-      searchText: `${group.name} ${group.memberNumber} ${group.events
-        .map((event) => `${event.subjectName} ${event.description ?? ""}`)
-        .join(" ")}`,
-    }));
-  }, [data?.events]);
   const openCases = useMemo(
     () =>
       (data?.cases ?? [])
@@ -202,75 +325,50 @@ export function MemberEdirEventsSupport({
     status: formatLabel(item.status),
     searchText: `${item.memberName ?? ""} ${item.memberNumber} ${item.subjectName} ${item.benefitType}`,
   }));
-  const filterOptions = showOpenCases
-    ? [...new Set(openCases.map((item) => item.benefitType))]
-        .sort()
-        .map((value) => ({
-          value: `SUPPORT_${value}`,
-          label: formatLabel(value),
-        }))
-    : [
-        {
-          value: "EVENT_PENDING_REVIEW",
-          label: translateKey(en.edir.eventsupport.pendingReview),
-        },
-        {
-          value: "EVENT_COUNT_ONE",
-          label: translateKey(en.edir.eventsupport.oneEvent),
-        },
-        {
-          value: "EVENT_COUNT_MULTIPLE",
-          label: translateKey(en.edir.eventsupport.multipleEvents),
-        },
-      ];
+  const relationshipByUser = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const membership of data?.memberships ?? [])
+      for (const person of membership.people)
+        map.set(person.userId, person.relationship);
+    return map;
+  }, [data?.memberships]);
+  const events = useMemo(
+    () =>
+      [...(data?.events ?? [])].sort(
+        (a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt),
+      ),
+    [data?.events],
+  );
+  const activeTab = tab ?? (caseRows.length ? "cases" : "events");
+  const term = search.trim().toLocaleLowerCase();
+  const visibleCases = term
+    ? caseRows.filter((row) =>
+        (row.searchText ?? "").toLocaleLowerCase().includes(term),
+      )
+    : caseRows;
+  const visibleEvents = term
+    ? events.filter((event) =>
+        `${event.subjectName} ${event.memberName ?? ""} ${event.memberNumber} ${event.description ?? ""}`
+          .toLocaleLowerCase()
+          .includes(term),
+      )
+    : events;
 
+  const reportableMemberships = (data?.memberships ?? []).filter(
+    (membership) => membership.canReport !== false,
+  );
   const openReportForm = () => {
-    if (!data?.memberships.length) return;
-    openBottomSheet({
-      title: (
-        <Text
-          disableTranslation
-          className="text-base"
-          style={{
-            color: colors.onSurface,
-            fontFamily: "PlusJakartaSansSemiBold",
-          }}
-        >
-          {translateKey(en.edir.eventsupport.reportADeath)}
-        </Text>
-      ),
-      children: (
-        <ReportEventForm
-          memberships={data.memberships}
-          tenantId={tenantId}
-          serverDate={data.serverDate}
-          onSubmit={async (input) => {
-            await apiRequest(
-              `/api/member-portal/${encodeURIComponent(tenantId)}/EDIR/death-events`,
-              { method: "POST", data: input },
-            );
-            await queryClient.invalidateQueries({
-              queryKey: memberBenefitsQueryKey(tenantId),
-            });
-          }}
-        />
-      ),
-      snapPoints: "auto",
-      fitToContents: true,
-      scrollableContent: false,
-      containerStyle: {
-        body: { paddingHorizontal: 0 },
-        header: { paddingHorizontal: 20 },
-      },
-    });
+    if (!reportableMemberships.length) return;
+    router.push("/edir/events-support/report");
   };
 
-  const openEventDetails = (group: EventGroup) => {
+  const openReport = (event: DeathEvent) => {
     router.push({
-      pathname: "/edir/events-support/member/[membershipId]",
+      pathname: "/edir/events-support/report/[eventId]",
       params: {
-        membershipId: group.membershipId ?? group.id,
-        memberName: group.name,
+        eventId: event.eventId,
+        ...(event.membershipId ? { membershipId: event.membershipId } : {}),
+        tenantId,
       },
     });
   };
@@ -278,11 +376,8 @@ export function MemberEdirEventsSupport({
     const event = data?.events.find(
       (candidate) => candidate.eventId === item.eventId,
     );
-    const group = eventGroups.find(
-      (candidate) => candidate.id === (event?.membershipId ?? event?.eventId),
-    );
-    if (group) {
-      openEventDetails(group);
+    if (event) {
+      openReport(event);
       return;
     }
 
@@ -352,7 +447,7 @@ export function MemberEdirEventsSupport({
       snapPoints: ["55%"],
     });
   };
-  openFocusedEventRef.current = openEventDetails;
+  openFocusedEventRef.current = openReport;
 
   useEffect(() => {
     if (!focusEventId || !data || openedFocusRef.current === focusEventId)
@@ -361,13 +456,9 @@ export function MemberEdirEventsSupport({
       (candidate) => candidate.eventId === focusEventId,
     );
     if (!event) return;
-    const group = eventGroups.find(
-      (candidate) => candidate.id === (event.membershipId ?? event.eventId),
-    );
-    if (!group) return;
     openedFocusRef.current = focusEventId;
-    openFocusedEventRef.current(group);
-  }, [data, eventGroups, focusEventId]);
+    openFocusedEventRef.current(event);
+  }, [data, focusEventId]);
 
   if (!isMember) {
     return (
@@ -386,6 +477,7 @@ export function MemberEdirEventsSupport({
         <Header
           title={translateKey(en.edir.eventsupport.eventsAndSupport)}
           showBackIcon={false}
+          workspace={{ name: tenant?.name ?? "EDIR" }}
         />
         <WorkspaceLoading
           label={translateKey(en.edir.eventsupport.loadingEventsAndSupport)}
@@ -400,6 +492,7 @@ export function MemberEdirEventsSupport({
         <Header
           title={translateKey(en.edir.eventsupport.eventsAndSupport)}
           showBackIcon={false}
+          workspace={{ name: tenant?.name ?? "EDIR" }}
         />
         <WorkspaceMessage
           title={translateKey(en.edir.eventsupport.eventsAndSupportUnavailable)}
@@ -425,128 +518,140 @@ export function MemberEdirEventsSupport({
     );
   }
 
+  const empty = (title: string) => (
+    <View style={styles.empty}>
+      <Text
+        disableTranslation
+        style={[styles.emptyText, { color: colors.onSurfaceVariant }]}
+      >
+        {term
+          ? tr(en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters)
+          : title}
+      </Text>
+    </View>
+  );
+
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
         title={translateKey(en.edir.eventsupport.eventsAndSupport)}
         showBackIcon={false}
-        actions={
-          data?.memberships.length
-            ? [
-                {
-                  icon: <PlusCircle size={22} color={colors.onPrimary} />,
-                  onPress: openReportForm,
-                  animated: false,
-                  accessibilityLabel: translateKey(
-                    en.edir.eventsupport.reportADeath,
-                  ),
-                },
-              ]
-            : []
-        }
-      />
-      <SearchableFilterListScreen<EventGroup | SupportCaseRow>
-        collapsible
-        items={showOpenCases ? caseRows : eventGroups}
-        totalCount={showOpenCases ? caseRows.length : eventGroups.length}
-        page={page}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={(nextPageSize) => {
-          setPageSize(nextPageSize);
-          setPage(1);
-        }}
-        defaultPageSize={10}
-        clientSidePagination
-        title={
-          showOpenCases
-            ? i18n.t(translateKey(en.edir.eventsupport.openBenefitCases))
-            : i18n.t(translateKey(en.edir.eventsupport.memberEvents))
-        }
-        itemLabel={
-          showOpenCases
-            ? i18n.t(translateKey(en.edir.eventsupport.openBenefitCases))
-            : i18n.t(translateKey(en.edir.eventsupport.eventsAndSupport))
-        }
-        searchPlaceholder={i18n.t(
-          translateKey(en.edir.eventsupport.searchMembersOrPeopleAffected),
-        )}
-        searchAccessibilityLabel={i18n.t(
-          translateKey(en.edir.eventsupport.searchEdirEventsAndSupportCases),
-        )}
-        filterLabel={i18n.t(
-          translateKey(en.edir.eventsupport.eventAndSupportType),
-        )}
-        filterSheetTitle={i18n.t(
-          translateKey(en.edir.eventsupport.filterEventsAndSupport),
-        )}
-        filterOptions={filterOptions}
-        allFilterLabel={i18n.t(
-          translateKey(en.edir.eventsupport.allEventsAndSupportTypes),
-        )}
-        matchesFilter={(item, value) => {
-          if (item.kind === "SUPPORT_CASE") {
-            return value === `SUPPORT_${item.benefitType}`;
-          }
-          if (value === "EVENT_PENDING_REVIEW") {
-            return item.events.some(
-              (event) => event.status === "PENDING_REVIEW",
-            );
-          }
-          if (value === "EVENT_COUNT_MULTIPLE") return item.eventCount > 1;
-          return value === "EVENT_COUNT_ONE" && item.eventCount === 1;
-        }}
-        searchTextForItem={(item) => item.searchText ?? ""}
-        renderItem={(item) =>
-          item.kind === "EVENT_GROUP" ? (
-            <MemberEventRow
-              group={item}
-              onPress={() => openEventDetails(item)}
-            />
-          ) : (
-            <MemberSupportCaseRow
-              item={item}
-              onPress={() => openCaseDetails(item)}
-            />
-          )
-        }
-        emptyTitle={
-          showOpenCases
-            ? i18n.t(translateKey(en.edir.eventsupport.noOpenBenefitCases))
-            : i18n.t(translateKey(en.edir.eventsupport.noEventsYet))
-        }
-        // emptyMessage={i18n.t(
-        //   translateKey(
-        //     showOpenCases
-        //       ? en.edir.eventsupport.yourOpenSupportCasesWillAppearHere
-        //       : en.edir.eventsupport.yourReportedEventsWillAppearHere,
-        //   ),
-        // )}
-        noResultsMessage={i18n.t(
-          i18n.t(
-            translateKey(
-              en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters,
+        workspace={{ name: tenant?.name ?? "EDIR" }}
+        actions={[
+          {
+            icon: (
+              <NotificationBellIcon
+                tenantId={tenantId}
+                color={colors.onPrimary}
+              />
             ),
-          ),
-        )}
-        loading={query.isFetching && !query.data}
-        refreshing={query.isFetching}
-        onRefresh={() => void query.refetch()}
-        error={
-          query.isError && query.data
-            ? getErrorMessage(
-                query.error,
-                i18n.t(
-                  translateKey(
-                    en.edir.eventsupport
-                      .weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain,
-                  ),
-                ),
-              )
-            : undefined
-        }
-        onRetry={() => void query.refetch()}
+            onPress: () => router.push("/notifications"),
+            animated: false,
+            accessibilityLabel: translateKey(en.notifications.title),
+          },
+        ]}
       />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={query.isRefetching}
+            onRefresh={() => void query.refetch()}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        <SegmentTabs
+          value={activeTab}
+          onChange={setTab}
+          options={[
+            {
+              value: "cases",
+              label: tr(en.edir.eventsupport.openCasesTab, {
+                count: caseRows.length,
+              }),
+            },
+            {
+              value: "events",
+              label: tr(en.edir.eventsupport.myEventsTab, {
+                count: events.length,
+              }),
+            },
+          ]}
+        />
+        <SearchBox
+          value={search}
+          onChangeText={setSearch}
+          placeholder={tr(en.edir.eventsupport.searchMembersOrPeopleAffected)}
+        />
+        {query.isError && data ? (
+          <WorkspaceMessage
+            title={translateKey(
+              en.edir.eventsupport.eventsAndSupportUnavailable,
+            )}
+            description={getErrorMessage(
+              query.error,
+              tr(
+                en.edir.eventsupport
+                  .weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain,
+              ),
+            )}
+          />
+        ) : null}
+        {activeTab === "cases"
+          ? visibleCases.length
+            ? visibleCases.map((item) => (
+                <MemberSupportCaseRow
+                  key={item.caseId}
+                  item={item}
+                  onPress={() => openCaseDetails(item)}
+                />
+              ))
+            : empty(tr(en.edir.eventsupport.noOpenBenefitCases))
+          : visibleEvents.length
+            ? visibleEvents.map((event) => (
+                <MemberEventRow
+                  key={event.eventId}
+                  event={event}
+                  relationship={relationshipByUser.get(event.subjectUserId)}
+                  onPress={() => openReport(event)}
+                />
+              ))
+            : empty(tr(en.edir.eventsupport.noEventsYet))}
+      </ScrollView>
+      {reportableMemberships.length ? (
+        <Fab
+          icon={Plus}
+          label={tr(en.edir.eventsupport.reportADeath)}
+          onPress={openReportForm}
+        />
+      ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 12, paddingBottom: 96, gap: 8 },
+  card: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+    overflow: "hidden",
+  },
+  head: { flexDirection: "row", alignItems: "center", gap: 10 },
+  headCopy: { flex: 1, minWidth: 0, gap: 1 },
+  title: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  subtitle: { fontSize: scale(10.5), lineHeight: scale(14) },
+  trailing: { marginLeft: "auto", alignSelf: "center" },
+  figures: { flexDirection: "row", gap: 8 },
+  figure: { flex: 1, minWidth: 0, gap: 1 },
+  figureLabel: { fontSize: scale(10) },
+  figureValue: { fontSize: scale(13), fontFamily: "PlusJakartaSansBold" },
+  meta: { fontSize: scale(10.5) },
+  empty: { paddingVertical: 32, alignItems: "center" },
+  emptyText: { fontSize: scale(11.5), textAlign: "center" },
+});

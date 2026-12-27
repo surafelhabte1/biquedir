@@ -1,6 +1,9 @@
 import { useLocalSearchParams } from "expo-router";
 import { useTenantStore } from "@/src/store/tenant.store";
-import { WorkspaceLoading, WorkspaceMessage } from "@/src/components/common/workspace-components";
+import {
+  WorkspaceLoading,
+  WorkspaceMessage,
+} from "@/src/components/common/workspace-components";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTheme } from "react-native-paper";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
@@ -27,11 +30,7 @@ function WorkspaceReportedMemberDetailsRoute({
   const { colors } = useTheme();
   const workspaceId = data.workspace?.workspaceId ?? "";
   const canReadMembers = Boolean(data.actions?.readMembers && workspaceId);
-  const query = useWorkspaceEdirBenefits(
-    tenantId,
-    workspaceId,
-    canReadMembers,
-  );
+  const query = useWorkspaceEdirBenefits(tenantId, workspaceId, canReadMembers);
 
   if (!canReadMembers) {
     return (
@@ -80,6 +79,8 @@ function WorkspaceReportedMemberDetailsRoute({
       membershipId={membershipId}
       memberName={memberName}
       events={query.data.events}
+      cases={query.data.cases}
+      memberships={query.data.memberships}
       refreshing={query.isFetching}
       onRefresh={() => void query.refetch()}
     />
@@ -100,10 +101,7 @@ export default function MemberReportedMemberDetailsRoute() {
     ? params.memberName[0]
     : params.memberName;
   const tenantId = tenant?.id ?? "";
-  const query = useMemberEdirBenefits(
-    tenantId,
-    tenant?.audience === "MEMBER",
-  );
+  const query = useMemberEdirBenefits(tenantId, tenant?.audience === "MEMBER");
 
   if (tenant?.audience !== "MEMBER") {
     return (
@@ -162,6 +160,8 @@ export default function MemberReportedMemberDetailsRoute() {
       membershipId={membershipId}
       memberName={memberName ?? ""}
       events={query.data.events}
+      cases={query.data.cases}
+      memberships={query.data.memberships}
       refreshing={query.isFetching}
       onRefresh={() => void query.refetch()}
     />

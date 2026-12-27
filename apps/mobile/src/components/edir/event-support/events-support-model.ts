@@ -14,6 +14,8 @@ export type EventMembership = {
   currentHeadName?: string | null;
   workspaceName?: string;
   people: EventPerson[];
+  /** Member portal: false when this account is not the current household head. */
+  canReport?: boolean;
 };
 
 export type DeathEvent = {

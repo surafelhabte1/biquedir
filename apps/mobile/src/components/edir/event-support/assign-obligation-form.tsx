@@ -2,23 +2,23 @@ import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
-import { StaticSelect } from "@/src/components/common/static-select";
-import {
-  TextArea,
-  TextInput,
-  textInputMode,
-} from "@/src/components/ui/text-inputs";
+import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
 import i18n from "@/i18n";
-import Button, { buttonMode } from "@/src/components/ui/button";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import {
   useConfirmationModalStore,
   useModalStore,
 } from "@/src/store/modal.store";
-import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
-import { ArrowLeft } from "lucide-react-native";
+import { Index as AppHeader } from "@/src/components/common/header";
+import { ChevronDown, Info, UserPlus, X } from "lucide-react-native";
+import { scale } from "react-native-size-matters";
+import { Pill } from "@/src/components/ui/design-kit";
+import {
+  FieldLabel,
+  PaymentMethodSegment,
+} from "../../equb/collection/collection-payment-form";
+import { activityIcons, initials } from "./report-detail-sections";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
@@ -28,7 +28,8 @@ import { getErrorMessage } from "@/src/utils/error-message";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { DateTimeField } from "../date-time-field";
 import { useBenefitMemberSearch } from "./events-support-data";
-import { PenaltyMemberSelectionScreen } from "@/src/components/edir/contributions/penalty-member-selection-screen";
+import { openMemberSelectionSheet } from "@/src/components/edir/contributions/penalty-member-selection-screen";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import {
   formatLabel,
   type DeathEvent,
@@ -66,47 +67,97 @@ function defaultScheduledDate(minDate?: string) {
   return date.toISOString();
 }
 
-export function AssignObligationHeader({
-  event,
-  onBack,
+export function AssignObligationHeader(_props: { event: DeathEvent }) {
+  const { colors } = useTheme();
+  return (
+    <View className="flex-row items-center gap-2 px-1">
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={{
+          flex: 1,
+          fontSize: scale(14),
+          color: colors.onSurface,
+          fontFamily: "PlusJakartaSansBold",
+        }}
+      >
+        {translateKey(en.edir.eventsupport.assignObligation)}
+      </Text>
+    </View>
+  );
+}
+
+/** Activity picker: a 3-column grid of icon tiles. */
+function ActivityGrid({
+  label,
+  options,
+  value,
+  onChangeText,
+  errorMessage,
+  disabled,
 }: {
-  event: DeathEvent;
-  onBack: () => void;
+  label: string;
+  options: { value: ActivityType; label: string }[];
+  value?: string;
+  onChangeText?: (value: string) => void;
+  errorMessage?: string;
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <View className="flex-row items-center gap-3 px-1">
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={translateKey(
-          en.edir.eventsupport.backToEventDetails,
-        )}
-        onPress={onBack}
-        className="h-10 w-10 items-center justify-center rounded-full"
-        style={{ backgroundColor: colors.surfaceVariant }}
-      >
-        <ArrowLeft size={20} color={colors.onSurface} />
-      </TouchableOpacity>
-      <View className="flex-1">
-        <Text
-          disableTranslation
-          className="text-base"
-          style={{
-            color: colors.onSurface,
-            fontFamily: "PlusJakartaSansSemiBold",
-          }}
-        >
-          {translateKey(en.edir.eventsupport.assignObligation)}
-        </Text>
-        <Text
-          disableTranslation
-          className="text-sm"
-          style={{ color: colors.onSurfaceVariant }}
-        >
-          {translateKey(en.edir.eventsupport.for, "edir.eventsupport.for")}{" "}
-          {event.subjectName}
-        </Text>
+    <View>
+      <FieldLabel>{label}</FieldLabel>
+      <View accessibilityRole="radiogroup" style={assignStyles.grid}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          const Icon = activityIcons[option.value];
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected, disabled }}
+              disabled={disabled}
+              onPress={() => onChangeText?.(option.value)}
+              style={[
+                assignStyles.gridItem,
+                {
+                  backgroundColor: selected
+                    ? colors.primaryContainer
+                    : colors.surface,
+                  borderColor: selected
+                    ? colors.primary
+                    : colors.outlineVariant,
+                },
+              ]}
+            >
+              <Icon
+                size={18}
+                color={selected ? colors.primary : colors.onSurfaceVariant}
+              />
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[
+                  assignStyles.gridLabel,
+                  {
+                    color: selected ? colors.primary : colors.onSurface,
+                    fontFamily: selected
+                      ? "PlusJakartaSansBold"
+                      : "PlusJakartaSansMedium",
+                  },
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
+      {errorMessage ? (
+        <Text style={{ color: colors.error, fontSize: scale(11) }}>
+          {errorMessage}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -137,17 +188,15 @@ export function AssignObligationForm({
     role: "COORDINATOR" | "MEMBER";
   }) => Promise<void>;
 }) {
-  const { colors } = useTheme();
-  const closeBottomSheet = useBottomSheetStore(
-    (state) => state.closeBottomSheet,
-  );
+  const { colors, dark } = useTheme();
+  const avatarBg = dark ? "#2B6CB0" : "#5691E8";
   const openConfirmationModal = useConfirmationModalStore(
     (state) => state.openConfirmationModal,
   );
   const openModal = useModalStore((state) => state.openModal);
   const [saving, setSaving] = useState(false);
   const validServerDate = z.iso.date().safeParse(serverDate).success;
-  const [showMemberSelection, setShowMemberSelection] = useState(false);
+  const [membersExpanded, setMembersExpanded] = useState(true);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [memberPage, setMemberPage] = useState(1);
@@ -210,6 +259,7 @@ export function AssignObligationForm({
               (assignment) =>
                 assignment.eventId === event.eventId &&
                 assignment.activityType === activityType &&
+                assignment.status !== "CANCELLED" &&
                 assignment.membershipId === membershipId,
             ),
         ),
@@ -224,6 +274,7 @@ export function AssignObligationForm({
         (assignment) =>
           assignment.eventId === event.eventId &&
           assignment.activityType === activityType &&
+          assignment.status !== "CANCELLED" &&
           assignment.membershipId === member.membershipId,
       ),
   );
@@ -277,14 +328,12 @@ export function AssignObligationForm({
   const fields: FieldConfig<AssignmentFormValues>[] = [
     {
       name: "activityType",
-      element: StaticSelect,
+      element: ActivityGrid,
       props: {
         label: translateKey(
           en.edir.eventsupport.activity,
           "edir.eventsupport.activity",
         ),
-        placeholder: translateKey(en.edir.eventsupport.selectAnActivity),
-        headerTitle: translateKey(en.edir.eventsupport.selectAnActivity),
         options: EdirValidation.BenefitActivityTypes.map((value) => ({
           value,
           label: value === "TRANSPORT" ? "Transportation" : formatLabel(value),
@@ -295,11 +344,9 @@ export function AssignObligationForm({
       ? [
           {
             name: "role" as const,
-            element: StaticSelect,
+            element: PaymentMethodSegment,
             props: {
               label: translateKey(en.common.role),
-              placeholder: translateKey(en.edir.eventsupport.selectARole),
-              headerTitle: translateKey(en.common.role),
               options: [
                 {
                   value: "COORDINATOR",
@@ -316,6 +363,7 @@ export function AssignObligationForm({
       : []),
     {
       name: "scheduledDate",
+      className: "mt-4",
       element: DateTimeField,
       props: {
         label: translateKey(en.edir.eventsupport.activityDateAndTime),
@@ -386,7 +434,7 @@ export function AssignObligationForm({
           note: parsedFields.data.note,
           role: parsedFields.data.role,
         });
-        closeBottomSheet();
+        onBack();
       } catch (submitError) {
         Toast.show({
           type: "error",
@@ -496,7 +544,7 @@ export function AssignObligationForm({
         setSaving(true);
         try {
           await onSubmit(parsed.data);
-          closeBottomSheet();
+          onBack();
         } catch (submitError) {
           Toast.show({
             type: "error",
@@ -522,180 +570,375 @@ export function AssignObligationForm({
     });
   };
 
-  const householdNotice = [
-    i18n.t(
-      translateKey(en.edir.eventsupport.selectAMemberToHelpTheHouseholdOf),
-    ),
-    event.subjectName ?? "",
-    i18n.t(
-      i18n.t(translateKey(en.edir.eventsupport.theAffectedHouseholdIsExcluded)),
-    ),
-  ].join(" ");
+  const confirmRemoveMember = (member: {
+    membershipId: string;
+    memberName: string;
+  }) => {
+    openConfirmationModal({
+      title: translateKey(en.common.remove),
+      content: i18n.t(
+        translateKey(en.edir.eventsupport.detail.confirmRemoveSelectedMember),
+        { name: member.memberName },
+      ),
+      okButtonText: translateKey(en.common.remove),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+      onOk: async () => {
+        setSelectedAssignments((current) => {
+          const next = { ...current };
+          delete next[member.membershipId];
+          return next;
+        });
+      },
+      onCancel: () => {},
+    });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+    });
+  };
 
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  const openMemberPicker = () =>
+    openMemberSelectionSheet({
+      members: eligibleResults.map((member) => ({
+        membershipId: member.membershipId,
+        memberNumber: member.memberNumber,
+        memberName: member.memberName,
+      })),
+      selectedMembershipIds: Object.keys(selectedAssignments),
+      onConfirm: (membershipIds) => {
+        setSelectedAssignments((current) => {
+          const next: typeof current = {};
+          membershipIds.forEach((membershipId, index) => {
+            const member =
+              eligibleResults.find(
+                (candidate) => candidate.membershipId === membershipId,
+              ) ??
+              memberResults.find(
+                (candidate) => candidate.membershipId === membershipId,
+              );
+            if (!member) return;
+            next[membershipId] = {
+              membershipId,
+              memberNumber: member.memberNumber,
+              memberName: member.memberName,
+              role: index === 0 ? "COORDINATOR" : "MEMBER",
+            };
+          });
+          return next;
+        });
+        closeBottomSheet();
+      },
+      onCancel: closeBottomSheet,
+    });
+
+  const selectedList = Object.values(selectedAssignments);
   const memberPicker = (
-    <View className="gap-3">
-      <Button
-        title={translateKey(en.edir.eventsupport.selectAMember)}
-        textColor={colors.primary}
-        mode={buttonMode.OUTLINE}
-        onPress={() => setShowMemberSelection(true)}
-        disabled={memberSearchQuery.isFetching}
-        className="mb-0"
-      />
-      <View className="gap-1">
-        <Text
-          disableTranslation
-          style={{
-            color: colors.onSurface,
-            fontFamily: "PlusJakartaSansSemiBold",
-          }}
+    <View style={assignStyles.picker}>
+      {selectedList.length ? (
+        <View
+          style={[
+            assignStyles.selectedCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.outlineVariant,
+            },
+          ]}
         >
-          {translateKey(en.edir.eventsupport.selectedMembers)}:{" "}
-          {Object.keys(selectedAssignments).length}
-        </Text>
-        {Object.values(selectedAssignments).map((member) => (
-          <View
-            key={member.membershipId}
-            className="flex-row items-center justify-between gap-2"
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: membersExpanded }}
+            onPress={() => setMembersExpanded((value) => !value)}
+            style={assignStyles.pickerHeader}
           >
             <Text
               disableTranslation
-              className="flex-1"
-              style={{ color: colors.onSurfaceVariant }}
+              style={[assignStyles.pickerTitle, { color: colors.onSurface }]}
             >
-              #{member.memberNumber} · {member.memberName} ·{" "}
-              {member.role
-                ? translateKey(
-                    member.role === "COORDINATOR"
-                      ? en.edir.eventsupport.coordinator
-                      : en.equb.member.member,
-                  )
-                : translateKey(en.edir.eventsupport.selectARole)}
+              {translateKey(en.edir.eventsupport.selectedMembers)}
             </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={`${translateKey(en.common.remove)} ${member.memberName}`}
-              onPress={() =>
-                setSelectedAssignments((current) => {
-                  const next = { ...current };
-                  delete next[member.membershipId];
-                  return next;
-                })
-              }
+            <View
+              style={[
+                assignStyles.countBadge,
+                { backgroundColor: colors.primary },
+              ]}
             >
-              <Text disableTranslation style={{ color: colors.primary }}>
-                {translateKey(en.common.remove)}
+              <Text
+                disableTranslation
+                style={[assignStyles.countText, { color: colors.onPrimary }]}
+              >
+                {selectedList.length}
               </Text>
-            </TouchableOpacity>
-          </View>
-        ))}
+            </View>
+            <View style={assignStyles.spacer} />
+            <View
+              style={[
+                assignStyles.chevron,
+                { backgroundColor: colors.surfaceVariant },
+              ]}
+            >
+              <ChevronDown
+                size={16}
+                color={colors.onSurfaceVariant}
+                style={{
+                  transform: [{ rotate: membersExpanded ? "180deg" : "0deg" }],
+                }}
+              />
+            </View>
+          </Pressable>
+          {membersExpanded &&
+            selectedList.map((member) => (
+              <View
+                key={member.membershipId}
+                style={[
+                  assignStyles.selectedRow,
+                  {
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: colors.outlineVariant,
+                  },
+                ]}
+              >
+                <View
+                  style={[assignStyles.avatar, { backgroundColor: avatarBg }]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[assignStyles.avatarText, { color: "#FFFFFF" }]}
+                  >
+                    {initials(member.memberName)}
+                  </Text>
+                </View>
+                <View style={assignStyles.selectedCopy}>
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[
+                      assignStyles.selectedName,
+                      { color: colors.onSurface },
+                    ]}
+                  >
+                    {member.memberName}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    numberOfLines={1}
+                    style={[
+                      assignStyles.selectedSub,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {`#${member.memberNumber}`}
+                  </Text>
+                </View>
+                <View>
+                  <Pill
+                    label={
+                      member.role
+                        ? translateKey(
+                            member.role === "COORDINATOR"
+                              ? en.edir.eventsupport.coordinator
+                              : en.equb.member.member,
+                          )
+                        : translateKey(en.edir.eventsupport.selectARole)
+                    }
+                    tone={member.role === "COORDINATOR" ? "primary" : "neutral"}
+                  />
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${translateKey(en.common.remove)} ${member.memberName}`}
+                  hitSlop={8}
+                  onPress={() => confirmRemoveMember(member)}
+                  style={[
+                    assignStyles.remove,
+                    { backgroundColor: colors.surfaceVariant },
+                  ]}
+                >
+                  <X size={13} color={colors.onSurfaceVariant} />
+                </Pressable>
+              </View>
+            ))}
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        onPress={openMemberPicker}
+        disabled={memberSearchQuery.isFetching}
+        style={[
+          assignStyles.selectButton,
+          { borderColor: colors.primary, backgroundColor: colors.surface },
+        ]}
+      >
+        <UserPlus size={16} color={colors.primary} />
+        <Text
+          disableTranslation
+          style={[assignStyles.selectButtonText, { color: colors.primary }]}
+        >
+          {translateKey(en.edir.eventsupport.selectAMember)}
+        </Text>
+      </Pressable>
+      <View style={assignStyles.hintRow}>
+        <Info size={13} color={colors.onSurfaceVariant} />
+        <Text
+          disableTranslation
+          style={[assignStyles.hint, { color: colors.onSurfaceVariant }]}
+        >
+          {translateKey(en.edir.eventsupport.detail.householdExcluded)}
+        </Text>
       </View>
     </View>
   );
 
   return (
-    <View className="flex-1 px-1 pb-4">
-      <FormWrapper<AssignmentFormValues>
-        headerTitle={translateKey(en.edir.eventsupport.assignObligation)}
-        headerShown={false}
-        defaultValues={{
-          activityType: editAssignment
-            ? (editAssignment.activityType as ActivityType)
-            : "COOKING",
-          scheduledDate: editAssignment?.scheduledDate
-            ? editAssignment.scheduledDate
-            : defaultScheduledDate(validServerDate ? serverDate : undefined),
-          note: editAssignment?.note ?? "",
-          role: editAssignment?.assignmentRole ?? "MEMBER",
-        }}
-        schema={assignmentFieldsSchema}
-        fields={fields}
-        topElement={
-          <View className="gap-3">
-            {!validServerDate ? (
-              <Text
-                disableTranslation
-                style={{ color: colors.error }}
-              >
-                {translateKey(
-                  en.edir.eventsupport.serverDateUnavailable,
-                  "edir.eventsupport.serverDateUnavailable",
-                )}
-              </Text>
-            ) : null}
-            <Text
-              disableTranslation
-              className="rounded-xl p-3 text-sm"
-              style={{
-                backgroundColor: colors.surfaceVariant,
-                color: colors.onSurfaceVariant,
-              }}
-            >
-              {householdNotice}
-            </Text>
-            {editAssignment ? null : memberPicker}
-          </View>
-        }
-        buttonTitle={
-          editAssignment
-            ? translateKey(en.common.save, "common.save")
-            : translateKey(en.edir.eventsupport.assignActivity)
-        }
-        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
-        onCancel={onBack}
-        submitButtonPosition="footer"
-        loading={saving}
-        disabled={
-          saving ||
-          !validServerDate ||
-          (!editAssignment && !Object.keys(selectedAssignments).length)
-        }
-        onValuesChange={(values) => setActivityType(values.activityType)}
-        onSubmit={(values) => void assignObligation(values)}
-        onSuccess={() => {}}
-        onError={() => {}}
-      />
-      {showMemberSelection ? (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: colors.surface, zIndex: 1, elevation: 1 },
-          ]}
-        >
-          <PenaltyMemberSelectionScreen
-            members={eligibleResults.map((member) => ({
-              membershipId: member.membershipId,
-              memberNumber: member.memberNumber,
-              memberName: member.memberName,
-            }))}
-            selectedMembershipIds={Object.keys(selectedAssignments)}
-            onConfirm={(membershipIds) => {
-              setSelectedAssignments((current) => {
-                const next: typeof current = {};
-                membershipIds.forEach((membershipId, index) => {
-                  const member =
-                    eligibleResults.find(
-                      (candidate) => candidate.membershipId === membershipId,
-                    ) ??
-                    memberResults.find(
-                      (candidate) => candidate.membershipId === membershipId,
-                    );
-                  if (!member) return;
-                  next[membershipId] = {
-                    membershipId,
-                    memberNumber: member.memberNumber,
-                    memberName: member.memberName,
-                    role: index === 0 ? "COORDINATOR" : "MEMBER",
-                  };
-                });
-                return next;
-              });
-              setShowMemberSelection(false);
-            }}
-            onCancel={() => setShowMemberSelection(false)}
-          />
-        </View>
-      ) : null}
+    <View style={assignStyles.screen}>
+      <View style={assignStyles.screen}>
+        <AppHeader
+          title={
+            editAssignment
+              ? translateKey(en.common.edit)
+              : translateKey(en.edir.eventsupport.assignObligation)
+          }
+          onBackPress={onBack}
+          animateBackIcon={false}
+        />
+        <FormWrapper<AssignmentFormValues>
+          headerTitle={translateKey(en.edir.eventsupport.assignObligation)}
+          headerShown={false}
+          defaultValues={{
+            activityType: editAssignment
+              ? (editAssignment.activityType as ActivityType)
+              : "COOKING",
+            scheduledDate: editAssignment?.scheduledDate
+              ? editAssignment.scheduledDate
+              : defaultScheduledDate(validServerDate ? serverDate : undefined),
+            note: editAssignment?.note ?? "",
+            role: editAssignment?.assignmentRole ?? "MEMBER",
+          }}
+          schema={assignmentFieldsSchema}
+          fields={fields}
+          topElement={
+            <View style={assignStyles.top}>
+              {!validServerDate ? (
+                <Text
+                  disableTranslation
+                  style={[assignStyles.hint, { color: colors.error }]}
+                >
+                  {translateKey(
+                    en.edir.eventsupport.serverDateUnavailable,
+                    "edir.eventsupport.serverDateUnavailable",
+                  )}
+                </Text>
+              ) : null}
+            </View>
+          }
+          bottomElement={editAssignment ? undefined : memberPicker}
+          buttonTitle={
+            editAssignment
+              ? translateKey(en.common.save, "common.save")
+              : translateKey(en.edir.eventsupport.assignActivity)
+          }
+          submitButtonPosition="footer"
+          loading={saving}
+          disabled={
+            saving ||
+            !validServerDate ||
+            (!editAssignment && !Object.keys(selectedAssignments).length)
+          }
+          onValuesChange={(values) => setActivityType(values.activityType)}
+          onSubmit={(values) => void assignObligation(values)}
+          onSuccess={() => {}}
+          onError={() => {}}
+        />
+      </View>
     </View>
   );
 }
+
+const assignStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  top: { gap: 8 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  gridItem: {
+    width: "31.5%",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 64,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 4,
+  },
+  gridLabel: { fontSize: scale(11) },
+  picker: { gap: 8 },
+  pickerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+  },
+  pickerTitle: {
+    fontSize: scale(12.5),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  selectedCard: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12 },
+  selectedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: scale(10), fontFamily: "PlusJakartaSansBold" },
+  selectedCopy: { flex: 1, minWidth: 0 },
+  selectedName: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  selectedSub: { fontSize: scale(10.5) },
+  spacer: { flex: 1 },
+  countBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countText: { fontSize: scale(10), fontFamily: "PlusJakartaSansBold" },
+  chevron: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  remove: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selectButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 12,
+  },
+  selectButtonText: {
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  hintRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  hint: { flex: 1, fontSize: scale(10.5) },
+});

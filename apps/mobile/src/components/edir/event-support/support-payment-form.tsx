@@ -2,19 +2,19 @@ import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
-import { StaticSelect } from "@/src/components/common/static-select";
 import {
   TextArea,
   TextInput,
   textInputMode,
 } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
-import { ArrowLeft } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { scale } from "react-native-size-matters";
+import i18n from "@/i18n";
+import { PaymentMethodSegment } from "../../equb/collection/collection-payment-form";
 import { useTheme } from "react-native-paper";
 import { z } from "zod";
 import { getErrorMessage } from "@/src/utils/error-message";
@@ -37,47 +37,22 @@ type SupportPaymentPayload = z.infer<
   typeof EdirValidation.BenefitSupportCreate
 >;
 
-export function SupportPaymentHeader({
-  event,
-  onBack,
-}: {
-  event: DeathEvent;
-  onBack: () => void;
-}) {
+export function SupportPaymentHeader(_props: { event: DeathEvent }) {
   const { colors } = useTheme();
   return (
-    <View className="flex-row items-center gap-3 px-1">
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={translateKey(
-          en.edir.eventsupport.backToEventDetails,
-        )}
-        onPress={onBack}
-        className="h-10 w-10 items-center justify-center rounded-full"
-        style={{ backgroundColor: colors.surfaceVariant }}
+    <View className="flex-row items-center gap-2 px-1">
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={{
+          flex: 1,
+          fontSize: scale(14),
+          color: colors.onSurface,
+          fontFamily: "PlusJakartaSansBold",
+        }}
       >
-        <ArrowLeft size={20} color={colors.onSurface} />
-      </TouchableOpacity>
-      <View className="flex-1">
-        <Text
-          disableTranslation
-          className="text-base"
-          style={{
-            color: colors.onSurface,
-            fontFamily: "PlusJakartaSansSemiBold",
-          }}
-        >
-          {translateKey(en.edir.eventsupport.recordSupportPayment)}
-        </Text>
-        <Text
-          disableTranslation
-          className="text-sm"
-          style={{ color: colors.onSurfaceVariant }}
-        >
-          {translateKey(en.edir.eventsupport.for, "edir.eventsupport.for")}{" "}
-          {event.subjectName}
-        </Text>
-      </View>
+        {translateKey(en.edir.eventsupport.recordSupportPayment)}
+      </Text>
     </View>
   );
 }
@@ -118,25 +93,22 @@ export function SupportPaymentForm({
         ),
       });
     }
+    if (values.paymentMethod !== "CASH" && !values.externalReference?.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["externalReference"],
+        message: translateKey(
+          en.edir.eventsupport.detail.transactionNumberRequired,
+        ),
+      });
+    }
   });
   const fields: FieldConfig<SupportPaymentValues>[] = [
     {
-      name: "amount",
-      element: TextInput,
-      props: {
-        label: translateKey(en.edir.paymentAmountETB),
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
-        bottomSheetInput: true,
-      },
-    },
-    {
       name: "paymentMethod",
-      element: StaticSelect,
+      element: PaymentMethodSegment,
       props: {
         label: translateKey(en.edir.contributions.paymentMethod),
-        placeholder: translateKey(en.edir.contributions.selectAPaymentMethod),
-        headerTitle: translateKey(en.edir.contributions.selectPaymentMethod),
         options: [
           {
             value: "CASH",
@@ -157,10 +129,20 @@ export function SupportPaymentForm({
       },
     },
     {
+      name: "amount",
+      element: TextInput,
+      props: {
+        label: translateKey(en.edir.paymentAmountETB),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "decimal-pad",
+        bottomSheetInput: true,
+      },
+    },
+    {
       name: "externalReference",
       element: TextInput,
       props: {
-        label: translateKey(en.edir.contributions.transactionIdOptional),
+        label: translateKey(en.edir.eventsupport.transactionNumber),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
         bottomSheetInput: true,
@@ -225,7 +207,7 @@ export function SupportPaymentForm({
   };
 
   return (
-    <View className="flex-1 gap-3 px-1 pb-4">
+    <View className="flex-1">
       <FormWrapper<SupportPaymentValues>
         headerTitle={translateKey(en.edir.eventsupport.recordSupportPayment)}
         headerShown={false}
@@ -241,48 +223,63 @@ export function SupportPaymentForm({
         fields={fields}
         topElement={
           <View
-            className="flex-row items-center justify-between rounded-2xl p-4"
-            style={{ backgroundColor: colors.primaryContainer }}
+            style={[
+              paymentStyles.summary,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
           >
+            <View style={paymentStyles.summaryCopy}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[paymentStyles.meta, { color: colors.onSurfaceVariant }]}
+              >
+                {i18n.t(
+                  translateKey(en.edir.eventsupport.detail.forHousehold),
+                  {
+                    household:
+                      event.householdNameWhenRecorded ??
+                      event.memberName ??
+                      event.subjectName,
+                  },
+                )}
+              </Text>
+              <Text
+                disableTranslation
+                style={[paymentStyles.title, { color: colors.onSurface }]}
+              >
+                {translateKey(en.edir.eventsupport.remainingSupport)}
+              </Text>
+            </View>
             <Text
               disableTranslation
-              className="text-sm"
-              style={{ color: colors.onPrimaryContainer }}
+              style={[paymentStyles.amount, { color: colors.primary }]}
             >
-              {translateKey(en.edir.eventsupport.remainingSupport)}
-            </Text>
-            <Text
-              disableTranslation
-              className="text-base"
-              style={{
-                color: colors.onPrimaryContainer,
-                fontFamily: "PlusJakartaSansSemiBold",
-              }}
-            >
-              {remainingAmount.toFixed(2)} {translateKey(en.common.etb)}
+              {i18n.t(
+                translateKey(en.edir.eventsupport.detail.remainingAmountValue),
+                {
+                  amount: remainingAmount.toLocaleString(undefined, {
+                    maximumFractionDigits: 2,
+                  }),
+                },
+              )}
             </Text>
           </View>
         }
         bottomElement={
-          <View className="gap-2">
-            {error ? (
-              <Text disableTranslation style={{ color: colors.error }}>
-                {error}
-              </Text>
-            ) : null}
+          error ? (
             <Text
               disableTranslation
-              className="text-xs"
-              style={{ color: colors.onSurfaceVariant }}
+              style={[paymentStyles.meta, { color: colors.error }]}
             >
-              {translateKey(en.edir.eventsupport.eventReported)}{" "}
-              {new Date(event.reportedAt).toLocaleDateString()}.
+              {error}
             </Text>
-          </View>
+          ) : undefined
         }
         buttonTitle={translateKey(en.edir.contributions.recordPayment)}
-        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
-        onCancel={onBack}
         submitButtonPosition="footer"
         loading={saving}
         disabled={saving || evidenceUploading || remainingAmount <= 0}
@@ -293,3 +290,19 @@ export function SupportPaymentForm({
     </View>
   );
 }
+
+const paymentStyles = StyleSheet.create({
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  summaryCopy: { flex: 1, minWidth: 0, gap: 1 },
+  meta: { fontSize: scale(10.5) },
+  title: { fontSize: scale(12.5), fontFamily: "PlusJakartaSansBold" },
+  amount: { fontSize: scale(16), fontFamily: "PlusJakartaSansBold" },
+});
