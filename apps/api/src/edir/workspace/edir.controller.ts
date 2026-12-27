@@ -7,6 +7,7 @@ import {
   Header,
   Patch,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Req,
@@ -238,6 +239,38 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   financialRegisterCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.financialRegister.create(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Patch(":workspaceId/financial-register/:entryId")
+  @Header("Cache-Control", "no-store")
+  financialRegisterUpdate(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("entryId", new ParseUUIDPipe()) entryId: string,
+    @Body() body: unknown,
+  ) {
+    return this.financialRegister.update(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      entryId,
+      body,
+    );
+  }
+  @Delete(":workspaceId/financial-register/:entryId")
+  @Header("Cache-Control", "no-store")
+  financialRegisterDelete(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("entryId", new ParseUUIDPipe()) entryId: string,
+  ) {
+    return this.financialRegister.remove(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      entryId,
+    );
   }
   @Post(":workspaceId/contribution-schedule")
   @Header("Cache-Control", "no-store")

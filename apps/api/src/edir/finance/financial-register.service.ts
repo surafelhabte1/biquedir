@@ -1,4 +1,4 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { EdirValidation } from "@biquedir/validation";
 import { Prisma } from "@biquedir/database";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
@@ -171,4 +171,66 @@ export class EdirFinancialRegisterService {
       return { entryId: entry.entryId, direction: entry.direction };
     });
   }
+
+  // Only MANUAL entries live here; member payments and benefit support are
+  // owned by their own modules and can't be changed from the register.
+  update(headers: Headers, tenant: string, workspace: string, entryId: string, input: unknown) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId) => {
+      await assertEdirFeature(tx, tenantId, workspace, "fullTreasury");
+      const existing = await tx.edirFinancialEntry.findFirst({ where: { tenantId, edirWorkspaceId: workspace, entryId } });
+      if (!existing) throw new NotFoundException("This entry no longer exists.");
+      const parsed = EdirValidation.FinancialEntryCreate.safeParse(input);
+      if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the income or expense details.");
+      if (parsed.data.direction !== existing.direction) throw new BadRequestException("An entry can't be moved between income and expenses.");
+      if (parsed.data.direction === "INCOME" && !["DONATION", "GRANT", "OTHER_INCOME"].includes(parsed.data.category)) throw new BadRequestException("Choose an income category.");
+      if (parsed.data.direction === "EXPENSE" && !["BENEFIT_SUPPORT", "MEETING", "OPERATIONS", "OTHER_EXPENSE"].includes(parsed.data.category)) throw new BadRequestException("Choose an expense category.");
+      if (parsed.data.paymentMethod !== "CASH") {
+        const file = parsed.data.evidenceFileId ? await tx.recordsFileObject.findFirst({ where: { tenantId, fileId: parsed.data.evidenceFileId, status: "ACTIVE" }, select: { fileId: true } }) : null;
+        if (!file) throw new BadRequestException("Upload a valid evidence document for non-cash transactions.");
+      }
+      const cash = parsed.data.paymentMethod === "CASH";
+      const entry = await tx.edirFinancialEntry.update({
+        where: { entryId: existing.entryId },
+        data: {
+          category: parsed.data.category,
+          description: parsed.data.description,
+          amount: new Prisma.Decimal(parsed.data.amount),
+          occurredAt: new Date(parsed.data.occurredAt),
+          reference: cash ? null : parsed.data.reference || null,
+          paymentMethod: parsed.data.paymentMethod,
+          evidenceFileId: cash ? null : parsed.data.evidenceFileId ?? null,
+        },
+      });
+      await audit(tx, tenantId, actor, "EDIR_FINANCIAL_ENTRY", entry.entryId, `EDIR_${entry.direction}_UPDATED`, {
+        before: snapshot(existing),
+        after: snapshot(entry),
+      });
+      return { entryId: entry.entryId, direction: entry.direction };
+    });
+  }
+
+  remove(headers: Headers, tenant: string, workspace: string, entryId: string) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId) => {
+      await assertEdirFeature(tx, tenantId, workspace, "fullTreasury");
+      const existing = await tx.edirFinancialEntry.findFirst({ where: { tenantId, edirWorkspaceId: workspace, entryId } });
+      if (!existing) throw new NotFoundException("This entry no longer exists.");
+      await tx.edirFinancialEntry.delete({ where: { entryId: existing.entryId } });
+      // The table has no soft-delete column; the audit event keeps the record.
+      await audit(tx, tenantId, actor, "EDIR_FINANCIAL_ENTRY", existing.entryId, `EDIR_${existing.direction}_DELETED`, snapshot(existing));
+      return { entryId: existing.entryId, direction: existing.direction };
+    });
+  }
+}
+
+function snapshot(entry: { category: string; description: string; amount: Prisma.Decimal; occurredAt: Date; reference: string | null; paymentMethod: string; evidenceFileId: string | null }) {
+  return {
+    category: entry.category,
+    description: entry.description,
+    amount: entry.amount.toString(),
+    currency: "ETB",
+    occurredAt: entry.occurredAt.toISOString(),
+    reference: entry.reference,
+    paymentMethod: entry.paymentMethod,
+    evidenceFileId: entry.evidenceFileId,
+  };
 }
