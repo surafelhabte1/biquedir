@@ -104,7 +104,8 @@ async function memberDeleteBlocker(tx: Prisma.TransactionClient, tenantId: strin
 
   const otherRecords = await Promise.all([
     tx.edirExemption.count({ where: owned }),
-    tx.edirAttendance.count({ where: owned }),
+    // Being invited is not activity; only a recorded attendance status is.
+    tx.edirAttendance.count({ where: { ...owned, attendanceStatus: { not: "INVITED" } } }),
     tx.edirBenefitCase.count({ where: owned }),
     tx.edirEventAssistanceAssignment.count({ where: { tenantId, OR: [{ edirMembershipId: membership }, { coordinatorMembershipId: membership }] } }),
     tx.edirDeathEvent.count({ where: { tenantId, subjectMembershipId: membership } }),
@@ -1036,6 +1037,10 @@ export class EdirMembershipService {
         if (identityIds.length)
           await tx.financeObligationIdentity.deleteMany({ where: { tenantId, obligationIdentityId: { in: identityIds } } });
         await tx.edirFamilyRelationshipRequest.deleteMany({ where: owned });
+        // Meeting invitations with nothing recorded go with the member.
+        const invitations = await tx.edirAttendance.deleteMany({
+          where: { ...owned, attendanceStatus: "INVITED" },
+        });
         await tx.edirMembershipHistory.deleteMany({ where: owned });
         await tx.edirMembership.delete({ where: { edirMembershipId: membership } });
 
@@ -1076,6 +1081,7 @@ export class EdirMembershipService {
             after: null,
             removedUnpaidCharges: charges.count,
             removedPenaltyFees: penalties.count,
+            removedMeetingInvitations: invitations.count,
           },
         );
         return { membershipId: membership, deleted: true };
